@@ -9,14 +9,21 @@ import { useLatestPrices } from "@/lib/use-prices";
 import { EmptyState } from "./CardGrid";
 import { Loader } from "./Loader";
 import { PageHeader } from "./PageHeader";
+import { PriceMovers } from "./PriceMovers";
+import { PriceSearch } from "./PriceSearch";
 import { LoadError, useSaveWarning, WatchedCardPopout, WatchedCardRow } from "./WatchedCards";
 
-/** Every card being watched, with its price now and the one it's watched for. */
+const VIEWS = [
+  { id: "watching", label: "Watching" },
+  { id: "rising", label: "Rising" },
+  { id: "dropping", label: "Dropping" },
+  { id: "search", label: "Search" },
+] as const;
+
+/** The user's watched cards, the cards whose prices are jumping or falling, and any card's price change. */
 export default function MarketWatchPage() {
-  const { uid, watches, error } = useMarketWatch();
-  const orWarn = useSaveWarning();
-  const priceOf = useLatestPrices();
-  const [openCard, setOpenCard] = useState<WatchedCard | null>(null);
+  const { watches } = useMarketWatch();
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("watching");
 
   return (
     <>
@@ -24,6 +31,41 @@ export default function MarketWatchPage() {
         title="Market Watch"
         stats={watches?.length ? [{ value: String(watches.length), label: "watched" }] : []}
       />
+      <div className="mx-auto w-full max-w-3xl">
+        <div role="group" aria-label="View" className="mb-3 mt-1 flex gap-1 rounded-lg bg-surface p-1 sm:w-fit">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view === v.id}
+              onClick={() => setView(v.id)}
+              className={`btn flex-1 px-2! sm:px-4! ${view === v.id ? "bg-hover text-straw" : "btn-bare"}`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        {view === "watching" ? (
+          <WatchedList />
+        ) : view === "search" ? (
+          <PriceSearch />
+        ) : (
+          <PriceMovers direction={view} />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Every card being watched, with its price now and the one it's watched for. */
+function WatchedList() {
+  const { uid, watches, error } = useMarketWatch();
+  const orWarn = useSaveWarning();
+  const priceOf = useLatestPrices();
+  const [openCard, setOpenCard] = useState<WatchedCard | null>(null);
+
+  return (
+    <>
       {error ? (
         <LoadError title="Your watched cards didn't load" error={error} />
       ) : !watches ? (
@@ -41,7 +83,7 @@ export default function MarketWatchPage() {
           set.
         </EmptyState>
       ) : (
-        <div className="mx-auto w-full max-w-3xl">
+        <div>
           <p className="text-sm text-muted">Prices update once a day. Open a card to change its price.</p>
           <ul className="mt-3 space-y-2">
             {watches.map((w) => {

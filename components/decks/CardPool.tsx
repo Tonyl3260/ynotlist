@@ -1,8 +1,8 @@
 "use client";
 
 import { memo, useDeferredValue, useMemo, useState } from "react";
-import { catalogRarities, catalogSets } from "@/lib/catalog";
-import { cardsForLeader, colorsOf, maxCopies } from "@/lib/decks";
+import { catalogRarities, catalogSets, colorsOf } from "@/lib/catalog";
+import { cardsForLeader, maxCopies } from "@/lib/decks";
 import { formatPrice } from "@/lib/tcgplayer";
 import type { CatalogCard } from "@/lib/types";
 import { useProgressiveList } from "@/lib/use-progressive-list";

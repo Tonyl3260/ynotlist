@@ -87,8 +87,11 @@ export function usePriceBook(sets: string[]): { book: PriceBook | null; failed: 
   return loaded?.key === key ? loaded : { book: null, failed: false };
 }
 
-/** Today's price of any card, the same one the Portfolio uses. Null until it has loaded. */
-export function useLatestPrices(): ((productId: number | null) => number | null) | null {
+/**
+ * The last 7 days of prices for every card, or only the catalog's one day if
+ * that doesn't load. Null until it has loaded.
+ */
+export function useLatestFile(): SetPrices | null {
   const [file, setFile] = useState<SetPrices | null>(null);
   useEffect(() => {
     let current = true;
@@ -101,6 +104,12 @@ export function useLatestPrices(): ((productId: number | null) => number | null)
       current = false;
     };
   }, []);
+  return file;
+}
+
+/** Today's price of any card, the same one the Portfolio uses. Null until it has loaded. */
+export function useLatestPrices(): ((productId: number | null) => number | null) | null {
+  const file = useLatestFile();
   if (!file) return null;
   const today = todayUtc();
   return (productId) => (productId ? priceAt(file, productId, today) : null);

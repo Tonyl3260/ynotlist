@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import {
   catalogCards,
+  colorsOf,
   compareBySetRecency,
   findBasePrinting,
   getCardVersions,
@@ -58,9 +59,6 @@ export function deckVersion(deck: Deck, cardNumber: string): CatalogCard | null 
   const picked = productId ? resolveCatalogCard({ productId }) : null;
   return picked?.cardNumber === cardNumber ? picked : deckCard(cardNumber);
 }
-
-/** "Green Red" -> Green and Red. */
-export const colorsOf = (card: CatalogCard | null): string[] => card?.color?.split(" ").filter(Boolean) ?? [];
 
 /** A deck can only have its leader's colors. */
 export function matchesLeader(card: CatalogCard, leader: CatalogCard | null): boolean {
