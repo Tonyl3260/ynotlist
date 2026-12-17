@@ -1,0 +1,514 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { catalogCardId, getCardVersions, isAltVersion, targetCopies } from "@/lib/catalog";
+import { useCollection, type CardActions } from "@/lib/collection-context";
+import { hasVersionTag, versionTags } from "@/lib/printings";
+import { formatMoney, formatPrice, getTcgplayerLink } from "@/lib/tcgplayer";
+import { cardImageSrc, remainingCopies, type Card, type CatalogCard } from "@/lib/types";
+import { meterFor } from "./CardTile";
+import { EXCLUDE_ALTS_HINT, ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
+import { PlaysetMeter, playsetLabel, versionLabel } from "./PlaysetMeter";
+import { PriceLink } from "./PriceLink";
+import { Stepper } from "./Stepper";
+import { Icon } from "./ui/icons";
+import { Modal } from "./ui/Modal";
+import { Switch } from "./ui/Switch";
+
+interface SavedCardControls {
+  card: Card;
+  /** Copies owned: of this version, or on Missing Playables of any version that counts. */
+  ownedCopies: number;
+  /** Copies of this card number in any version that counts. */
+  playsetOwned: number;
+  /** Copies of exactly this version in Completed. */
+  versionOwned: number;
+  /** On the Wishlist: Completed cards with this number in another version. */
+  otherOwned: Card[];
+  /** Completed entries of one exact version. Normally one at most. */
+  completedOf: (version: CatalogCard) => Card[];
+  actions: CardActions;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+interface CatalogControls {
+  /** Copies of this card number in any version that counts. */
+  owned: number;
+  /** Copies of one exact version in Completed. */
+  versionOwned: (version: CatalogCard) => number;
+  /** catalogCardIds already on the wishlist. */
+  wishlisted: Set<string>;
+  onAdd: (printing: CatalogCard, copies: number) => void;
+  onRemove: (printing: CatalogCard) => void;
+  /** Completed entries of one exact version. Normally one at most. */
+  completedOf: (version: CatalogCard) => Card[];
+  actions: CardActions;
+}
+
+interface CardDetailPopoutProps {
+  /** The catalog printing it opens on, or null for a saved card with no match. */
+  printing: CatalogCard | null;
+  /** Set when opened from Wishlist, Missing Playables or Completed. */
+  saved?: SavedCardControls;
+  /** Set when opened from the Catalog. */
+  catalog?: CatalogControls;
+  onClose: () => void;
+}
+
+/** The one card popout, shared by every page. */
+export function CardDetailPopout({ printing: openedPrinting, saved, catalog, onClose }: CardDetailPopoutProps) {
+  // Another version picked from the list. Only changes what's shown here;
+  // the opened card changes only through "Use this version".
+  const [otherVersion, setOtherVersion] = useState<CatalogCard | null>(null);
+  const printing = otherVersion ?? openedPrinting;
+  const shownCard = otherVersion ? undefined : saved?.card;
+  const name = shownCard?.name || printing?.name || "Untitled card";
+  const cardNumber = shownCard?.cardNumber || printing?.cardNumber;
+  const imageSrc = shownCard ? cardImageSrc(shownCard) : printing?.imageUrl;
+  const versions = getCardVersions(openedPrinting?.cardNumber ?? saved?.card.cardNumber);
+  const hasOtherVersions = versions.some((v) => v !== openedPrinting);
+  const link = getTcgplayerLink(printing, { name: shownCard?.name ?? printing?.name, cardNumber });
+  const subtitle = [cardNumber, printing?.set, printing?.rarity, printing?.isAltArt && "Alt art"]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <Modal title={name} description={subtitle || undefined} width="sm:max-w-4xl" onClose={onClose}>
+      <div className="grid grid-cols-[2fr_3fr] gap-x-4 gap-y-5 sm:grid-cols-[19rem_1fr] sm:grid-rows-[auto_auto_1fr] sm:gap-x-7">
+        <div className="self-start sm:sticky sm:top-0 sm:row-span-3">
+          <TiltArt src={imageSrc} alt={name} />
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            {printing && (
+              <div>
+                <p className="font-display text-3xl font-bold leading-none text-straw">{formatPrice(printing)}</p>
+                {printing.marketPrice !== null && (
+                  <p className="mt-1 text-xs text-muted">
+                    {printing.lowPrice !== null && `Low ${formatMoney(printing.lowPrice)} · `}as of {printing.priceDate}
+                  </p>
+                )}
+              </div>
+            )}
+            {link ? (
+              <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
+                {link.label}
+                <Icon name="external" className="h-4 w-4 text-muted" />
+              </a>
+            ) : (
+              <div>
+                <button type="button" disabled className="btn btn-quiet">
+                  View on TCGplayer
+                </button>
+                <p className="mt-1 text-xs text-muted">Add a card number to get a link</p>
+              </div>
+            )}
+          </div>
+
+          {saved && !otherVersion && <SavedMeter {...saved} />}
+          {catalog && printing && (
+            <div>
+              <VersionOwned count={catalog.versionOwned(printing)} />
+              <PlaysetMeter
+                owned={catalog.versionOwned(printing)}
+                total={targetCopies(printing.cardNumber)}
+                label={versionLabel(catalog.versionOwned(printing), targetCopies(printing.cardNumber))}
+                className="h-2!"
+              />
+              <p className="mt-1.5 text-sm text-muted">
+                {playsetLabel(catalog.owned, targetCopies(printing.cardNumber))}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="col-span-2 sm:col-span-1 sm:col-start-2">
+          {saved && otherVersion && (
+            <OtherVersionControls
+              key={catalogCardId(otherVersion)}
+              version={otherVersion}
+              entries={saved.completedOf(otherVersion)}
+              actions={saved.actions}
+              onUse={
+                saved.card.section === "playables" && saved.card.status === "active"
+                  ? () => {
+                      setOtherVersion(null);
+                      void saved.actions.chooseVersion(saved.card, otherVersion);
+                    }
+                  : undefined
+              }
+              onBack={() => setOtherVersion(null)}
+            />
+          )}
+          {saved && !otherVersion && <SavedControls {...saved} />}
+          {catalog && printing && (
+            <CatalogCardControls key={catalogCardId(printing)} version={printing} catalog={catalog} />
+          )}
+        </div>
+
+        <div className="col-span-2 space-y-5 sm:col-span-1 sm:col-start-2">
+          {hasOtherVersions && (
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">Versions ({versions.length})</h3>
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {versions.map((v) => (
+                  <VersionTile
+                    key={catalogCardId(v)}
+                    version={v}
+                    isShown={v === printing}
+                    onPick={() => setOtherVersion(v === openedPrinting ? null : v)}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+          {printing && <CardFacts printing={printing} />}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Leans toward a mouse pointer like a card held to the light. Still on touch and with reduced motion. */
+function TiltArt({ src, alt }: { src: string | undefined; alt: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  function handleMove(e: React.PointerEvent) {
+    if (e.pointerType !== "mouse") return;
+    const el = ref.current!;
+    const box = el.parentElement!.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width - 0.5;
+    const y = (e.clientY - box.top) / box.height - 0.5;
+    el.dataset.active = "";
+    el.style.setProperty("--ry", `${x * 14}deg`);
+    el.style.setProperty("--rx", `${y * -10}deg`);
+    el.style.setProperty("--gx", `${x * 50}%`);
+    el.style.setProperty("--gy", `${y * 50}%`);
+  }
+
+  function handleLeave() {
+    const el = ref.current!;
+    delete el.dataset.active;
+    el.style.removeProperty("--rx");
+    el.style.removeProperty("--ry");
+  }
+
+  return (
+    <div onPointerMove={handleMove} onPointerLeave={handleLeave}>
+      <div ref={ref} className="tilt bg-raised">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={alt} className="block aspect-[5/7] w-full object-contain" />
+      </div>
+    </div>
+  );
+}
+
+function VersionOwned({ count }: { count: number }) {
+  return <p className="mb-1.5 text-sm font-semibold">You own {count} of this version</p>;
+}
+
+function SavedMeter({
+  card,
+  ownedCopies,
+  playsetOwned,
+  versionOwned,
+  otherOwned,
+}: Pick<SavedCardControls, "card" | "ownedCopies" | "playsetOwned" | "versionOwned" | "otherOwned">) {
+  if (card.status === "completed") {
+    // Without a number there's no playset to count towards.
+    if (!card.cardNumber) return <VersionOwned count={card.copiesAcquired} />;
+    return (
+      <div>
+        <VersionOwned count={versionOwned} />
+        <p className="text-sm font-semibold">{playsetLabel(playsetOwned, targetCopies(card.cardNumber))}</p>
+      </div>
+    );
+  }
+  const meter = meterFor(card, ownedCopies);
+  return (
+    <div>
+      {/* The Wishlist's own label already counts just this version. */}
+      {card.section === "playables" && <VersionOwned count={versionOwned} />}
+      <p className="mb-1.5 text-sm font-semibold">{meter.label}</p>
+      <PlaysetMeter {...meter} className="h-2!" />
+      {otherOwned.length > 0 && (
+        <p className="mt-1.5 text-sm text-sea">
+          Other versions in Completed:{" "}
+          {otherOwned.map((c) => `${c.copiesAcquired} × ${c.name || "Untitled card"}`).join(", ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function SavedControls({
+  card,
+  actions,
+  onEdit,
+  onDelete,
+}: Pick<SavedCardControls, "card" | "actions" | "onEdit" | "onDelete">) {
+  const [amount, setAmount] = useState(1);
+  const [pending, setPending] = useState(false);
+  const isCompleted = card.status === "completed";
+
+  async function addCopies() {
+    if (pending) return;
+    setPending(true);
+    try {
+      await actions.addCopies(card, amount);
+      setAmount(1);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 max-sm:gap-x-3">
+        {isCompleted ? (
+          <div>
+            <p className="mb-1 text-sm text-muted">Copies of this version</p>
+            <Stepper
+              label="Copies of this version"
+              value={card.copiesAcquired}
+              min={0}
+              onStep={(v) => void actions.setCompletedCount(card, v)}
+            />
+          </div>
+        ) : (
+          <>
+            <div>
+              <p className="mb-1 text-sm text-muted">Copies needed</p>
+              <Stepper
+                label="Copies needed"
+                value={remainingCopies(card)}
+                min={0}
+                onStep={(v) => void actions.setNeeded(card, v)}
+              />
+            </div>
+            <div>
+              <p className="mb-1 text-sm text-muted">Copies you got</p>
+              <div className="flex gap-2">
+                <Stepper label="Copies to add" value={amount} min={1} onStep={setAmount} />
+                <button type="button" onClick={addCopies} disabled={pending} aria-busy={pending} className="btn bg-sea text-ink">
+                  Add
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+      {(isCompleted ? isAltVersion(card) : card.section === "playables") && (
+        <div>
+          <div className="-ml-2 flex">
+            {isCompleted ? (
+              <Switch
+                label="Exclude from playset"
+                checked={!!card.excludeFromPlayset}
+                onToggle={() => void actions.setExcluded([card], !card.excludeFromPlayset)}
+                stateText={card.excludeFromPlayset ? "On" : "Off"}
+              />
+            ) : (
+              <ExcludeAltsSwitch />
+            )}
+          </div>
+          {!isCompleted && <p className="text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>}
+        </div>
+      )}
+      {card.notes && <p className="whitespace-pre-line text-sm text-muted">{card.notes}</p>}
+      {(card.soldPrice !== undefined || card.soldDate) && (
+        <p className="text-sm text-muted">
+          Sold{card.soldPrice !== undefined && ` for ${formatMoney(card.soldPrice)}`}
+          {card.soldDate && ` on ${card.soldDate}`}
+        </p>
+      )}
+      <div className="-ml-3.5 flex">
+        <button type="button" onClick={onEdit} className="btn btn-bare">
+          <Icon name="edit" className="h-4 w-4" />
+          Edit
+        </button>
+        <button type="button" onClick={onDelete} className="btn btn-danger-quiet">
+          <Icon name="trash" className="h-4 w-4" />
+          {isCompleted ? "Remove all" : "Delete"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** How many copies, and the button that puts them in Completed. `children` can add another button for the same amount. */
+function AddCopies({
+  version,
+  entries,
+  actions,
+  children,
+}: {
+  version: CatalogCard;
+  /** This version's entries in Completed. */
+  entries: Card[];
+  actions: CardActions;
+  children?: (copies: number) => ReactNode;
+}) {
+  const { excludeAlts } = useCollection();
+  const [copies, setCopies] = useState(1);
+  const [pending, setPending] = useState(false);
+  // Used for the first copies added; after that the Completed entry has its own setting.
+  const [excludeIfNew, setExcludeIfNew] = useState(excludeAlts && version.isAltArt);
+  const excluded = entries.length > 0 ? !!entries[0].excludeFromPlayset : excludeIfNew;
+
+  async function add() {
+    setPending(true);
+    try {
+      await actions.addVersion(version, copies, excludeIfNew);
+      setCopies(1);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
+        {children?.(copies)}
+        <button type="button" onClick={add} disabled={pending} aria-busy={pending} className="btn bg-sea text-ink">
+          Add {copies} to Completed
+        </button>
+      </div>
+      {version.isAltArt && (
+        <div className="-ml-2 mt-2 flex">
+          <Switch
+            label="Exclude from playset"
+            checked={excluded}
+            onToggle={() =>
+              entries.length > 0 ? void actions.setExcluded(entries, !excluded) : setExcludeIfNew(!excluded)
+            }
+            stateText={excluded ? "On" : "Off"}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shown while looking at a version other than the saved card's. */
+function OtherVersionControls({
+  version,
+  entries,
+  actions,
+  onUse,
+  onBack,
+}: {
+  version: CatalogCard;
+  /** This version's entries in Completed. */
+  entries: Card[];
+  actions: CardActions;
+  /** Tracks this version in Missing Playables instead. */
+  onUse?: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <div>
+      <VersionOwned count={entries.reduce((sum, c) => sum + c.copiesAcquired, 0)} />
+      <AddCopies version={version} entries={entries} actions={actions} />
+      <div className="mt-2 flex flex-wrap gap-2">
+        {onUse && (
+          <button type="button" onClick={onUse} className="btn btn-quiet">
+            Use this version in Missing
+          </button>
+        )}
+        <button type="button" onClick={onBack} className="btn btn-bare text-straw! first:-ml-3.5">
+          Back to my card
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Adds the version being looked at to the Wishlist or Completed. */
+function CatalogCardControls({ version, catalog }: { version: CatalogCard; catalog: CatalogControls }) {
+  const wishlisted = catalog.wishlisted.has(catalogCardId(version));
+  return (
+    <div className="space-y-3">
+      {wishlisted && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="flex items-center gap-2 text-sm font-semibold text-straw">
+            <Icon name="heart" className="h-4 w-4" filled />
+            On your Wishlist
+          </p>
+          <button type="button" onClick={() => catalog.onRemove(version)} className="btn btn-quiet">
+            Remove from Wishlist
+          </button>
+        </div>
+      )}
+      <AddCopies version={version} entries={catalog.completedOf(version)} actions={catalog.actions}>
+        {(copies) =>
+          !wishlisted && (
+            <button type="button" onClick={() => catalog.onAdd(version, copies)} className="btn btn-primary">
+              <Icon name="heart" className="h-4 w-4" />
+              Add to Wishlist
+            </button>
+          )
+        }
+      </AddCopies>
+    </div>
+  );
+}
+
+function VersionTile({ version: v, isShown, onPick }: { version: CatalogCard; isShown: boolean; onPick: () => void }) {
+  return (
+    <li
+      className={`rounded-lg p-1.5 ${
+        isShown ? "bg-raised outline-2 -outline-offset-2 outline-straw" : "bg-ink hover:bg-raised"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onPick}
+        aria-pressed={isShown}
+        title={v.name}
+        className="block w-full rounded text-left text-xs"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={v.imageUrl} alt="" loading="lazy" className="aspect-[5/7] w-full rounded object-cover" />
+        <span className="mt-1.5 block font-semibold">
+          {versionTags(v.name)
+            .filter((tag) => hasVersionTag(`(${tag})`))
+            .join(", ") || "Regular"}
+        </span>
+        <span className="block text-muted">{v.set}</span>
+      </button>
+      <div className="-ml-1 flex touch:ml-0 touch:block">
+        <PriceLink printing={v} link={getTcgplayerLink(v, v)} cardName={v.name} />
+      </div>
+    </li>
+  );
+}
+
+function CardFacts({ printing }: { printing: CatalogCard }) {
+  const facts = [
+    ["Color", printing.color],
+    ["Cost", printing.cost],
+    ["Power", printing.power],
+    ["Counter", printing.counter],
+    ["Attribute", printing.attribute],
+    ["Subtypes", printing.subTypes],
+  ].filter(([, value]) => value !== null && value !== "");
+  return (
+    <section className="space-y-3 text-sm">
+      <dl className="flex flex-wrap gap-x-6 gap-y-2">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {printing.cardText && (
+        <p className="max-w-prose whitespace-pre-line leading-relaxed text-text">{printing.cardText}</p>
+      )}
+    </section>
+  );
+}

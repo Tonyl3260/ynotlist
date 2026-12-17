@@ -1,0 +1,128 @@
+import type { Timestamp } from "firebase/firestore";
+
+// "rebuy_dip" is kept here (but dropped from SECTIONS below) only so old
+// stored cards still type-check — it's no longer selectable anywhere in
+// the UI. See CollectionPage's legacy-section notice.
+export type Section = "aa_wishlist" | "playables" | "rebuy_dip";
+export type CardStatus = "active" | "completed";
+
+// Labels are UI-only; stored section values are unchanged ("aa_wishlist"
+// still means Wishlist, "playables" still means Missing Playables).
+export const SECTIONS: { id: Section; label: string }[] = [
+  { id: "aa_wishlist", label: "Wishlist" },
+  { id: "playables", label: "Missing Playables" },
+];
+
+export interface Card {
+  id: string;
+  section: Section;
+  status: CardStatus;
+
+  // A card's image is EITHER an embedded, compressed copy (paste/drop/
+  // upload/Search cards) OR a reference to a catalog image URL (cards
+  // added by the Playables sync, which doesn't fetch/compress hundreds of
+  // images). Exactly one of these pairs is set. See cardImageSrc().
+  imageBase64?: string;
+  imageMimeType?: "image/webp" | "image/jpeg";
+  imageUrl?: string;
+
+  name?: string;
+  cardNumber?: string;
+  notes?: string;
+
+  /** TCGplayer product id of this exact printing — the card's printing ID
+   * whenever its catalog entry is matched. Owned counts stay keyed by
+   * cardNumber regardless; this only affects price, link and details. */
+  productId?: number;
+
+  /** Identifies the printing when it has no productId (buildPrintingKey in
+   * lib/printings.ts). Absent on hand-pasted and older cards until they go
+   * through "Review printings". */
+  printingKey?: string;
+
+  /** Legacy: the API's card_image_id, which different printings can share.
+   * Never written anymore. */
+  cardImageId?: string;
+
+  copiesWanted: number;
+  copiesAcquired: number;
+
+  /** On a Completed alt art or SP: its copies don't count toward the playset. */
+  excludeFromPlayset?: boolean;
+  /** On a Missing Playables card: the user picked this version over the base one. */
+  chosenVersion?: boolean;
+
+  // Legacy Rebuy on Dip fields — read-only now, no UI writes them anymore.
+  soldPrice?: number;
+  soldDate?: string;
+
+  /** Set only when this card was added by the Playables sync, never for
+   * hand-added cards — lets the sync's cleanup step find (and only ever
+   * offer to remove) cards it added itself. */
+  source?: "sync";
+
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+  completedAt?: Timestamp;
+}
+
+/** Input shape for creating a card, before server-managed fields are added. */
+export interface NewCardInput {
+  section: Section;
+  imageBase64?: string;
+  imageMimeType?: "image/webp" | "image/jpeg";
+  imageUrl?: string;
+  copiesWanted: number;
+  name?: string;
+  cardNumber?: string;
+  productId?: number;
+  printingKey?: string;
+  notes?: string;
+  source?: "sync";
+  /** Create directly as completed/owned (copiesAcquired = copiesWanted), e.g. "Add to Completed" from Browse Catalog. */
+  addAsCompleted?: boolean;
+}
+
+/** The src to render for a card's image, whichever representation it has. */
+export function cardImageSrc(card: Pick<Card, "imageBase64" | "imageMimeType" | "imageUrl">): string {
+  if (card.imageUrl) return card.imageUrl;
+  return `data:${card.imageMimeType};base64,${card.imageBase64}`;
+}
+
+/** Remaining copies still needed. Always derived, never stored. */
+export function remainingCopies(card: Pick<Card, "copiesWanted" | "copiesAcquired">): number {
+  return Math.max(0, card.copiesWanted - card.copiesAcquired);
+}
+
+/**
+ * A row from data/cards.json, produced by scripts/fetch-cards.ts: one
+ * TCGplayer product, plus the details shared by its card number (color to
+ * cardText), which are null if optcgapi doesn't have them.
+ */
+export interface CatalogCard {
+  cardNumber: string;
+  name: string;
+  set: string;
+  setName: string;
+  rarity: string;
+  color: string | null;
+  cost: string | null;
+  power: string | null;
+  counter: number | null;
+  attribute: string | null;
+  /** Raw "A / B" string from the API, not split — see fetch-cards.ts for why. */
+  subTypes: string | null;
+  cardText: string | null;
+  /** TCGplayer product for this exact printing. Null only on a "no base version" sync row. */
+  productId: number | null;
+  tcgplayerUrl: string | null;
+  marketPrice: number | null;
+  /** TCGplayer's lowest listing. */
+  lowPrice: number | null;
+  /** YYYY-MM-DD */
+  priceDate: string;
+  imageUrl: string;
+  /** Unique per printing — see buildPrintingKey. */
+  printingKey: string;
+  isAltArt: boolean;
+}

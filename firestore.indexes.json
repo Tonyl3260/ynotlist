@@ -1,0 +1,11 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "cards",
+      "fieldPath": "imageBase64",
+      "ttl": false,
+      "indexes": []
+    }
+  ]
+}

@@ -1,0 +1,547 @@
+import cardsData from "@/data/cards.json";
+import {
+  classifyCardNumberForBlocks,
+  PROTECTED_GROUP_CODE,
+  PROTECTED_GROUP_LABEL,
+  TRACKED_RARITIES,
+  type BlockSettings,
+} from "./blocks";
+import { setPrefixFromCardNumber } from "./excluded-sets";
+import { hasAltArtTag, isOwnSetRelease, pickBasePrinting, plainName, stripVersionTags, versionKey } from "./printings";
+import { remainingCopies, type Card, type CatalogCard } from "./types";
+
+export const catalogCards = cardsData as CatalogCard[];
+
+/** The unique ID of a printing: its TCGplayer productId (printingKey for a "no base version" sync row). */
+export function catalogCardId(card: Pick<CatalogCard, "productId" | "printingKey">): string {
+  return card.productId ? String(card.productId) : card.printingKey;
+}
+
+const catalogByNumber = new Map<string, CatalogCard[]>();
+for (const c of catalogCards) {
+  const group = catalogByNumber.get(c.cardNumber);
+  if (group) group.push(c);
+  else catalogByNumber.set(c.cardNumber, [c]);
+}
+
+const catalogByProductId = new Map(catalogCards.filter((c) => c.productId).map((c) => [c.productId, c]));
+const catalogByPrintingKey = new Map(catalogCards.map((c) => [c.printingKey, c]));
+
+function uniqueSorted(values: (string | null)[]): string[] {
+  return [...new Set(values.filter((v): v is string => !!v))].sort();
+}
+
+export const catalogSets = uniqueSorted(catalogCards.map((c) => c.set));
+export const catalogRarities: string[] = TRACKED_RARITIES.filter((r) => catalogCards.some((c) => c.rarity === r));
+export const catalogColors = uniqueSorted(catalogCards.map((c) => c.color));
+
+/**
+ * Individual subtype tokens split out of the raw "A / B" subTypes string,
+ * for filter options. Best-effort: a small number of real entries (e.g.
+ * OP18-046) have multiple subtypes run together with no separator at all —
+ * those show up as one odd combined token rather than being split
+ * correctly, since there's no reliable way to un-mangle them. See
+ * fetch-cards.ts for where this was first found.
+ */
+export function splitSubTypes(subTypes: string | null): string[] {
+  if (!subTypes) return [];
+  return subTypes
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export const catalogSubTypes = uniqueSorted(catalogCards.flatMap((c) => splitSubTypes(c.subTypes)));
+
+export interface CatalogFilters {
+  query: string;
+  rarity: string;
+  set: string;
+  color: string;
+  subTypes: string[];
+}
+
+export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: "", set: "", color: "", subTypes: [] };
+
+export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
+  const q = filters.query.trim().toLowerCase();
+  return cards.filter((c) => {
+    if (filters.rarity && c.rarity !== filters.rarity) return false;
+    if (filters.set && c.set !== filters.set) return false;
+    if (filters.color && c.color !== filters.color) return false;
+    if (filters.subTypes.length > 0) {
+      const cardSubTypes = splitSubTypes(c.subTypes);
+      if (!filters.subTypes.some((st) => cardSubTypes.includes(st))) return false;
+    }
+    if (q && !c.name.toLowerCase().includes(q) && !c.cardNumber.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+/**
+ * Cards hidden by the Exclude Block 1/2 toggles — display-time only,
+ * never changes data/cards.json or any saved card. Protected card numbers
+ * (lib/blocks.ts) are never hidden, in any printing.
+ */
+export function filterCatalogCardsByBlocks(cards: CatalogCard[], settings: BlockSettings): CatalogCard[] {
+  return cards.filter((c) => classifyCardNumberForBlocks(c.cardNumber, settings) !== null);
+}
+
+/** How many copies of a given card the Playables sync wants you to own. */
+export const TARGET_OWNED_COPIES = 4;
+
+export function isLeaderNumber(cardNumber: string | undefined): boolean {
+  return !!cardNumber && catalogByNumber.get(cardNumber)?.[0].rarity === "L";
+}
+
+/** Copies that make a full set of a card: a deck has one leader, and up to four of anything else. */
+export function targetCopies(cardNumber: string | undefined): number {
+  return isLeaderNumber(cardNumber) ? 1 : TARGET_OWNED_COPIES;
+}
+
+type SavedPrinting = Pick<Card, "productId" | "printingKey" | "cardImageId" | "imageUrl" | "name" | "cardNumber">;
+
+/**
+ * Matches a card saved without a productId, by card number, name and
+ * version tags, plus the release set if its printingKey has one. Returns
+ * null unless exactly one printing fits. Names are compared loosely because
+ * older cards were saved with another source's spelling.
+ *
+ * A pasted card's name was typed by hand, so "Marco" could be a photo of
+ * the Alternate Art: an untagged name only counts if the number has a
+ * single printing.
+ */
+function matchLegacyPrinting(card: SavedPrinting): CatalogCard | null {
+  if (!card.name || !card.cardNumber) return null;
+  const sameNumber = catalogByNumber.get(card.cardNumber) ?? [];
+  const version = versionKey(card.name);
+  const isPasted = !card.imageUrl && !card.cardImageId;
+  if (isPasted && sameNumber.length > 1 && version === "") return null;
+  const savedSet = card.printingKey?.split("~~")[1];
+  const matches = sameNumber.filter(
+    (c) =>
+      versionKey(c.name) === version &&
+      plainName(c.name) === plainName(card.name!) &&
+      (!savedSet || c.set === savedSet)
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/**
+ * Finds the exact catalog printing for a saved card — the single source
+ * used for price, price date, and other printing-specific detail
+ * (cost/power/etc). Never used for owned counts, which stay keyed by card
+ * number across every printing (see computeOwnedByCardNumber).
+ *
+ * Uses the saved productId, then printingKey. Older cards fall back to an
+ * unambiguous match (matchLegacyPrinting). Never falls back to "the" card
+ * number's base printing: different printings can have very different prices.
+ */
+export function resolveCatalogCard(card: SavedPrinting): CatalogCard | null {
+  let match = resolvedPrintings.get(card);
+  if (match === undefined) {
+    match = findPrinting(card);
+    resolvedPrintings.set(card, match);
+  }
+  return match;
+}
+
+// Saved cards are replaced, never mutated, when they change, so a result
+// stays right for as long as its card object exists.
+const resolvedPrintings = new WeakMap<SavedPrinting, CatalogCard | null>();
+
+function findPrinting(card: SavedPrinting): CatalogCard | null {
+  if (card.productId) {
+    const exact = catalogByProductId.get(card.productId);
+    if (exact) return exact;
+  }
+  if (card.printingKey) {
+    const exact = catalogByPrintingKey.get(card.printingKey);
+    if (exact) return exact;
+  }
+  return matchLegacyPrinting(card);
+}
+
+/** True if two saved cards are the same version, so their copies can be counted together. */
+export function isSameVersion(a: Card, b: Card): boolean {
+  const printing = resolveCatalogCard(a);
+  return printing === resolveCatalogCard(b) && (printing !== null || a.name === b.name);
+}
+
+/** True for alt art, SP and the like. A plain reprint isn't one. */
+export function isAltVersion(card: SavedPrinting): boolean {
+  return resolveCatalogCard(card)?.isAltArt ?? hasAltArtTag(card.name ?? "");
+}
+
+/** hasBase is false when the number has no base printing — sync never adds those. */
+export type CanonicalCard = CatalogCard & { hasBase: boolean };
+export type PlayableCard = CanonicalCard & { owned: number; copiesWanted: number };
+
+/** The base printing of a card number, or null if it has none. */
+export function findBasePrinting(cardNumber: string | undefined): CatalogCard | null {
+  return cardNumber ? pickBasePrinting(catalogByNumber.get(cardNumber) ?? []) : null;
+}
+
+/** Every printing of a card number (regular, alt arts, SPs, reprints): base first, then cheapest. */
+export function getCardVersions(cardNumber: string | undefined): CatalogCard[] {
+  if (!cardNumber) return [];
+  const versions = [...(catalogByNumber.get(cardNumber) ?? [])];
+  const base = pickBasePrinting(versions);
+  const rank = (c: CatalogCard) => (c === base ? -1 : (c.marketPrice ?? Number.MAX_VALUE));
+  return versions.sort((a, b) => rank(a) - rank(b));
+}
+
+/** True for a card number the catalog has. */
+export function isCatalogNumber(cardNumber: string | undefined): boolean {
+  return !!cardNumber && catalogByNumber.has(cardNumber);
+}
+
+/**
+ * Cards worth tracking as playables (every tracked rarity), one
+ * per card number. Each is the number's base printing (pickBasePrinting). Numbers
+ * without one are still returned, with hasBase false and no price or image,
+ * so the sync preview can show them as "No base version".
+ */
+export function getCanonicalCards(): CanonicalCard[] {
+  return [...catalogByNumber.values()].map((printings) => {
+    const base = pickBasePrinting(printings);
+    if (base) return { ...base, hasBase: true };
+    const name = stripVersionTags(printings[0].name);
+    return {
+      ...printings[0],
+      name,
+      productId: null,
+      tcgplayerUrl: null,
+      marketPrice: null,
+      lowPrice: null,
+      imageUrl: "",
+      hasBase: false,
+    };
+  });
+}
+
+/** Base printings whose name or number contains every word typed. Empty for an empty search. */
+export function searchBaseCards(query: string): CanonicalCard[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return getCanonicalCards().filter((c) => {
+    const text = `${c.name} ${c.cardNumber} ${c.cardNumber.replace("-", "")}`.toLowerCase();
+    return c.hasBase && words.every((w) => text.includes(w));
+  });
+}
+
+export interface PrintingReview {
+  /** Printing is already right; only its ID gets saved. */
+  confirmed: { card: Card; to: CatalogCard }[];
+  /** Couldn't be matched safely. The user picks from options (may be empty). */
+  unclear: { card: Card; options: CatalogCard[] }[];
+}
+
+const isActivePlayable = (card: Pick<Card, "section" | "status">) =>
+  card.section === "playables" && card.status === "active";
+
+/**
+ * Plans which saved cards get a printing ID, matched by name and set.
+ * Writes nothing — the Review printings dialog applies it. Cards without a
+ * number are skipped, and so are Missing Playables that planBaseMerges moves
+ * to the base printing anyway.
+ */
+export function planPrintingReview(userCards: Card[]): PrintingReview {
+  const review: PrintingReview = { confirmed: [], unclear: [] };
+  for (const card of userCards) {
+    if (card.productId || !card.cardNumber) continue;
+    const to = resolveCatalogCard(card);
+    if (isActivePlayable(card)) {
+      const base = findBasePrinting(card.cardNumber);
+      if (base && to !== base) continue;
+    }
+    if (to) review.confirmed.push({ card, to });
+    else review.unclear.push({ card, options: catalogByNumber.get(card.cardNumber) ?? [] });
+  }
+  return review;
+}
+
+export interface BaseMerge {
+  /** The base printing, or the version the user chose instead. */
+  base: CatalogCard;
+  /** Every Missing Playables entry for this number, including `keep`. */
+  cards: Card[];
+  /** The entry that becomes the base. Null if enough copies are already owned, so none is needed. */
+  keep: Card | null;
+  copiesWanted: number;
+  copiesAcquired: number;
+  notes: string;
+}
+
+export interface BaseMergePlan {
+  merges: BaseMerge[];
+  /** Entries whose number has no base printing. Left alone. */
+  noBase: Card[];
+}
+
+/**
+ * Plans how Missing Playables gets down to one entry per card number, always
+ * the base printing. Writes nothing — the user approves the list first. Only
+ * looks at active Missing Playables; numbers outside the catalog are skipped.
+ *
+ * A single entry keeps its counts. Duplicates each counted the same need, so
+ * theirs is worked out again the way sync does it: the target minus every
+ * copy owned. Copies recorded on the entries are added up, never dropped.
+ */
+export function planBaseMerges(userCards: Card[]): BaseMergePlan {
+  const plan: BaseMergePlan = { merges: [], noBase: [] };
+  const byNumber = new Map<string, Card[]>();
+  for (const card of userCards) {
+    if (!isActivePlayable(card) || !card.cardNumber || !catalogByNumber.has(card.cardNumber)) continue;
+    byNumber.set(card.cardNumber, [...(byNumber.get(card.cardNumber) ?? []), card]);
+  }
+
+  const owned = computeOwnedByCardNumber(userCards);
+  for (const [cardNumber, cards] of byNumber) {
+    // A version the user picked in the popout is kept instead of the base.
+    const chosen = cards.find((c) => c.chosenVersion && resolveCatalogCard(c));
+    const base = chosen ? resolveCatalogCard(chosen) : findBasePrinting(cardNumber);
+    if (!base) {
+      plan.noBase.push(...cards);
+      continue;
+    }
+    const alreadyBase = chosen ?? cards.find((c) => resolveCatalogCard(c) === base);
+    if (cards.length === 1 && alreadyBase) continue;
+
+    const copiesAcquired = cards.reduce((sum, c) => sum + c.copiesAcquired, 0);
+    const needed =
+      cards.length === 1
+        ? remainingCopies(cards[0])
+        : Math.max(0, targetCopies(cardNumber) - (owned.get(cardNumber) ?? 0));
+    plan.merges.push({
+      base,
+      cards,
+      keep: needed === 0 && copiesAcquired === 0 ? null : (alreadyBase ?? cards[0]),
+      copiesWanted: copiesAcquired + needed,
+      copiesAcquired,
+      notes: [...new Set(cards.map((c) => c.notes?.trim()).filter(Boolean))].join("\n"),
+    });
+  }
+  return plan;
+}
+
+/** Total acquired copies per card number, across every one of the user's cards (any section/status). */
+export function computeOwnedByCardNumber(
+  userCards: Pick<Card, "cardNumber" | "copiesAcquired" | "excludeFromPlayset">[]
+): Map<string, number> {
+  const owned = new Map<string, number>();
+  for (const c of userCards) {
+    if (!c.cardNumber || c.excludeFromPlayset) continue;
+    owned.set(c.cardNumber, (owned.get(c.cardNumber) ?? 0) + c.copiesAcquired);
+  }
+  return owned;
+}
+
+export interface SetProgress {
+  setCode: string;
+  setName: string;
+  /** Card numbers in the set that count toward playsets (everything but leaders). */
+  cards: number;
+  /** How many of those you own a full playset of. */
+  playsets: number;
+  /** Copies owned, up to a playset of each card. */
+  copies: number;
+}
+
+/**
+ * Playset progress for every set in the catalog, by the set in the card
+ * number. Same order as the set pickers, with all starter decks as one "ST" entry.
+ */
+export function summarizeSetProgress(userCards: Card[]): SetProgress[] {
+  const owned = computeOwnedByCardNumber(userCards);
+  const bySet = new Map<string, SetProgress>();
+  for (const [cardNumber, printings] of catalogByNumber) {
+    if (isLeaderNumber(cardNumber)) continue;
+    const prefix = setPrefixFromCardNumber(cardNumber);
+    const isStarter = prefix.startsWith("ST");
+    const setCode = isStarter ? "ST" : prefix;
+    let set = bySet.get(setCode);
+    if (!set) bySet.set(setCode, (set = { setCode, setName: isStarter ? "Starter decks" : "", cards: 0, playsets: 0, copies: 0 }));
+    // A reprint carries another set's name, so only take one released in this set.
+    set.setName ||= printings.find(isOwnSetRelease)?.setName ?? "";
+    const copies = Math.min(TARGET_OWNED_COPIES, owned.get(cardNumber) ?? 0);
+    set.cards++;
+    set.copies += copies;
+    if (copies === TARGET_OWNED_COPIES) set.playsets++;
+  }
+  return [...bySet.values()].sort(
+    (a, b) => setGroupRank(a.setCode) - setGroupRank(b.setCode) || setCodeNumber(b.setCode) - setCodeNumber(a.setCode)
+  );
+}
+
+/**
+ * Canonical cards eligible to add to Missing Playables: owned fewer
+ * than targetCopies (including 0 owned), and not already tracked by
+ * an existing active Missing Playables entry (so re-running this is a
+ * no-op for cards it already added, and it never duplicates or touches a
+ * card you added by hand in any other section).
+ */
+export function getMissingPlayables(
+  userCards: Pick<Card, "cardNumber" | "section" | "status" | "copiesAcquired" | "excludeFromPlayset">[]
+): PlayableCard[] {
+  const owned = computeOwnedByCardNumber(userCards);
+  const alreadyInPlayables = new Set(
+    userCards
+      .filter((c) => c.status === "active" && c.section === "playables" && c.cardNumber)
+      .map((c) => c.cardNumber!)
+  );
+
+  return getCanonicalCards()
+    .filter((c) => !alreadyInPlayables.has(c.cardNumber))
+    .map((c) => ({ ...c, owned: owned.get(c.cardNumber) ?? 0 }))
+    .map((c) => ({ ...c, copiesWanted: targetCopies(c.cardNumber) - c.owned }))
+    .filter((c) => c.copiesWanted > 0);
+}
+
+export interface MissingPlayablesSetSummary {
+  setCode: string;
+  setName: string;
+  cardsMissing: number;
+  copiesNeeded: number;
+  estimatedCost: number;
+  missingPriceCount: number;
+}
+
+// Group order for the sync set picker: OP, EB, PRB, then ST, then anything
+// else. Newest-first within each group, by the numeric part of the code.
+const SET_GROUP_ORDER = ["OP", "EB", "PRB", "ST"];
+
+function setGroupRank(setCode: string): number {
+  const rank = SET_GROUP_ORDER.findIndex((g) => setCode.startsWith(g));
+  return rank === -1 ? SET_GROUP_ORDER.length : rank;
+}
+
+function setCodeNumber(setCode: string): number {
+  const match = setCode.match(/(\d+)/);
+  return match ? parseInt(match[1], 10) : 0;
+}
+
+/**
+ * Sorts by newest release first, using the set implied by the card's own
+ * number (not when it was added to any list): OP, EB, PRB, then ST groups
+ * — same order as the Sync set picker — newest (highest) number first
+ * within each group, e.g. OP18 before OP17, ST14 before ST01. Cards with
+ * no cardNumber sort last.
+ */
+export function compareBySetRecency(a: Pick<Card, "cardNumber">, b: Pick<Card, "cardNumber">): number {
+  if (!a.cardNumber && !b.cardNumber) return 0;
+  if (!a.cardNumber) return 1;
+  if (!b.cardNumber) return -1;
+  const codeA = setPrefixFromCardNumber(a.cardNumber);
+  const codeB = setPrefixFromCardNumber(b.cardNumber);
+  return setGroupRank(codeA) - setGroupRank(codeB) || setCodeNumber(codeB) - setCodeNumber(codeA);
+}
+
+/** The reverse within each group: OP01 first. Groups stay in the same order, and cards with no number last. */
+export function compareBySetAge(a: Pick<Card, "cardNumber">, b: Pick<Card, "cardNumber">): number {
+  if (!a.cardNumber || !b.cardNumber) return compareBySetRecency(a, b);
+  const codeA = setPrefixFromCardNumber(a.cardNumber);
+  const codeB = setPrefixFromCardNumber(b.cardNumber);
+  return setGroupRank(codeA) - setGroupRank(codeB) || setCodeNumber(codeA) - setCodeNumber(codeB);
+}
+
+/**
+ * Groups missing playables by the set implied by the card's own number
+ * (setPrefixFromCardNumber) — not its release set — so a card is counted
+ * under exactly one set bucket even if its canonical printing happens to
+ * come from a differently-set row. Sorted OP, EB, PRB, ST, newest first
+ * within each group, with the "Protected older cards" pseudo-group last.
+ *
+ * A block set to excludeBlock=true drops its cards from this summary
+ * entirely, except protected numbers, which get pulled into the
+ * "Protected older cards" group instead of disappearing.
+ */
+export function summarizeMissingPlayablesBySets(
+  missing: PlayableCard[],
+  settings: BlockSettings
+): MissingPlayablesSetSummary[] {
+  const bySet = new Map<string, PlayableCard[]>();
+  for (const c of missing) {
+    const code = classifyCardNumberForBlocks(c.cardNumber, settings);
+    if (code === null) continue;
+    if (!bySet.has(code)) bySet.set(code, []);
+    bySet.get(code)!.push(c);
+  }
+  return [...bySet.entries()]
+    .map(([setCode, cards]) => {
+      // Cards with no base version can't be added, so they don't count.
+      const addable = cards.filter((c) => c.hasBase);
+      // A base printing can come from another product, so prefer the name
+      // of a card released in this set.
+      const named = cards.find(isOwnSetRelease) ?? cards[0];
+      return {
+        setCode,
+        setName: setCode === PROTECTED_GROUP_CODE ? PROTECTED_GROUP_LABEL : named.setName,
+        cardsMissing: addable.length,
+        copiesNeeded: addable.reduce((sum, c) => sum + c.copiesWanted, 0),
+        estimatedCost: addable.reduce((sum, c) => sum + (c.marketPrice ?? 0) * c.copiesWanted, 0),
+        missingPriceCount: addable.filter((c) => c.marketPrice === null).length,
+      };
+    })
+    .sort((a, b) => {
+      if (a.setCode === PROTECTED_GROUP_CODE) return 1;
+      if (b.setCode === PROTECTED_GROUP_CODE) return -1;
+      return setGroupRank(a.setCode) - setGroupRank(b.setCode) || setCodeNumber(b.setCode) - setCodeNumber(a.setCode);
+    });
+}
+
+/**
+ * Missing playables belonging to one of the given group codes (real set
+ * codes and/or the PROTECTED_GROUP_CODE sentinel), honoring the same
+ * block-hiding/protected rules as summarizeMissingPlayablesBySets.
+ */
+export function filterMissingPlayablesBySets(
+  missing: PlayableCard[],
+  setCodes: Set<string>,
+  settings: BlockSettings
+): PlayableCard[] {
+  return missing.filter((c) => {
+    const code = classifyCardNumberForBlocks(c.cardNumber, settings);
+    return code !== null && setCodes.has(code);
+  });
+}
+
+export interface SetGroup {
+  setCode: string;
+  setName: string;
+  cards: Card[];
+  /** The same cards split by rarity, in TRACKED_RARITIES order, then any the catalog doesn't know ("Other"). */
+  rarities: { rarity: string; cards: Card[] }[];
+}
+
+/**
+ * Groups saved cards by the set in their card number, then by rarity (same
+ * set order as summarizeMissingPlayablesBySets), for "Remove sets". Cards
+ * with no number are left out — they can be removed from their own tile.
+ */
+export function groupCardsBySets(userCards: Card[]): SetGroup[] {
+  const bySet = new Map<string, Card[]>();
+  for (const c of userCards) {
+    if (!c.cardNumber) continue;
+    const code = setPrefixFromCardNumber(c.cardNumber);
+    bySet.set(code, [...(bySet.get(code) ?? []), c]);
+  }
+  const rarityOf = (c: Card) =>
+    (resolveCatalogCard(c) ?? catalogByNumber.get(c.cardNumber!)?.[0])?.rarity ?? "Other";
+  return [...bySet.entries()]
+    .map(([setCode, cards]) => ({
+      setCode,
+      // A reprint carries another set's name, so prefer a card released in this set.
+      setName:
+        (catalogCards.find((c) => setPrefixFromCardNumber(c.cardNumber) === setCode && isOwnSetRelease(c)) ??
+          resolveCatalogCard(cards[0]))?.setName ?? setCode,
+      cards,
+      rarities: [...TRACKED_RARITIES, "Other"].map((rarity) => ({ rarity, cards: cards.filter((c) => rarityOf(c) === rarity) })).filter(
+        (g) => g.cards.length > 0
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        setGroupRank(a.setCode) - setGroupRank(b.setCode) || setCodeNumber(b.setCode) - setCodeNumber(a.setCode)
+    );
+}
