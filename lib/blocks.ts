@@ -67,13 +67,30 @@ export const PROTECTED_GROUP_LABEL = "Protected older cards";
 /** What "Only special sets" keeps when importing rares, by card number. */
 export const SPECIAL_SETS = ["PRB02", "EB01", "EB02", "EB03", "EB05"];
 
-/** The rarities in data/cards.json, in the order every page lists them. L is a leader. */
+/** The rarities Missing Playables imports, in the order every page lists them. L is a leader. */
 export const TRACKED_RARITIES = ["L", "C", "UC", "R", "SR", "SEC"] as const;
 export type Rarity = (typeof TRACKED_RARITIES)[number];
 
-/** True if a card belongs in data/cards.json: a tracked rarity, and not ST15-20. */
+export const PROMO_RARITY = "PR";
+export const DON_RARITY = "DON!!";
+/** The set of TCGplayer's promotion cards: P-001 and the like, plus special versions of cards from other sets. */
+export const PROMO_SET = "PROMO";
+
+/** Every rarity in data/cards.json. */
+export const CARD_RARITIES: readonly string[] = [...TRACKED_RARITIES, PROMO_RARITY, DON_RARITY];
+
+/** DON!! cards have no number of their own, so they get one from their TCGplayer product. */
+export const donNumber = (productId: number): string => `DON-${productId}`;
+
+export const isDonNumber = (cardNumber: string): boolean => setPrefixFromCardNumber(cardNumber) === "DON";
+
+/** Promos (P-001) and DON!! cards, which aren't part of a set's playsets or Missing Playables imports. */
+export const isPromoOrDonNumber = (cardNumber: string): boolean =>
+  isDonNumber(cardNumber) || setPrefixFromCardNumber(cardNumber) === "P";
+
+/** True if a card belongs in data/cards.json: one of its rarities, and not ST15-20. */
 export function isTrackedCard(card: { cardNumber: string; rarity: string }): boolean {
-  return (TRACKED_RARITIES as readonly string[]).includes(card.rarity) && !isAlwaysExcludedCardNumber(card.cardNumber);
+  return CARD_RARITIES.includes(card.rarity) && !isAlwaysExcludedCardNumber(card.cardNumber);
 }
 
 const block1Set = new Set(BLOCK_1_SETS.map(normalizeSetId));

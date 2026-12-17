@@ -12,18 +12,21 @@ import {
   updateDoc,
   type Unsubscribe,
 } from "firebase/firestore";
+import { DON_RARITY } from "./blocks";
 import {
   catalogCards,
   colorsOf,
   compareBySetRecency,
   findBasePrinting,
   getCardVersions,
+  isLeaderNumber,
   resolveCatalogCard,
 } from "./catalog";
 import { db } from "./firebase";
 import { remainingCopies, type Card, type CatalogCard } from "./types";
 
 export const DECK_SIZE = 50;
+export const DON_SIZE = 10;
 const MAX_COPIES = 4;
 
 /** At users/{uid}/decks/{id}. Goes by card number, since any version of a card can be played. */
@@ -36,6 +39,8 @@ export interface Deck {
   cards: Record<string, number>;
   /** Card number -> productId of the version picked for this deck. Only its picture and price change. */
   versions: Record<string, number>;
+  /** The DON!! cards: card number -> copies. Not part of the 50. */
+  don: Record<string, number>;
 }
 
 /** One printing per card number: the base one, or the cheapest if there's no base. */
@@ -46,9 +51,12 @@ for (const { cardNumber } of catalogCards) {
 const inOrder = [...byNumber.values()].sort(
   (a, b) => compareBySetRecency(a, b) || a.cardNumber.localeCompare(b.cardNumber)
 );
-export const deckLeaders = inOrder.filter((c) => c.rarity === "L");
-/** Everything but leaders. */
-const playable = inOrder.filter((c) => c.rarity !== "L");
+export const deckLeaders = inOrder.filter((c) => isLeaderNumber(c.cardNumber));
+export const donCards = inOrder
+  .filter((c) => c.rarity === DON_RARITY)
+  .sort((a, b) => a.name.localeCompare(b.name) || a.set.localeCompare(b.set));
+/** Everything but leaders and DON!! cards. */
+const playable = inOrder.filter((c) => c.rarity !== DON_RARITY && !isLeaderNumber(c.cardNumber));
 
 /** Null for a card that's no longer in the catalog. */
 export const deckCard = (cardNumber: string): CatalogCard | null => byNumber.get(cardNumber) ?? null;
@@ -88,18 +96,23 @@ export interface DeckRow {
   owned: number;
 }
 
+function rowsOf(deck: Deck, counts: Record<string, number>, owned: Map<string, number>): DeckRow[] {
+  return Object.entries(counts).flatMap(([number, count]) => {
+    const card = deckCard(number);
+    return card && count > 0
+      ? [{ card, version: deckVersion(deck, number) ?? card, count, owned: Math.min(count, owned.get(number) ?? 0) }]
+      : [];
+  });
+}
+
+export const donRows = (deck: Deck, owned: Map<string, number>): DeckRow[] =>
+  rowsOf(deck, deck.don, owned).sort((a, b) => a.card.name.localeCompare(b.card.name));
+
 /** The deck's cards by cost, then number. */
 export function deckRows(deck: Deck, owned: Map<string, number>): DeckRow[] {
-  return Object.entries(deck.cards)
-    .flatMap(([number, count]) => {
-      const card = deckCard(number);
-      return card && count > 0
-        ? [{ card, version: deckVersion(deck, number) ?? card, count, owned: Math.min(count, owned.get(number) ?? 0) }]
-        : [];
-    })
-    .sort(
-      (a, b) => Number(a.card.cost) - Number(b.card.cost) || a.card.cardNumber.localeCompare(b.card.cardNumber)
-    );
+  return rowsOf(deck, deck.cards, owned).sort(
+    (a, b) => Number(a.card.cost) - Number(b.card.cost) || a.card.cardNumber.localeCompare(b.card.cardNumber)
+  );
 }
 
 export interface DeckUse {
@@ -126,7 +139,7 @@ export const coversAllDecks = (count: number, uses: DeckUse[], owned: number): b
 export const deckCount = (deck: Deck): number => Object.values(deck.cards).reduce((sum, n) => sum + n, 0);
 
 /** What still has to change before the deck can be played. Empty when it's done. */
-export function deckProblems(rows: DeckRow[], leader: CatalogCard | null): string[] {
+export function deckProblems(rows: DeckRow[], leader: CatalogCard | null, don: DeckRow[]): string[] {
   const plural = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const problems: string[] = [];
@@ -136,6 +149,10 @@ export function deckProblems(rows: DeckRow[], leader: CatalogCard | null): strin
   if (wrongColor.length > 0) {
     problems.push(`Not in the leader's colors: ${wrongColor.map((r) => r.card.cardNumber).join(", ")}.`);
   }
+  const donCount = don.reduce((sum, r) => sum + r.count, 0);
+  if (donCount < DON_SIZE) problems.push(`Pick ${DON_SIZE - donCount} more DON!! ${DON_SIZE - donCount === 1 ? "card" : "cards"}.`);
+  // Two devices can each add some at the same time.
+  if (donCount > DON_SIZE) problems.push(`Take out ${donCount - DON_SIZE} DON!!.`);
   return problems;
 }
 
@@ -158,7 +175,7 @@ export function missingChanges(rows: DeckRow[], cards: Card[]): MissingChange[] 
   });
 }
 
-/** One line per card, like "4xOP01-016", leader first. Deck simulators read this format. */
+/** One line per card, like "4xOP01-016", leader first. Deck simulators read this format, so it has no DON!! cards. */
 export function deckList(deck: Deck, rows: DeckRow[]): string {
   return [`1x${deck.leader}`, ...rows.map((r) => `${r.count}x${r.card.cardNumber}`)].join("\n");
 }
@@ -193,7 +210,7 @@ export function parseDeckList(text: string): ParsedDeckList {
     const number = match[2].toUpperCase();
     const card = deckCard(number);
     if (!card) unknown.add(number);
-    else if (card.rarity === "L") leaders.set(number, card);
+    else if (isLeaderNumber(number)) leaders.set(number, card);
     else {
       const wanted = (cards[number] ?? 0) + count;
       cards[number] = Math.min(wanted, maxCopies(card));
@@ -216,8 +233,9 @@ export function subscribeToDecks(
     (snapshot) =>
       onChange(
         snapshot.docs.map((d) => {
-          const { name, leader, cards, versions = {} } = d.data() as Omit<Deck, "id" | "versions"> & Partial<Deck>;
-          return { id: d.id, name, leader, cards, versions };
+          const { name, leader, cards, versions = {}, don = {} } = d.data() as Omit<Deck, "id" | "versions" | "don"> &
+            Partial<Deck>;
+          return { id: d.id, name, leader, cards, versions, don };
         })
       ),
     onError
@@ -239,13 +257,16 @@ export const renameDeck = (uid: string, id: string, name: string) => updateDoc(d
 
 export const setDeckLeader = (uid: string, id: string, leader: string) => updateDoc(deckDoc(uid, id), { leader });
 
-/** Replaces every card in the deck. */
+/** Replaces every card in the deck, but not its DON!! cards. */
 export const setDeckCards = (uid: string, id: string, leader: string, cards: Deck["cards"]) =>
   updateDoc(deckDoc(uid, id), { leader, cards });
 
 /** Changes only this card, so edits from another device aren't overwritten. */
 export const setDeckCopies = (uid: string, id: string, cardNumber: string, count: number) =>
   updateDoc(deckDoc(uid, id), new FieldPath("cards", cardNumber), count > 0 ? count : deleteField());
+
+export const setDeckDon = (uid: string, id: string, cardNumber: string, count: number) =>
+  updateDoc(deckDoc(uid, id), new FieldPath("don", cardNumber), count > 0 ? count : deleteField());
 
 /** Null goes back to the usual version. */
 export const setDeckVersion = (uid: string, id: string, cardNumber: string, productId: number | null) =>

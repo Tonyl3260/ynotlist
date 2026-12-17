@@ -28,7 +28,7 @@ export function PriceSearch() {
     const words = query.split(/\s+/).filter(Boolean);
     if (words.length === 0) return [];
     return catalogCards.filter((c) => {
-      const text = `${c.name} ${c.cardNumber}`.toLowerCase();
+      const text = `${c.name} ${c.cardNumber} ${c.set}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
   }, [query]);

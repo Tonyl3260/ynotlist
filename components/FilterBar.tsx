@@ -16,7 +16,6 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "price-desc", label: "Price (high to low)" },
   { value: "price-asc", label: "Price (low to high)" },
 ];
-const SET_OPTIONS = [{ value: "", label: "All sets" }, ...catalogSets.map((s) => ({ value: s, label: s }))];
 const COLOR_OPTIONS = [
   { value: "", label: "All colors" },
   ...catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> })),
@@ -25,6 +24,8 @@ const COLOR_OPTIONS = [
 interface FilterBarProps {
   filters: ListFilters;
   rarities: string[];
+  /** The sets to choose from. Every set if left out. */
+  sets?: string[];
   onChange: (filters: ListFilters) => void;
   sort?: SortOption;
   onSortChange?: (sort: SortOption) => void;
@@ -34,7 +35,7 @@ interface FilterBarProps {
 }
 
 /** One row of controls that stays under the nav. On phones, everything but search moves into a sheet. */
-export function FilterBar({ filters, rarities, onChange, sort, onSortChange, resultCount, extra }: FilterBarProps) {
+export function FilterBar({ filters, rarities, sets = catalogSets, onChange, sort, onSortChange, resultCount, extra }: FilterBarProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const set = (patch: Partial<ListFilters>) => onChange({ ...filters, ...patch });
   const activeCount = [filters.rarity, filters.set, filters.color, filters.altsOnly].filter(Boolean).length;
@@ -78,7 +79,13 @@ export function FilterBar({ filters, rarities, onChange, sort, onSortChange, res
         <Select
           label="Set"
           value={filters.set}
-          options={SET_OPTIONS}
+          options={[
+            { value: "", label: "All sets" },
+            // Keeps the picked one, even once its last card is gone.
+            ...catalogSets
+              .filter((s) => sets.includes(s) || s === filters.set)
+              .map((s) => ({ value: s, label: s })),
+          ]}
           onChange={(value) => set({ set: value })}
           active={!!filters.set}
           className={size("w-32!")}

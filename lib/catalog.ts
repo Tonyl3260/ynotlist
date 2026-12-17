@@ -1,9 +1,12 @@
 import cardsData from "@/data/cards.json";
 import {
+  CARD_RARITIES,
   classifyCardNumberForBlocks,
+  isDonNumber,
+  isPromoOrDonNumber,
   PROTECTED_GROUP_CODE,
   PROTECTED_GROUP_LABEL,
-  TRACKED_RARITIES,
+  PROMO_SET,
   type BlockSettings,
 } from "./blocks";
 import { setPrefixFromCardNumber } from "./excluded-sets";
@@ -32,7 +35,7 @@ function uniqueSorted(values: (string | null)[]): string[] {
 }
 
 export const catalogSets = uniqueSorted(catalogCards.map((c) => c.set));
-export const catalogRarities: string[] = TRACKED_RARITIES.filter((r) => catalogCards.some((c) => c.rarity === r));
+export const catalogRarities: string[] = CARD_RARITIES.filter((r) => catalogCards.some((c) => c.rarity === r));
 
 /** A card's colors. Only leaders can have two, saved as "Black Yellow". */
 export const colorsOf = (card: CatalogCard | null): string[] => card?.color?.split(" ").filter(Boolean) ?? [];
@@ -96,12 +99,12 @@ export function filterCatalogCardsByBlocks(cards: CatalogCard[], settings: Block
 export const TARGET_OWNED_COPIES = 4;
 
 export function isLeaderNumber(cardNumber: string | undefined): boolean {
-  return !!cardNumber && catalogByNumber.get(cardNumber)?.[0].rarity === "L";
+  return !!cardNumber && !!catalogByNumber.get(cardNumber)?.some((c) => c.rarity === "L" || c.isLeader);
 }
 
-/** Copies that make a full set of a card: a deck has one leader, and up to four of anything else. */
+/** Copies that make a full set of a card: one of a leader or a DON!! design, and four of anything else. */
 export function targetCopies(cardNumber: string | undefined): number {
-  return isLeaderNumber(cardNumber) ? 1 : TARGET_OWNED_COPIES;
+  return isLeaderNumber(cardNumber) || (cardNumber && isDonNumber(cardNumber)) ? 1 : TARGET_OWNED_COPIES;
 }
 
 type SavedPrinting = Pick<Card, "productId" | "printingKey" | "cardImageId" | "imageUrl" | "name" | "cardNumber">;
@@ -114,14 +117,14 @@ type SavedPrinting = Pick<Card, "productId" | "printingKey" | "cardImageId" | "i
  *
  * A pasted card's name was typed by hand, so "Marco" could be a photo of
  * the Alternate Art: an untagged name only counts if the number has a
- * single printing.
+ * single printing, besides promos.
  */
 function matchLegacyPrinting(card: SavedPrinting): CatalogCard | null {
   if (!card.name || !card.cardNumber) return null;
   const sameNumber = catalogByNumber.get(card.cardNumber) ?? [];
   const version = versionKey(card.name);
   const isPasted = !card.imageUrl && !card.cardImageId;
-  if (isPasted && sameNumber.length > 1 && version === "") return null;
+  if (isPasted && sameNumber.filter((c) => c.set !== PROMO_SET).length > 1 && version === "") return null;
   const savedSet = card.printingKey?.split("~~")[1];
   const matches = sameNumber.filter(
     (c) =>
@@ -202,13 +205,14 @@ export function isCatalogNumber(cardNumber: string | undefined): boolean {
 }
 
 /**
- * Cards worth tracking as playables (every tracked rarity), one
+ * Cards worth tracking as playables (everything but promos and DON!!), one
  * per card number. Each is the number's base printing (pickBasePrinting). Numbers
  * without one are still returned, with hasBase false and no price or image,
  * so the sync preview can show them as "No base version".
  */
 export function getCanonicalCards(): CanonicalCard[] {
-  return [...catalogByNumber.values()].map((printings) => {
+  const playable = [...catalogByNumber].filter(([number]) => !isPromoOrDonNumber(number));
+  return playable.map(([, printings]) => {
     const base = pickBasePrinting(printings);
     if (base) return { ...base, hasBase: true };
     const name = stripVersionTags(printings[0].name);
@@ -361,7 +365,7 @@ export function summarizeSetProgress(userCards: Card[]): SetProgress[] {
   const owned = computeOwnedByCardNumber(userCards);
   const bySet = new Map<string, SetProgress>();
   for (const [cardNumber, printings] of catalogByNumber) {
-    if (isLeaderNumber(cardNumber)) continue;
+    if (isLeaderNumber(cardNumber) || isPromoOrDonNumber(cardNumber)) continue;
     const prefix = setPrefixFromCardNumber(cardNumber);
     const isStarter = prefix.startsWith("ST");
     const setCode = isStarter ? "ST" : prefix;
@@ -515,20 +519,21 @@ export interface SetGroup {
   setCode: string;
   setName: string;
   cards: Card[];
-  /** The same cards split by rarity, in TRACKED_RARITIES order, then any the catalog doesn't know ("Other"). */
+  /** The same cards split by rarity, in CARD_RARITIES order, then any the catalog doesn't know ("Other"). */
   rarities: { rarity: string; cards: Card[] }[];
 }
 
 /**
  * Groups saved cards by the set in their card number, then by rarity (same
- * set order as summarizeMissingPlayablesBySets), for "Remove sets". Cards
- * with no number are left out — they can be removed from their own tile.
+ * set order as summarizeMissingPlayablesBySets), for "Remove sets". All
+ * starter decks are one "ST" group. Cards with no number are left out — they can be removed from their own tile.
  */
 export function groupCardsBySets(userCards: Card[]): SetGroup[] {
   const bySet = new Map<string, Card[]>();
   for (const c of userCards) {
     if (!c.cardNumber) continue;
-    const code = setPrefixFromCardNumber(c.cardNumber);
+    const prefix = setPrefixFromCardNumber(c.cardNumber);
+    const code = prefix.startsWith("ST") ? "ST" : prefix;
     bySet.set(code, [...(bySet.get(code) ?? []), c]);
   }
   const rarityOf = (c: Card) =>
@@ -538,10 +543,12 @@ export function groupCardsBySets(userCards: Card[]): SetGroup[] {
       setCode,
       // A reprint carries another set's name, so prefer a card released in this set.
       setName:
-        (catalogCards.find((c) => setPrefixFromCardNumber(c.cardNumber) === setCode && isOwnSetRelease(c)) ??
-          resolveCatalogCard(cards[0]))?.setName ?? setCode,
+        setCode === "ST"
+          ? "Starter decks"
+          : ((catalogCards.find((c) => setPrefixFromCardNumber(c.cardNumber) === setCode && isOwnSetRelease(c)) ??
+              resolveCatalogCard(cards[0]))?.setName ?? setCode),
       cards,
-      rarities: [...TRACKED_RARITIES, "Other"].map((rarity) => ({ rarity, cards: cards.filter((c) => rarityOf(c) === rarity) })).filter(
+      rarities: [...CARD_RARITIES, "Other"].map((rarity) => ({ rarity, cards: cards.filter((c) => rarityOf(c) === rarity) })).filter(
         (g) => g.cards.length > 0
       ),
     }))

@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useDeferredValue, useMemo, useState } from "react";
+import { DON_RARITY } from "@/lib/blocks";
 import { catalogRarities, catalogSets, colorsOf } from "@/lib/catalog";
 import { cardsForLeader, maxCopies } from "@/lib/decks";
 import { formatPrice } from "@/lib/tcgplayer";
@@ -12,10 +13,10 @@ import { Icon } from "../ui/icons";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 
-// Leaders are picked on their own.
+// Leaders and DON!! cards are picked on their own.
 const RARITY_OPTIONS = [
   { value: "", label: "All rarities" },
-  ...catalogRarities.filter((r) => r !== "L").map((r) => ({ value: r, label: r })),
+  ...catalogRarities.filter((r) => r !== "L" && r !== DON_RARITY).map((r) => ({ value: r, label: r })),
 ];
 
 // Like CardGrid's, with room for the deck beside it.

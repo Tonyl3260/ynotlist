@@ -15,7 +15,9 @@
  *   the run (RefusedError) instead of being retried.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { DON_RARITY, donNumber, PROMO_RARITY, PROMO_SET } from "../lib/blocks";
 import { normalizeSetId } from "../lib/excluded-sets";
+import type { CatalogCard } from "../lib/types";
 
 const BASE_URL = "https://tcgcsv.com";
 const ONE_PIECE = "tcgplayer/68";
@@ -162,18 +164,21 @@ async function loadFile<T>(path: string, cacheName: string): Promise<CacheFile<T
 
 /**
  * Boosters and starter decks: "OP18", "EB05", "PRB02", "ST24", "OP15EB04".
- * Leaves out promos, demo decks and "RE"/"PRE"/"ANN" event cards.
+ * Leaves out demo decks and "RE"/"PRE"/"ANN" event cards.
  */
 const SET_CODE = /^(OP|EB|PRB|ST)\d{2}(EB\d{2})?$/;
+/** "One Piece Promotion Cards", listed as OP-PR. */
+const PROMO_GROUP = "OPPR";
 
-/** Every released booster and starter deck, with its products and prices. */
+/** Every released booster and starter deck, and the promos, with its products and prices. */
 export async function loadTcgSets(): Promise<TcgSet[]> {
   const groups = await loadFile<Group>(`${ONE_PIECE}/groups`, "groups");
   const today = new Date().toISOString().slice(0, 10);
   const sets: TcgSet[] = [];
   for (const { groupId, name, abbreviation, publishedOn } of groups.results) {
-    const code = normalizeSetId(abbreviation);
-    if (!SET_CODE.test(code)) continue;
+    const listedAs = normalizeSetId(abbreviation);
+    const code = listedAs === PROMO_GROUP ? PROMO_SET : listedAs;
+    if (code !== PROMO_SET && !SET_CODE.test(code)) continue;
     if (publishedOn.slice(0, 10) > today) {
       console.log(`Skipped ${code}: not out until ${publishedOn.slice(0, 10)}`);
       continue;
@@ -194,6 +199,12 @@ export async function loadTcgSets(): Promise<TcgSet[]> {
   return sets;
 }
 
+/** What every version of a card number shares. */
+export type Details = Pick<
+  CatalogCard,
+  "color" | "cost" | "power" | "counter" | "attribute" | "subTypes" | "cardText"
+>;
+
 export interface TcgPrinting {
   cardNumber: string;
   name: string;
@@ -206,12 +217,38 @@ export interface TcgPrinting {
   lowPrice: number | null;
   priceDate: string;
   imageUrl: string;
+  isLeader: boolean;
+  details: Details;
 }
 
 const fieldOf = (p: Product, name: string) => p.extendedData.find((e) => e.name === name)?.value.trim();
 
-/** Sealed products have no number or rarity. */
-export const isSingleCard = (p: Product): boolean => !!fieldOf(p, "Number") && !!fieldOf(p, "Rarity");
+/** Not the rarity: promo ones are listed as PR. */
+const isDonCard = (p: Product): boolean => fieldOf(p, "CardType") === "DON!!";
+
+/** Sealed products have no number or rarity, and DON!! cards have no number. */
+export const isSingleCard = (p: Product): boolean =>
+  !!fieldOf(p, "Rarity") && (!!fieldOf(p, "Number") || isDonCard(p));
+
+/** Written the way optcgapi does: "Blue;Black" -> "Blue Black", "A;B" -> "A / B", and text without HTML. */
+function detailsOf(p: Product): Details {
+  const list = (name: string, separator: string) =>
+    fieldOf(p, name)?.split(";").map((v) => v.trim()).filter(Boolean).join(separator) || null;
+  const text = fieldOf(p, "Description")
+    ?.replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return {
+    color: list("Color", " "),
+    cost: fieldOf(p, "Cost") || null,
+    power: fieldOf(p, "Power") || null,
+    counter: Number(fieldOf(p, "Counterplus")) || null,
+    attribute: list("Attribute", " / "),
+    subTypes: list("Subtypes", " / "),
+    cardText: text || null,
+  };
+}
 
 /** Normal and Foil are separate price rows on one product; the cheaper one is used everywhere. */
 export function lowestMarketPrice(rows: Price[]): Price | undefined {
@@ -221,9 +258,14 @@ export function lowestMarketPrice(rows: Price[]): Price | undefined {
 /** A set's cards, one per product, of the given rarities or of all. Sealed products drop out. */
 export function listPrintings(set: Omit<TcgSet, "groupId">, rarities?: string[]): TcgPrinting[] {
   return set.products.flatMap((p) => {
-    const cardNumber = fieldOf(p, "Number");
-    const rarity = fieldOf(p, "Rarity");
-    if (!cardNumber || !rarity || (rarities && !rarities.includes(rarity))) return [];
+    if (!isSingleCard(p)) return [];
+    const isDon = isDonCard(p);
+    const cardNumber = isDon ? donNumber(p.productId) : fieldOf(p, "Number")!;
+    // One of a kind, like the oversized "1/1000".
+    if (set.code === PROMO_SET && !isDon && !/^[A-Z]+\d*-\d+$/.test(cardNumber)) return [];
+    // Special versions keep their card's rarity on TCGplayer, but they're promos here.
+    const rarity = isDon ? DON_RARITY : set.code === PROMO_SET ? PROMO_RARITY : fieldOf(p, "Rarity")!;
+    if (rarities && !rarities.includes(rarity)) return [];
     const price = lowestMarketPrice(set.prices.filter((row) => row.productId === p.productId));
     return [
       {
@@ -239,6 +281,8 @@ export function listPrintings(set: Omit<TcgSet, "groupId">, rarities?: string[])
         priceDate: set.priceDate,
         // The listed image is 200px wide, too small for the popout.
         imageUrl: p.imageUrl.replace("_200w.", "_400w."),
+        isLeader: fieldOf(p, "CardType") === "Leader",
+        details: detailsOf(p),
       },
     ];
   });

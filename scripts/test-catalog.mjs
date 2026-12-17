@@ -63,13 +63,15 @@ console.log("PASS: non-excluded cards pass");
 const canonical = getCanonicalCards();
 console.log("Canonical card count:", canonical.length);
 assert.ok(canonical.length > 0, "should have canonical cards");
-assert.ok(catalogCards.every(isTrackedCard), "only tracked rarities, without ST15-20");
+assert.ok(catalogCards.every(isTrackedCard), "only the catalog's rarities, without ST15-20");
 assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "R" }), true, "rares count in every set");
 assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "UC" }), true);
-assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "PR" }), false);
+assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "PR" }), true, "promos are in the catalog");
+assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "TR" }), false);
 assert.equal(isTrackedCard({ cardNumber: "ST15-002", rarity: "SR" }), false);
-assert.deepEqual(catalogRarities, ["L", "C", "UC", "R", "SR", "SEC"], "if any are missing, run: npm run fetch-cards");
+assert.deepEqual(catalogRarities, ["L", "C", "UC", "R", "SR", "SEC", "PR", "DON!!"], "if any are missing, run: npm run fetch-cards");
 assert.ok(canonical.some((c) => c.rarity === "L"), "leaders can be imported");
+assert.ok(!canonical.some((c) => /^(P|DON)-/.test(c.cardNumber)), "promos and DON!! cards are never imported");
 const rareSets = new Set(canonical.filter((c) => c.rarity === "R").map((c) => c.cardNumber.split("-")[0]));
 for (const set of [...SPECIAL_SETS, "OP01", "OP09", "OP13"]) {
   assert.ok(rareSets.has(set), `rares from ${set} — if not, run: npm run fetch-cards`);

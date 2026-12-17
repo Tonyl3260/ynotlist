@@ -30,6 +30,7 @@ import {
   targetCopies,
   type BaseMerge,
 } from "./catalog";
+import { isPromoOrDonNumber } from "./blocks";
 import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
@@ -247,8 +248,9 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
     ): Promise<void> {
       if (!card.cardNumber) return;
       const existingMissing = findMissing(card.cardNumber);
-      // A deck has one leader, so they only go on Missing Playables if the user adds them.
-      if (!existingMissing && (!canCreate || isLeaderNumber(card.cardNumber))) return;
+      // A deck has one leader, and promos and DON!! cards have no base version, so they only go on Missing Playables if the user adds them.
+      const isLeftOut = isLeaderNumber(card.cardNumber) || isPromoOrDonNumber(card.cardNumber);
+      if (!existingMissing && (!canCreate || isLeftOut)) return;
       // New entries start on the base printing, whichever version is owned.
       const base = findBasePrinting(card.cardNumber);
       if (!base && !existingMissing && isCatalogNumber(card.cardNumber)) {

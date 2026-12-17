@@ -1,3 +1,4 @@
+import { PROMO_SET } from "./blocks";
 import { catalogCards } from "./catalog";
 import { addDays } from "./price-history";
 import type { CatalogCard } from "./types";
@@ -45,10 +46,13 @@ const median = (values: number[]): number => [...values].sort((a, b) => a - b)[v
 /**
  * Tells whether a set was out on a date: at least half of the cards priced at
  * `end` had a price by then. Preorders give a few cards one much earlier.
+ * Promos come out all the time, so each one is judged by its own prices.
  */
 function releasedSets(priceAt: PriceLookup, end: string) {
   const known = new Map<string, boolean>();
-  return (set: string, date: string): boolean => {
+  return (card: CatalogCard, date: string): boolean => {
+    const { set } = card;
+    if (set === PROMO_SET) return priceAt(card, date) !== null;
     const key = `${set} ${date}`;
     let isOut = known.get(key);
     if (isOut === undefined) {
@@ -76,7 +80,7 @@ export function movingCards(priceAt: PriceLookup, end: string, days: number, dir
       const to = priceAt(card, end);
       if (!from || !to || !isBigMove(from, to, days, direction)) return [];
       if (priceAt(card, addDays(end, 1 - MIN_PRICED_DAYS)) === null) return [];
-      if (direction === "dropping" && !wasOut(card.set, addDays(start, -SET_DAYS_BEFORE_DROP))) return [];
+      if (direction === "dropping" && !wasOut(card, addDays(start, -SET_DAYS_BEFORE_DROP))) return [];
       const before = Array.from({ length: DAYS_BEFORE }, (_, i) => priceAt(card, addDays(start, -i)));
       const known = before.filter((price) => price !== null);
       if (known.length < DAYS_BEFORE || !isBigMove(median(known), to, days, direction)) return [];
