@@ -73,3 +73,7 @@ CLAUDE.local.md
 # data/cards.json is generated too, but the build needs it, so it's committed.
 data/raw-*.json
 data/tcgcsv/
+
+# price files from scripts/update-prices.ts, published to the price-data branch
+/saved/
+/publish/

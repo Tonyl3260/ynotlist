@@ -1,0 +1,79 @@
+# Saves the day's card prices to the public `price-data` branch. That branch
+# only ever holds card prices: this job can't reach Firebase or user data.
+name: Update prices
+
+on:
+  schedule:
+    # TCGCSV updates around 20:00 UTC. If it's late, the script waits.
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: Also get prices back to Feb 2024 (once; safe to run again if it stops)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      - name: Get the saved prices
+        env:
+          REPO: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          code=0
+          git ls-remote --exit-code --heads "$REPO" price-data || code=$?
+          if [ "$code" = 0 ]; then
+            git clone --quiet --depth 1 --branch price-data "$REPO" saved
+          elif [ "$code" = 2 ]; then
+            echo "No price-data branch yet: starting fresh"
+          else
+            # Not the same as "no branch": publishing now would erase the history.
+            exit 1
+          fi
+          mkdir -p saved/prices
+
+      # For the archives that fill in missed days.
+      - name: Install 7-Zip
+        run: command -v 7z || (sudo apt-get update && sudo apt-get install -y p7zip-full)
+
+      - name: Update prices
+        id: update
+        env:
+          BACKFILL: ${{ inputs.backfill && '--backfill' || '' }}
+        run: npx tsx scripts/update-prices.ts saved/prices $BACKFILL
+
+      # Only what passed the script's checks. Also runs if a later day failed,
+      # so nothing that was saved has to be downloaded twice.
+      - name: Publish
+        if: ${{ !cancelled() && steps.update.outputs.changed == 'true' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p publish/prices
+          cp saved/prices/*.json publish/prices/
+          cd publish
+          git init --quiet --initial-branch price-data
+          git add prices
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Card prices"
+          # One commit, replaced each day, so the repository doesn't keep growing.
+          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" price-data
