@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DON_RARITY } from "@/lib/blocks";
 import { findBasePrinting, getCardVersions } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection-context";
 import {
   coversAllDecks,
   DECK_SIZE,
+  DON_SIZE,
+  donRows,
   deckCard,
   deckList,
   deckProblems,
@@ -20,6 +23,7 @@ import {
   renameDeck,
   setDeckCards,
   setDeckCopies,
+  setDeckDon,
   setDeckLeader,
   setDeckVersion,
   usesInOtherDecks,
@@ -39,13 +43,14 @@ import { Icon, type IconName } from "../ui/icons";
 import { CardPool } from "./CardPool";
 import { DeckColors } from "./DeckColors";
 import { DeckPreview } from "./DeckPreview";
+import { DonPicker } from "./DonPicker";
 import { ImportDeck } from "./ImportDeck";
 import { LeaderPicker } from "./LeaderPicker";
 
 const sumPrices = (copies: [CatalogCard | null, number][]) =>
   copies.reduce((sum, [card, count]) => sum + (card?.marketPrice ?? 0) * count, 0);
 
-type DeckDialog = "preview" | "rename" | "leader" | "import" | "clear" | "delete";
+type DeckDialog = "preview" | "don" | "rename" | "leader" | "import" | "clear" | "delete";
 
 export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
   const { uid } = useCollection();
@@ -63,6 +68,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
   const leader = deckCard(deck.leader);
   const leaderVersion = deckVersion(deck, deck.leader);
   const rows = useMemo(() => deckRows(deck, owned), [deck, owned]);
+  const don = useMemo(() => donRows(deck, owned), [deck, owned]);
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const otherUses = useMemo(() => usesInOtherDecks(decks, deck.id), [decks, deck.id]);
 
@@ -75,6 +81,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
     (cardNumber: string, count: number) => orWarn(setDeckCopies(uid, deck.id, cardNumber, count)),
     [uid, deck.id, orWarn]
   );
+  const setDon = (cardNumber: string, count: number) => orWarn(setDeckDon(uid, deck.id, cardNumber, count));
 
   return (
     <>
@@ -82,7 +89,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
         title={deck.name}
         stats={[
           { value: `${total}/${DECK_SIZE}`, label: "cards" },
-          { value: formatMoney(sumPrices([[leaderVersion, 1], ...rows.map((r): [CatalogCard, number] => [r.version, r.count])])), label: "total", tone: "straw" },
+          { value: formatMoney(sumPrices([[leaderVersion, 1], ...[...rows, ...don].map((r): [CatalogCard, number] => [r.version, r.count])])), label: "total", tone: "straw" },
         ]}
         actions={
           <Link href="/decks" className="btn btn-quiet">
@@ -121,9 +128,11 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
             leader={leader}
             leaderVersion={leaderVersion}
             rows={rows}
+            don={don}
             owned={owned}
             otherUses={otherUses}
             onCount={setCount}
+            onDon={setDon}
             onOpen={openFromDeck}
             onDialog={setDialog}
           />
@@ -157,7 +166,10 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
         />
       )}
       {dialog === "preview" && (
-        <DeckPreview name={deck.name} leader={leaderVersion} rows={rows} onClose={() => setDialog(null)} />
+        <DeckPreview name={deck.name} leader={leaderVersion} rows={rows} don={don} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "don" && (
+        <DonPicker don={deck.don} owned={owned} onCount={setDon} onClose={() => setDialog(null)} />
       )}
       {dialog === "rename" && (
         <PortfolioName
@@ -192,7 +204,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
       {dialog === "clear" && (
         <ConfirmDialog
           title="Clear this deck?"
-          message={`All ${total} cards will be taken out. The leader stays. This can't be undone.`}
+          message={`All ${total} cards will be taken out. The leader and DON!! cards stay. This can't be undone.`}
           confirmLabel="Clear deck"
           onConfirm={() => {
             setDialog(null);
@@ -286,9 +298,11 @@ function DeckPanel({
   leader,
   leaderVersion,
   rows,
+  don,
   owned,
   otherUses,
   onCount,
+  onDon,
   onOpen,
   onDialog,
 }: {
@@ -297,13 +311,16 @@ function DeckPanel({
   /** The version picked for this deck. */
   leaderVersion: CatalogCard | null;
   rows: DeckRow[];
+  don: DeckRow[];
   owned: Map<string, number>;
   otherUses: Map<string, DeckUse[]>;
   onCount: (cardNumber: string, count: number) => void;
+  onDon: (cardNumber: string, count: number) => void;
   onOpen: (card: CatalogCard) => void;
   onDialog: (dialog: DeckDialog) => void;
 }) {
-  const problems = deckProblems(rows, leader);
+  const problems = deckProblems(rows, leader, don);
+  const donCount = don.reduce((sum, r) => sum + r.count, 0);
   const rule = leaderRule(leader);
   const ownsLeader = (owned.get(deck.leader) ?? 0) > 0;
 
@@ -357,7 +374,7 @@ function DeckPanel({
       {problems.length === 0 ? (
         <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-sea">
           <Icon name="done" className="h-4 w-4" />
-          Complete: {DECK_SIZE} cards
+          Complete: {DECK_SIZE} cards and {DON_SIZE} DON!!
         </p>
       ) : (
         <ul className="mt-3 text-sm font-semibold">
@@ -367,6 +384,32 @@ function DeckPanel({
         </ul>
       )}
       {rule && <p className="mt-2 text-sm text-muted">This leader&apos;s decks {rule}. Check this yourself.</p>}
+
+      <section aria-labelledby="deck-don" className="mt-3 rounded-md border border-line p-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="deck-don" className="text-sm font-semibold">
+            DON!! cards {donCount}/{DON_SIZE}
+          </h3>
+          <PanelButton icon={don.length > 0 ? "edit" : "plus"} onClick={() => onDialog("don")}>
+            {don.length > 0 ? "Change" : "Pick DON!!"}
+          </PanelButton>
+        </div>
+        {don.length > 0 && (
+          <ul className="mt-1 divide-y divide-line">
+            {don.map((r) => (
+              <DeckCardRow
+                key={r.card.cardNumber}
+                row={r}
+                uses={undefined}
+                totalOwned={r.owned}
+                isFull={donCount >= DON_SIZE}
+                onCount={onDon}
+                onOpen={onOpen}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
 
       {rows.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">Add cards with the + buttons.</p>
@@ -385,7 +428,7 @@ function DeckPanel({
               />
             ))}
           </ul>
-          <DeckActions deck={deck} leader={leader} rows={rows} ownsLeader={ownsLeader} />
+          <DeckActions deck={deck} leader={leader} rows={rows} don={don} ownsLeader={ownsLeader} />
         </>
       )}
     </section>
@@ -419,6 +462,7 @@ function DeckCardRow({
   row: { card, version, count, owned },
   uses,
   totalOwned,
+  isFull = count >= maxCopies(card),
   onCount,
   onOpen,
 }: {
@@ -426,6 +470,8 @@ function DeckCardRow({
   uses: DeckUse[] | undefined;
   /** Can be more than this deck needs. */
   totalOwned: number;
+  /** No more copies fit. */
+  isFull?: boolean;
   onCount: (cardNumber: string, count: number) => void;
   onOpen: (card: CatalogCard) => void;
 }) {
@@ -446,7 +492,7 @@ function DeckCardRow({
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{version.name}</span>
           <span className="block truncate text-xs text-muted">
-            {card.cardNumber} ·{" "}
+            {card.rarity === DON_RARITY ? card.set : card.cardNumber} ·{" "}
             <span className={owned === count ? "text-sea" : ""}>
               {owned === count ? "Owned" : `Own ${owned} of ${count}`}
             </span>
@@ -467,7 +513,7 @@ function DeckCardRow({
         <button
           type="button"
           onClick={() => onCount(card.cardNumber, count + 1)}
-          disabled={count >= maxCopies(card)}
+          disabled={isFull}
           aria-label={`Add one ${card.name}`}
           className="btn btn-bare btn-icon"
         >
@@ -510,11 +556,13 @@ function DeckActions({
   deck,
   leader,
   rows,
+  don,
   ownsLeader,
 }: {
   deck: Deck;
   leader: CatalogCard | null;
   rows: DeckRow[];
+  don: DeckRow[];
   ownsLeader: boolean;
 }) {
   const { cards, actions } = useCollection();
@@ -528,7 +576,8 @@ function DeckActions({
   }, [copied]);
 
   const all = leader ? [{ card: leader, version: leader, count: 1, owned: ownsLeader ? 1 : 0 }, ...rows] : rows;
-  const missing = all.reduce((sum, r) => sum + r.count - r.owned, 0);
+  const withDon = [...all, ...don];
+  const missing = withDon.reduce((sum, r) => sum + r.count - r.owned, 0);
   const changes = missingChanges(all, cards);
   const noBase = all.filter((r) => r.count > r.owned && !findBasePrinting(r.card.cardNumber));
 
@@ -561,7 +610,7 @@ function DeckActions({
         ) : (
           <>
             Missing {missing} {missing === 1 ? "copy" : "copies"}:{" "}
-            <span className="font-semibold text-straw">{formatMoney(sumPrices(all.map((r) => [r.card, r.count - r.owned])))}</span> to
+            <span className="font-semibold text-straw">{formatMoney(sumPrices(withDon.map((r) => [r.card, r.count - r.owned])))}</span> to
             finish
           </>
         )}
@@ -576,6 +625,9 @@ function DeckActions({
         >
           {adding || changes.length > 0 ? "Add to Missing Playables" : "On Missing Playables"}
         </button>
+      )}
+      {don.some((r) => r.count > r.owned) && (
+        <p className="text-sm text-muted">DON!! cards don&apos;t go on Missing Playables. Add them to your Wishlist instead.</p>
       )}
       {noBase.length > 0 && (
         <p className="text-sm text-muted">

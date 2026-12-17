@@ -145,6 +145,8 @@ export interface CatalogCard {
   /** Unique per printing — see buildPrintingKey. */
   printingKey: string;
   isAltArt: boolean;
+  /** Set on promo leaders, whose rarity is PR instead of L. */
+  isLeader?: boolean;
 }
 
 /** A card the catalog leaves out (e.g. ST15-20), from data/extra-cards.json. Only the Portfolio uses these. */

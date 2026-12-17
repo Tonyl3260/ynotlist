@@ -7,11 +7,13 @@ export function DeckPreview({
   name,
   leader,
   rows,
+  don,
   onClose,
 }: {
   name: string;
   leader: CatalogCard | null;
   rows: DeckRow[];
+  don: DeckRow[];
   onClose: () => void;
 }) {
   const total = rows.reduce((sum, r) => sum + r.count, 0);
@@ -28,7 +30,7 @@ export function DeckPreview({
             />
           </li>
         )}
-        {rows.map(({ version, count }) => (
+        {[...rows, ...don].map(({ version, count }) => (
           <li key={version.cardNumber} className="relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img

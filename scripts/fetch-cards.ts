@@ -7,7 +7,8 @@
  *   text, color, cost, power, counter, attribute, subtypes. Its version
  *   names, prices and image IDs are unreliable and never used.
  *
- * Keeps leaders (L), C, UC, R, SR and SEC, and drops ST15-20 (isTrackedCard in lib/blocks.ts).
+ * Keeps leaders (L), C, UC, R, SR, SEC, promos (PR) and DON!! cards, and
+ * drops ST15-20 (isTrackedCard in lib/blocks.ts).
  *
  * Cards left out of the catalog go to data/extra-cards.json, so the
  * Portfolio can still hold them.
@@ -22,13 +23,13 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { isTrackedCard, TRACKED_RARITIES } from "../lib/blocks";
+import { CARD_RARITIES, DON_RARITY, isPromoOrDonNumber, isTrackedCard, PROMO_RARITY } from "../lib/blocks";
 import { normalizeSetId } from "../lib/excluded-sets";
 import { buildPrintingKey, hasAltArtTag, isOwnSetRelease, pickBasePrinting } from "../lib/printings";
 import type { CatalogCard, ExtraCard } from "../lib/types";
-import { listPrintings, loadTcgSets } from "./tcgcsv";
+import { listPrintings, loadTcgSets, type Details } from "./tcgcsv";
 
-const RARITIES: string[] = [...TRACKED_RARITIES];
+const RARITIES = [...CARD_RARITIES];
 
 // Block 1 + Block 2 sets are all kept — only ST15-20 are excluded here,
 // permanently, regardless of the Block 1/2 switches (display only, in
@@ -60,11 +61,6 @@ interface RawCard {
 // separator is inconsistent (a handful of real entries have multiple
 // subtypes run together with no separator at all, e.g. OP18-046), so
 // splitting on "/" would silently mangle those.
-type Details = Pick<
-  CatalogCard,
-  "color" | "cost" | "power" | "counter" | "attribute" | "subTypes" | "cardText"
->;
-
 async function fetchOrLoadCached(url: string, cachePath: string): Promise<RawCard[]> {
   if (existsSync(cachePath)) {
     console.log(`Using cached ${cachePath}`);
@@ -103,16 +99,6 @@ function detailsByNumber(rows: RawCard[]): Map<string, Details> {
   }
   return details;
 }
-
-const NO_DETAILS: Details = {
-  color: null,
-  cost: null,
-  power: null,
-  counter: null,
-  attribute: null,
-  subTypes: null,
-  cardText: null,
-};
 
 const CSV_COLUMNS = [
   "cardNumber",
@@ -155,11 +141,14 @@ async function main() {
   const output: CatalogCard[] = tcgSets
     .flatMap((set) => listPrintings(set, RARITIES))
     .filter(isTrackedCard)
-    .map((p) => ({
+    .map(({ details: ownDetails, isLeader, ...p }) => ({
       ...p,
-      ...(details.get(p.cardNumber) ?? NO_DETAILS),
+      // optcgapi has no promos, so those use TCGplayer's details.
+      ...(details.get(p.cardNumber) ?? ownDetails),
       printingKey: buildPrintingKey(p.cardNumber, p.set, p.name),
-      isAltArt: hasAltArtTag(p.name),
+      // Every DON!! card is its own card, so none is another one's alt art.
+      isAltArt: p.rarity !== DON_RARITY && hasAltArtTag(p.name),
+      ...(isLeader && p.rarity === PROMO_RARITY && { isLeader }),
     }))
     .sort(
       (a, b) =>
@@ -201,12 +190,12 @@ async function main() {
   printList(
     "Card numbers with no base version",
     [...byNumber]
-      .filter(([, printings]) => !pickBasePrinting(printings))
+      .filter(([number, printings]) => !isPromoOrDonNumber(number) && !pickBasePrinting(printings))
       .map(([number, printings]) => `${number}: ${printings.map((c) => `${c.name} [${c.set}]`).join("; ")}`)
   );
   printList(
     "Card numbers with no details from optcgapi",
-    [...byNumber.keys()].filter((n) => !details.has(n))
+    [...byNumber.keys()].filter((n) => !isPromoOrDonNumber(n) && !details.has(n))
   );
   printList(
     "Cards with no market price",

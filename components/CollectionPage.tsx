@@ -97,6 +97,11 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     [cards, tab]
   );
   const stats = useMemo(() => statsFor(tab, tabCards), [tab, tabCards]);
+  // Missing Playables only offers the sets it has cards from.
+  const missingSets = useMemo(
+    () => (tab === "playables" ? [...new Set(tabCards.flatMap((c) => resolveCatalogCard(c)?.set ?? []))] : undefined),
+    [tab, tabCards]
+  );
 
   const visibleCards = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
@@ -328,6 +333,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
       <FilterBar
         filters={filters}
         rarities={catalogRarities}
+        sets={missingSets}
         onChange={setFilters}
         sort={sort}
         onSortChange={setSort}
