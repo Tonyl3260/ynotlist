@@ -10,7 +10,8 @@
     "emulators": "firebase emulators:start --project demo-pulllist",
     "deploy-rules": "firebase deploy --only firestore:rules --project ynotlist",
     "fetch-cards": "tsx scripts/fetch-cards.ts",
-    "test-catalog": "tsx scripts/test-catalog.mjs"
+    "test-catalog": "tsx scripts/test-catalog.mjs",
+    "test-prices": "tsx scripts/test-prices.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
