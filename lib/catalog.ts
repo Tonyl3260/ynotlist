@@ -86,15 +86,6 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
   });
 }
 
-/**
- * Cards hidden by the Exclude Block 1/2 toggles — display-time only,
- * never changes data/cards.json or any saved card. Protected card numbers
- * (lib/blocks.ts) are never hidden, in any printing.
- */
-export function filterCatalogCardsByBlocks(cards: CatalogCard[], settings: BlockSettings): CatalogCard[] {
-  return cards.filter((c) => classifyCardNumberForBlocks(c.cardNumber, settings) !== null);
-}
-
 /** How many copies of a given card the Playables sync wants you to own. */
 export const TARGET_OWNED_COPIES = 4;
 
