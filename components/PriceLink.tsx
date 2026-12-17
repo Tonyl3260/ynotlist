@@ -6,20 +6,17 @@ interface PriceLinkProps {
   printing: Pick<CatalogCard, "marketPrice"> | null;
   link: TcgplayerLink | null;
   cardName: string;
-  /** On phones, stacked above the price so both share one tap target. */
-  cardNumber?: string;
 }
 
-/** A card's market price, which opens it on TCGplayer. Sits above the tile's own click area. */
-export function PriceLink({ printing, link, cardName, cardNumber }: PriceLinkProps) {
+/** A card's market price, which opens it on TCGplayer. For the versions in the popout; tiles use TilePrice. */
+export function PriceLink({ printing, link, cardName }: PriceLinkProps) {
   const price = printing?.marketPrice ?? null;
   const text = (
     <span className="min-w-0 truncate">
-      {cardNumber && <span className="hidden truncate text-muted touch:block">{cardNumber}</span>}
       {price === null ? (
         <span className="text-muted">No price</span>
       ) : (
-        <span className="font-semibold text-straw">{formatMoney(price)}</span>
+        <span className="font-semibold text-text">{formatMoney(price)}</span>
       )}
     </span>
   );
@@ -31,7 +28,7 @@ export function PriceLink({ printing, link, cardName, cardNumber }: PriceLinkPro
       rel="noopener noreferrer"
       aria-label={`${link.label}: ${cardName}`}
       title={link.label}
-      className="relative z-10 -mr-1 flex min-h-6 items-center gap-1 rounded-md px-1 text-xs text-muted transition-colors duration-100 hover:bg-hover hover:text-text touch:-ml-1 touch:mr-0 touch:min-h-11 touch:justify-between"
+      className="relative z-10 -mr-1 flex min-h-6 items-center gap-1 rounded-full px-1 text-xs text-muted transition-colors duration-150 hover:bg-hover hover:text-text touch:-ml-1 touch:mr-0 touch:min-h-11 touch:justify-between"
     >
       {text}
       <Icon name="external" className="h-3.5 w-3.5" />

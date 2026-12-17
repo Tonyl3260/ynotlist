@@ -87,7 +87,7 @@ function MenuList({
           role="menuitem"
           onClick={() => onDone(item)}
           className={`flex min-h-9 w-full items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left text-sm outline-none hover:bg-hover focus:bg-hover touch:min-h-11 ${
-            item.danger ? "text-ribbon" : ""
+            item.danger ? "text-loss" : ""
           }`}
         >
           <Icon name={item.icon} className="h-4 w-4" />

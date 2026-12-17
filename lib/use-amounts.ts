@@ -40,7 +40,7 @@ export function useAmounts(): Amounts & { toggle: () => void } {
   return { hidden, toggle, money, signed: (amount) => (hidden ? MASK : signedMoney(amount)) };
 }
 
-function signedMoney(amount: number): string {
+export function signedMoney(amount: number): string {
   // Rounded first, so a fraction of a cent doesn't show as "-$0.00".
   const cents = Math.round(amount * 100);
   return `${cents > 0 ? "+" : cents < 0 ? "-" : ""}${formatMoney(Math.abs(cents) / 100)}`;
@@ -54,7 +54,7 @@ export const signedPercent = (percent: number): string => {
 /** Green up, red down. The sign says it too, so it doesn't rely on color. */
 export const changeTone = (amount: number): string => {
   const cents = Math.round(amount * 100);
-  return cents > 0 ? "text-sea" : cents < 0 ? "text-ribbon" : "text-muted";
+  return cents > 0 ? "text-gain" : cents < 0 ? "text-loss" : "text-muted";
 };
 
 /** "Dec 16, 2026" for a YYYY-MM-DD date. */

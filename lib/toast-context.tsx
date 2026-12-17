@@ -61,7 +61,7 @@ export function ToastViewport({ inDialog = false }: { inDialog?: boolean }) {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto w-full max-w-md animate-toast-in overflow-hidden rounded-xl border border-line-strong bg-raised shadow-2xl sm:w-auto sm:min-w-80"
+          className="pointer-events-auto w-full max-w-md animate-toast-in overflow-hidden rounded-lg border border-line bg-raised sm:w-auto sm:min-w-80"
         >
           <p className="px-4 py-3 text-sm">{t.message}</p>
         </div>

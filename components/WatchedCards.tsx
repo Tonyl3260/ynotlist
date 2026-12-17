@@ -64,11 +64,11 @@ export function WatchedCardRow({
   children: ReactNode;
 }) {
   return (
-    <li className={`flex items-center gap-1 rounded-lg pr-1 ${highlighted ? "bg-raised" : "bg-surface"}`}>
+    <li className={`flex items-center gap-1 rounded-lg border border-line pr-1 ${highlighted ? "bg-raised" : "bg-surface"}`}>
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left hover:bg-hover"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-hover"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

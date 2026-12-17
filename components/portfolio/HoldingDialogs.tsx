@@ -11,6 +11,7 @@ import type { HoldingActions } from "@/lib/use-portfolio";
 import { Stepper } from "../Stepper";
 import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
+import { SearchBox } from "../ui/SearchBox";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 
@@ -70,7 +71,7 @@ function DialogFooter({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <p role="alert" className="mr-auto text-sm text-ribbon empty:hidden">
+      <p role="alert" className="mr-auto text-sm text-loss empty:hidden">
         {error}
       </p>
       <button type="button" onClick={close} className="btn btn-bare">
@@ -85,7 +86,7 @@ function DialogFooter({
 
 function CardSummary({ card }: { card: { name: string; cardNumber: string; imageUrl: string } }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-ink p-2">
+    <div className="flex items-center gap-3 rounded-lg border border-line p-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={card.imageUrl} alt="" className="aspect-[5/7] w-12 shrink-0 rounded-md object-cover" />
       <div className="min-w-0">
@@ -210,7 +211,7 @@ export function AddHolding({
       >
         <div className="flex flex-col gap-4">
           <CardSummary card={card} />
-          <button type="button" onClick={() => setCard(null)} className="btn btn-bare self-start text-straw!">
+          <button type="button" onClick={() => setCard(null)} className="btn btn-bare self-start text-link!">
             Choose another card
           </button>
           <DetailFields draft={draft} onChange={setDraft} />
@@ -222,21 +223,13 @@ export function AddHolding({
   return (
     <Modal key="search" title={`Add to ${portfolio.name}`} width="sm:max-w-2xl" onClose={onClose}>
       <div className="sticky top-0 z-10 bg-surface pb-3 pt-1">
-        <div className="relative">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="search"
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, number or set, e.g. Sabo OP13"
-            aria-label="Search cards to add"
-            className="field pl-9!"
-          />
-        </div>
+        <SearchBox
+          autoFocus
+          value={query}
+          onChange={setQuery}
+          placeholder="Name, number or set, e.g. Sabo OP13"
+          label="Search cards to add"
+        />
       </div>
       <div className="min-h-64 text-sm">
         {results.length > 0 ? (
@@ -256,7 +249,7 @@ export function AddHolding({
                       {versionOf(c.name)} · {c.cardNumber} · {c.rarity} · {c.set}
                     </span>
                   </span>
-                  <Icon name="plus" className="h-4 w-4 text-straw" />
+                  <Icon name="plus" className="h-4 w-4 text-link" />
                 </button>
               </li>
             ))}

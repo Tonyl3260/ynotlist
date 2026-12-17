@@ -32,7 +32,7 @@ export function PriceHistory({ card }: { card: Pick<CatalogCard, "productId" | "
   return (
     <div>
       <p className="text-sm text-muted">Market price</p>
-      <p className="font-display text-5xl font-extrabold leading-none text-straw sm:text-6xl">
+      <p className="text-5xl font-black leading-tight tracking-tight sm:text-6xl">
         {price === null ? "No price" : money(price)}
       </p>
       <p className="mt-2 min-h-6 text-sm">
@@ -66,11 +66,11 @@ export function PriceHistory({ card }: { card: Pick<CatalogCard, "productId" | "
         <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm">
           <div>
             <dt className="text-muted">Lowest in this range</dt>
-            <dd className="font-display text-2xl font-bold">{money(view.low)}</dd>
+            <dd className="text-2xl font-bold">{money(view.low)}</dd>
           </div>
           <div>
             <dt className="text-muted">Highest in this range</dt>
-            <dd className="font-display text-2xl font-bold">{money(view.high)}</dd>
+            <dd className="text-2xl font-bold">{money(view.high)}</dd>
           </div>
         </dl>
       )}

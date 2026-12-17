@@ -9,6 +9,7 @@ import { cardSearch } from "@/lib/search";
 import { cardImageSrc, type Card } from "@/lib/types";
 import { Icon } from "./ui/icons";
 import { Modal } from "./ui/Modal";
+import { SearchBox } from "./ui/SearchBox";
 import { Select } from "./ui/Select";
 
 const countLabel = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
@@ -53,8 +54,8 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
   const all = count === set.cards.length;
   return (
     <li
-      className={`rounded-lg bg-raised ring-inset transition-shadow duration-100 ${
-        count > 0 ? "ring-2 ring-ribbon" : "ring-1 ring-line"
+      className={`rounded-lg bg-raised ring-inset transition-shadow duration-150 ${
+        count > 0 ? "ring-2 ring-loss" : "ring-1 ring-line"
       }`}
     >
       <button
@@ -79,9 +80,9 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
           ))}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-xl font-bold leading-tight">{set.setCode}</span>
+          <span className="block text-xl font-bold leading-tight">{set.setCode}</span>
           <span className="block truncate text-xs text-muted">{set.setName}</span>
-          <span className={`block text-sm font-semibold ${count > 0 ? "text-ribbon" : ""}`}>
+          <span className={`block text-sm font-semibold ${count > 0 ? "text-loss" : ""}`}>
             {count > 0 ? `Removing ${count} of ${set.cards.length}` : countLabel(set.cards.length)}
           </span>
         </span>
@@ -98,8 +99,8 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
                 aria-label={`${RARITY_NAMES[rarity] ?? rarity} in ${set.setCode}, ${countLabel(cards.length)}`}
                 title={RARITY_NAMES[rarity]}
                 onClick={() => onPick(cards, !on)}
-                className={`press min-h-8 rounded-md px-2.5 text-xs font-semibold touch:min-h-11 ${
-                  on ? "bg-ribbon-deep text-white" : "bg-surface text-muted hover:text-text"
+                className={`press min-h-8 rounded-full px-3 text-xs font-semibold touch:min-h-11 ${
+                  on ? "bg-danger text-white" : "bg-surface text-muted hover:text-text"
                 }`}
               >
                 {rarity} {cards.length}
@@ -176,7 +177,7 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
               </>
             )}
             {hidden > 0 && (
-              <span className="block font-semibold text-ribbon">Includes {hidden} hidden by the filters.</span>
+              <span className="block font-semibold text-loss">Includes {hidden} hidden by the filters.</span>
             )}
           </p>
           <div className="ml-auto flex gap-2">
@@ -214,20 +215,13 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
     >
       <div className="sticky top-0 z-20 space-y-2 bg-surface pb-3 pt-1">
         <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-48 flex-1">
-            <Icon
-              name="search"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Set or card"
-              aria-label="Filter by set or card"
-              className="field pl-9!"
-            />
-          </div>
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Set or card"
+            label="Filter by set or card"
+            className="min-w-48!"
+          />
           <Select
             label="Rarity"
             value={rarity}
@@ -236,7 +230,6 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
               ...rarities.map((r) => ({ value: r, label: RARITY_NAMES[r] ?? r })),
             ]}
             onChange={setRarity}
-            active={!!rarity}
             className="w-40! shrink-0"
           />
         </div>

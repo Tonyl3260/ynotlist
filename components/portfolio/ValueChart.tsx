@@ -4,9 +4,30 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { RangeView } from "@/lib/portfolio";
 import { formatDate, type Amounts } from "@/lib/use-amounts";
 
-const HEIGHT = 240;
-const TOP = 12;
-const BOTTOM = 24;
+const HEIGHT = 260;
+const TOP = 20;
+const BOTTOM = 36;
+
+/** How many lines cross the chart, from the lowest value to the highest. */
+const GRID_LINES = 4;
+
+/** A smooth path through the points. It never goes above or below them, so it doesn't show prices that didn't happen. */
+function smoothPath(points: { x: number; y: number }[]): string {
+  const at = (n: number) => n.toFixed(1);
+  const slopes = points.slice(1).map((p, i) => (p.y - points[i].y) / (p.x - points[i].x));
+  const tangents = points.map((_, i) => {
+    const before = slopes[i - 1] ?? slopes[i];
+    const after = slopes[i] ?? before;
+    // Flat where the line turns around.
+    return !before || !after || before * after < 0 ? 0 : (2 * before * after) / (before + after);
+  });
+  return points.reduce((path, p, i) => {
+    if (i === 0) return `M${at(p.x)},${at(p.y)}`;
+    const from = points[i - 1];
+    const third = (p.x - from.x) / 3;
+    return `${path}C${at(from.x + third)},${at(from.y + tangents[i - 1] * third)} ${at(p.x - third)},${at(p.y - tangents[i] * third)} ${at(p.x)},${at(p.y)}`;
+  }, "");
+}
 
 /** A portfolio's value or a card's price over time. Hover, touch or the arrow keys show one date's value. */
 export function ValueChart({
@@ -21,7 +42,7 @@ export function ValueChart({
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
-  const gradientId = useId();
+  const dotsId = useId();
 
   useLayoutEffect(() => {
     const box = boxRef.current!;
@@ -51,8 +72,9 @@ export function ValueChart({
     if (i === 0 || p.afterGap) segments.push([]);
     segments[segments.length - 1].push(i);
   });
-  const lineOf = (segment: number[]) =>
-    segment.map((i, at) => `${at === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(points[i].value).toFixed(1)}`).join("");
+  const lineOf = (segment: number[]) => smoothPath(segment.map((i) => ({ x: x(i), y: y(points[i].value) })));
+  const gridValues =
+    high > low ? Array.from({ length: GRID_LINES }, (_, i) => low + ((high - low) * i) / (GRID_LINES - 1)) : [low];
 
   function pickNearest(e: React.PointerEvent) {
     const target = e.clientX - boxRef.current!.getBoundingClientRect().left;
@@ -97,49 +119,44 @@ export function ValueChart({
       {width > 0 && (
         <svg width={width} height={HEIGHT} aria-hidden="true" className="block overflow-visible">
           <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--color-straw)" stopOpacity="0.28" />
-              <stop offset="1" stopColor="var(--color-straw)" stopOpacity="0" />
-            </linearGradient>
+            <pattern id={dotsId} width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1" fill="var(--color-accent)" fillOpacity="0.35" />
+            </pattern>
           </defs>
-          {[low, high].map(
-            (value, i) =>
-              (i === 0 || high > low) && (
-                <g key={i}>
-                  <line x1={0} x2={width} y1={y(value)} y2={y(value)} stroke="var(--color-line)" />
-                  {!amounts.hidden && (
-                    <text
-                      x={width}
-                      y={y(value) + (i === 0 ? 14 : -5)}
-                      textAnchor="end"
-                      fontSize="11"
-                      fill="var(--color-muted)"
-                    >
-                      {amounts.money(value)}
-                    </text>
-                  )}
-                </g>
-              )
-          )}
+          {gridValues.map((value) => (
+            <line key={value} x1={0} x2={width} y1={y(value)} y2={y(value)} stroke="var(--color-line)" />
+          ))}
           {segments.map((segment) => (
             <g key={segment[0]}>
               <path
                 d={`${lineOf(segment)}L${x(segment[segment.length - 1])},${floor}L${x(segment[0])},${floor}Z`}
-                fill={`url(#${gradientId})`}
+                fill={`url(#${dotsId})`}
               />
               <path
                 d={lineOf(segment)}
                 fill="none"
-                stroke="var(--color-straw)"
+                stroke="var(--color-accent)"
                 strokeWidth="2"
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
               {segment.length === 1 && (
-                <circle cx={x(segment[0])} cy={y(points[segment[0]].value)} r="3" fill="var(--color-straw)" />
+                <circle cx={x(segment[0])} cy={y(points[segment[0]].value)} r="3" fill="var(--color-accent)" />
               )}
             </g>
           ))}
+          {!amounts.hidden &&
+            [...new Set([low, high])].map((value) => (
+              <text
+                key={value}
+                x={0}
+                y={y(value) + (value === low ? 14 : -5)}
+                fontSize="11"
+                fill="var(--color-muted)"
+              >
+                {amounts.money(value)}
+              </text>
+            ))}
           <text x={0} y={HEIGHT - 6} fontSize="11" fill="var(--color-muted)">
             {formatDate(points[0].date)}
           </text>
@@ -147,24 +164,23 @@ export function ValueChart({
             {formatDate(points[last].date)}
           </text>
           {active !== null && (
-            <g>
-              <line x1={x(active)} x2={x(active)} y1={0} y2={floor} stroke="var(--color-line-strong)" />
-              <circle
-                cx={x(active)}
-                cy={y(points[active].value)}
-                r="5"
-                fill="var(--color-straw)"
-                stroke="var(--color-ink)"
-                strokeWidth="2"
-              />
-            </g>
+            <line x1={x(active)} x2={x(active)} y1={0} y2={floor} stroke="var(--color-line-strong)" />
           )}
+          {/* On the latest price, until another date is picked. */}
+          <circle
+            cx={x(shown)}
+            cy={y(points[shown].value)}
+            r="5"
+            fill="var(--color-accent)"
+            stroke="var(--color-surface)"
+            strokeWidth="2"
+          />
         </svg>
       )}
       {active !== null && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 w-32 rounded-lg border border-line-strong bg-raised px-2.5 py-1.5 text-center shadow-lg"
+          className="pointer-events-none absolute top-0 w-32 rounded-lg border border-line bg-raised px-2.5 py-1.5 text-center"
           style={{ left: Math.max(0, Math.min(x(active) - 64, width - 128)) }}
         >
           <p className="text-xs text-muted">{formatDate(points[active].date)}</p>

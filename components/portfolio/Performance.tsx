@@ -43,7 +43,6 @@ export function Performance({
           label="Current value"
           value={amounts.money(total)}
           detail={unpriced > 0 ? `${items(unpriced)} unpriced, not counted` : "at market price"}
-          tone="text-straw"
         />
         <Figure
           label="Unrealized profit"
@@ -64,7 +63,7 @@ export function Performance({
         <Movers title="Top losers" movers={losers} empty={`Nothing went down over ${over}.`} amounts={amounts} />
       </div>
 
-      <h2 className="mt-8 font-display text-2xl font-bold">Value by set</h2>
+      <h2 className="mt-8 text-xl font-bold">Value by set</h2>
       {sets.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No cards with a price yet.</p>
       ) : (
@@ -79,7 +78,7 @@ export function Performance({
                 <span className="font-semibold">{amounts.money(s.value)}</span>
               </div>
               <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-r-full">
-                <div className="h-full rounded-r-full bg-straw" style={{ width: `${(s.value / highest) * 100}%` }} />
+                <div className="h-full rounded-r-full bg-muted" style={{ width: `${(s.value / highest) * 100}%` }} />
               </div>
             </li>
           ))}
@@ -102,11 +101,11 @@ function Movers({
 }) {
   return (
     <section>
-      <h2 className="font-display text-2xl font-bold">{title}</h2>
+      <h2 className="text-xl font-bold">{title}</h2>
       {movers.length === 0 ? (
         <p className="mt-2 text-sm text-muted">{empty}</p>
       ) : (
-        <ol className="mt-3 divide-y divide-line border-y border-line">
+        <ol className="mt-3 divide-y divide-line rounded-lg border border-line bg-surface px-3">
           {movers.map((m) => (
             <li key={m.productId} className="flex items-center gap-3 py-2 text-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -40,6 +40,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { PageHeader } from "../PageHeader";
 import { PortfolioName } from "../portfolio/HoldingDialogs";
 import { Icon, type IconName } from "../ui/icons";
+import { PillTabs } from "../ui/PillTabs";
 import { CardPool } from "./CardPool";
 import { DeckColors } from "./DeckColors";
 import { DeckPreview } from "./DeckPreview";
@@ -89,7 +90,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
         title={deck.name}
         stats={[
           { value: `${total}/${DECK_SIZE}`, label: "cards" },
-          { value: formatMoney(sumPrices([[leaderVersion, 1], ...[...rows, ...don].map((r): [CatalogCard, number] => [r.version, r.count])])), label: "total", tone: "straw" },
+          { value: formatMoney(sumPrices([[leaderVersion, 1], ...[...rows, ...don].map((r): [CatalogCard, number] => [r.version, r.count])])), label: "total" },
         ]}
         actions={
           <Link href="/decks" className="btn btn-quiet">
@@ -98,20 +99,16 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
         }
       />
 
-      <div className="sticky top-0 z-20 -mx-3 bg-ink px-3 py-2 sm:top-14 sm:-mx-6 sm:px-6 lg:hidden">
-        <div role="group" aria-label="View" className="flex gap-1 rounded-lg bg-surface p-1">
-          {(["add", "deck"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              className={`btn flex-1 ${view === v ? "bg-hover text-straw" : "btn-bare"}`}
-            >
-              {v === "add" ? "Add cards" : `Deck (${total}/${DECK_SIZE})`}
-            </button>
-          ))}
-        </div>
+      <div className="sticky top-12 z-20 -mx-3 bg-ink px-3 py-2 sm:top-14 sm:-mx-6 sm:px-6 lg:hidden">
+        <PillTabs
+          label="View"
+          value={view}
+          options={[
+            { value: "add", label: "Add cards" },
+            { value: "deck", label: `Deck (${total}/${DECK_SIZE})` },
+          ]}
+          onChange={setView}
+        />
       </div>
 
       <div className="grid gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_23rem] min-[105rem]:grid-cols-[minmax(0,1fr)_28rem]">
@@ -228,9 +225,9 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
   );
 }
 
-/** Green if there are enough copies for every deck at once, yellow if they have to share. */
+/** Green if there are enough copies for every deck at once, red if they have to share. */
 const sharedTone = (count: number, uses: DeckUse[], owned: number) =>
-  coversAllDecks(count, uses, owned) ? "text-sea" : "text-straw";
+  coversAllDecks(count, uses, owned) ? "text-gain" : "text-loss";
 
 function SharedLabel({ count, uses, owned }: { count: number; uses: DeckUse[] | undefined; owned: number }) {
   if (!uses) return null;
@@ -255,7 +252,7 @@ function VersionChoice({
   if (shown === current) {
     return (
       <p className="text-sm">
-        <span className="font-semibold text-sea">This version is in your deck.</span>{" "}
+        <span className="font-semibold text-gain">This version is in your deck.</span>{" "}
         <span className="text-muted">Click another one under Versions to change it.</span>
       </p>
     );
@@ -277,7 +274,7 @@ function OtherDecks({ count, uses, owned }: { count: number; uses: DeckUse[]; ow
       <ul>
         {uses.map(({ deck, count: copies }) => (
           <li key={deck.id}>
-            <Link href={`/decks?id=${deck.id}`} className="underline underline-offset-2 hover:text-straw">
+            <Link href={`/decks?id=${deck.id}`} className="text-link underline-offset-2 hover:underline">
               {deck.name}
             </Link>{" "}
             <span className="text-muted">
@@ -325,7 +322,7 @@ function DeckPanel({
   const ownsLeader = (owned.get(deck.leader) ?? 0) > 0;
 
   return (
-    <section aria-label="Deck" className="rounded-lg bg-surface p-3">
+    <section aria-label="Deck" className="rounded-lg border border-line bg-surface p-3">
       {leader && (
         <button
           type="button"
@@ -340,7 +337,7 @@ function DeckPanel({
               <DeckColors card={leader} />
               Leader · {leader.cardNumber}
             </span>
-            <span className={ownsLeader ? "text-sea" : "text-muted"}>{ownsLeader ? "Owned" : "Not owned"}</span>
+            <span className={ownsLeader ? "text-gain" : "text-muted"}>{ownsLeader ? "Owned" : "Not owned"}</span>
             <SharedLabel count={1} uses={otherUses.get(deck.leader)} owned={owned.get(deck.leader) ?? 0} />
           </span>
         </button>
@@ -372,7 +369,7 @@ function DeckPanel({
       </div>
 
       {problems.length === 0 ? (
-        <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-sea">
+        <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-gain">
           <Icon name="done" className="h-4 w-4" />
           Complete: {DECK_SIZE} cards and {DON_SIZE} DON!!
         </p>
@@ -385,7 +382,7 @@ function DeckPanel({
       )}
       {rule && <p className="mt-2 text-sm text-muted">This leader&apos;s decks {rule}. Check this yourself.</p>}
 
-      <section aria-labelledby="deck-don" className="mt-3 rounded-md border border-line p-2.5">
+      <section aria-labelledby="deck-don" className="mt-3 rounded-lg border border-line p-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 id="deck-don" className="text-sm font-semibold">
             DON!! cards {donCount}/{DON_SIZE}
@@ -450,7 +447,7 @@ function PanelButton({
     <button
       type="button"
       onClick={onClick}
-      className={`btn btn-quiet min-h-8! gap-1.5! px-2.5! text-xs! touch:min-h-11! ${danger ? "text-ribbon!" : ""}`}
+      className={`btn btn-quiet min-h-8! gap-1.5! px-2.5! text-xs! touch:min-h-11! ${danger ? "text-loss!" : ""}`}
     >
       <Icon name={icon} className="h-3.5 w-3.5" />
       {children}
@@ -480,7 +477,7 @@ function DeckCardRow({
       <button
         type="button"
         onClick={() => onOpen(card)}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left hover:text-straw"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left underline-offset-2 hover:underline"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -493,7 +490,7 @@ function DeckCardRow({
           <span className="block truncate font-semibold">{version.name}</span>
           <span className="block truncate text-xs text-muted">
             {card.rarity === DON_RARITY ? card.set : card.cardNumber} ·{" "}
-            <span className={owned === count ? "text-sea" : ""}>
+            <span className={owned === count ? "text-gain" : ""}>
               {owned === count ? "Owned" : `Own ${owned} of ${count}`}
             </span>
           </span>
@@ -606,11 +603,11 @@ function DeckActions({
     <div className="mt-3 space-y-2">
       <p className="text-sm">
         {missing === 0 ? (
-          <span className="font-semibold text-sea">You own every card in this deck.</span>
+          <span className="font-semibold text-gain">You own every card in this deck.</span>
         ) : (
           <>
             Missing {missing} {missing === 1 ? "copy" : "copies"}:{" "}
-            <span className="font-semibold text-straw">{formatMoney(sumPrices(withDon.map((r) => [r.card, r.count - r.owned])))}</span> to
+            <span className="font-semibold">{formatMoney(sumPrices(withDon.map((r) => [r.card, r.count - r.owned])))}</span> to
             finish
           </>
         )}
@@ -621,7 +618,7 @@ function DeckActions({
           onClick={addMissing}
           disabled={adding || changes.length === 0}
           aria-busy={adding}
-          className="btn btn-primary w-full"
+          className="btn btn-add w-full"
         >
           {adding || changes.length > 0 ? "Add to Missing Playables" : "On Missing Playables"}
         </button>

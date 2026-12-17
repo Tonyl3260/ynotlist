@@ -80,7 +80,7 @@ export function ImportDeck({
           </p>
         )}
         {notes.map((n) => (
-          <p key={n} className="text-ribbon">
+          <p key={n} className="text-loss">
             {n}
           </p>
         ))}

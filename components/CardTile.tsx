@@ -5,16 +5,18 @@ import { resolveCatalogCard } from "@/lib/catalog";
 import type { CardActions } from "@/lib/collection-context";
 import { formatMoney, getTcgplayerLink } from "@/lib/tcgplayer";
 import { cardImageSrc, remainingCopies, type Card } from "@/lib/types";
+import type { PriceChange } from "@/lib/use-price-changes";
 import { CardArt } from "./CardArt";
-import { PlaysetMeter, playsetLabel, versionLabel } from "./PlaysetMeter";
-import { PriceLink } from "./PriceLink";
+import { playsetLabel, versionLabel } from "./PlaysetMeter";
 import { QuantityInput } from "./QuantityInput";
+import { TileButton, TileInfo, TileMeter, TilePrice } from "./TileInfo";
 import { Icon } from "./ui/icons";
 
 interface CardTileProps {
   card: Card;
   /** Copies owned: of this version, or on Missing Playables of any version that counts. */
   ownedCopies: number;
+  change: PriceChange | null;
   actions: CardActions;
   onOpen: (card: Card) => void;
   onDelete: (card: Card) => void;
@@ -32,36 +34,25 @@ export function meterFor(card: Card, ownedCopies: number): { owned: number; tota
   return { owned: ownedCopies, total, label };
 }
 
-const STEP_BUTTON =
-  "press tile-reveal mr-1 flex h-7 w-7 items-center justify-center rounded-md bg-ink/90 hover:bg-straw hover:text-ink touch:hidden";
-const AMOUNT_BUTTON = "press flex h-7 w-6 items-center justify-center rounded-md text-muted hover:text-text";
-
-const END_BUTTON = "press flex h-7 w-6 shrink-0 items-center justify-center rounded-md touch:h-11 touch:w-11";
+const ROUND = "press flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface hover:bg-hover";
+const AMOUNT_BUTTON = "press flex h-7 w-7 items-center justify-center rounded-full text-muted hover:text-text";
 
 /** Memoized, with stable callbacks: in a long list only changed cards re-render. */
-export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onOpen, onDelete }: CardTileProps) {
+export const CardTile = memo(function CardTile({
+  card,
+  ownedCopies,
+  change,
+  actions,
+  onOpen,
+  onDelete,
+}: CardTileProps) {
   const [amount, setAmount] = useState(1);
   const [pending, setPending] = useState(false);
   const isCompleted = card.status === "completed";
   const printing = resolveCatalogCard(card);
   const price = printing?.marketPrice ?? null;
   const name = card.name || "Untitled card";
-  const numberLabel = [card.cardNumber || "No number", printing?.rarity].filter(Boolean).join(" ");
   const countName = isCompleted ? "copies of this version" : "copies needed";
-
-  // Deletes right away. Edit is in the popout.
-  const deleteLabel = isCompleted ? `Remove all copies of ${name}` : `Delete ${name}`;
-  const deleteButton = (
-    <button
-      type="button"
-      onClick={() => onDelete(card)}
-      aria-label={deleteLabel}
-      title={isCompleted ? "Remove all copies" : "Delete"}
-      className={`${END_BUTTON} text-ribbon hover:bg-hover`}
-    >
-      <Icon name="trash" className="h-4 w-4" />
-    </button>
-  );
 
   async function addCopies() {
     if (pending) return;
@@ -80,102 +71,109 @@ export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onO
   }
 
   return (
-    <article className="tile [--tile-text:6.25rem] touch:[--tile-text:8.25rem]" data-card={card.id}>
-      <CardArt src={cardImageSrc(card)} />
+    <article className="tile" data-card={card.id}>
+      <div className="relative">
+        <CardArt src={cardImageSrc(card)} />
 
-      {/* Changes how many are wanted (or owned, in Completed). 0 takes the card off the list. */}
-      <div className="absolute right-0 top-0 z-10 flex flex-col items-end gap-1">
-        <QuantityInput
-          value={isCompleted ? card.copiesAcquired : remainingCopies(card)}
-          min={0}
-          onCommit={(v) => void (isCompleted ? actions.setCompletedCount(card, v) : actions.setNeeded(card, v))}
-          label={isCompleted ? "Copies of this version" : "Copies needed"}
-          className={`h-8 w-9 rounded-bl-xl rounded-tr-[0.625rem] font-display text-xl font-extrabold touch:h-11 touch:w-11 touch:rounded-bl-[1.375rem] touch:border-b-10 touch:border-l-10 touch:border-transparent touch:bg-clip-padding touch:text-lg ${
-            isCompleted ? "bg-sea text-ink" : "bg-text text-ink"
-          }`}
-        />
-        <button type="button" onClick={() => step(1)} aria-label={`Increase ${countName}`} className={STEP_BUTTON}>
-          <Icon name="plus" className="h-3.5 w-3.5" />
-        </button>
-        <button type="button" onClick={() => step(-1)} aria-label={`Decrease ${countName}`} className={STEP_BUTTON}>
-          <Icon name="minus" className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      {!isCompleted && <PlaysetMeter {...meterFor(card, ownedCopies)} />}
-
-      <div className="flex flex-1 flex-col p-2 touch:p-1.5">
+        {/* Deletes right away. Edit is in the popout. */}
         <button
           type="button"
-          onClick={() => onOpen(card)}
-          title={name}
-          className="tile-open block w-full truncate text-left text-[0.8125rem] font-semibold leading-5"
+          onClick={() => onDelete(card)}
+          aria-label={isCompleted ? `Remove all copies of ${name}` : `Delete ${name}`}
+          title={isCompleted ? "Remove all copies" : "Delete"}
+          className={`${ROUND} tile-reveal absolute left-1 top-1 z-10 text-loss touch:visible touch:after:absolute touch:after:-inset-2`}
         >
-          {name}
+          <Icon name="trash" className="h-3.5 w-3.5" />
         </button>
-        <div className="flex items-center justify-between gap-1 touch:flex-col touch:items-stretch touch:gap-0">
-          <span className="truncate text-xs text-muted touch:hidden">{numberLabel}</span>
-          <PriceLink
-            printing={printing}
-            link={getTcgplayerLink(printing, card)}
-            cardName={name}
-            cardNumber={numberLabel}
-          />
-        </div>
-        {card.notes && <p className="truncate text-xs leading-4 text-muted">{card.notes}</p>}
 
-        {isCompleted ? (
-          <div className="relative z-10 mt-auto flex items-center gap-1 pt-1.5">
-            {price !== null && (
-              <p className="min-w-0 truncate text-xs text-muted">
-                <span className="touch:hidden">Worth </span>
-                <span className="font-semibold text-sea">{formatMoney(price * card.copiesAcquired)}</span>
-              </p>
-            )}
-            <div className="ml-auto">{deleteButton}</div>
-          </div>
-        ) : (
-          <div className="relative z-10 mt-auto flex items-center gap-1 pt-1.5">
-            <div className="flex items-center rounded-md bg-ink touch:hidden">
-              <button
-                type="button"
-                onClick={() => setAmount((a) => Math.max(1, a - 1))}
-                aria-label="Decrease amount"
-                className={AMOUNT_BUTTON}
-              >
-                <Icon name="minus" className="h-3 w-3" />
-              </button>
-              <QuantityInput
-                value={amount}
-                min={1}
-                onCommit={setAmount}
-                label="Copies to add"
-                className="h-7 w-5 bg-transparent text-xs font-semibold"
-              />
-              <button
-                type="button"
-                onClick={() => setAmount((a) => a + 1)}
-                aria-label="Increase amount"
-                className={AMOUNT_BUTTON}
-              >
-                <Icon name="plus" className="h-3 w-3" />
-              </button>
-            </div>
+        {/* Changes how many are wanted (or owned, in Completed). 0 takes the card off the list. */}
+        <div className="absolute right-1 top-1 z-10 flex flex-col items-center gap-1 touch:-right-1 touch:-top-1">
+          <QuantityInput
+            value={isCompleted ? card.copiesAcquired : remainingCopies(card)}
+            min={0}
+            onCommit={(v) => void (isCompleted ? actions.setCompletedCount(card, v) : actions.setNeeded(card, v))}
+            label={isCompleted ? "Copies of this version" : "Copies needed"}
+            // On phones, the see-through border makes the tap area 44px.
+            className={`h-7 w-7 rounded-full text-sm font-black text-ink touch:h-11 touch:w-11 touch:border-8 touch:border-transparent touch:bg-clip-padding ${
+              isCompleted ? "bg-gain" : "bg-text"
+            }`}
+          />
+          <button
+            type="button"
+            onClick={() => step(1)}
+            aria-label={`Increase ${countName}`}
+            className={`${ROUND} tile-reveal touch:hidden`}
+          >
+            <Icon name="plus" className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => step(-1)}
+            aria-label={`Decrease ${countName}`}
+            className={`${ROUND} tile-reveal touch:hidden`}
+          >
+            <Icon name="minus" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* How many the + below adds. Phones add one at a time, or any amount in the popout. */}
+        {!isCompleted && (
+          <div
+            title="Copies to add"
+            className="tile-reveal absolute bottom-1 right-1 z-10 flex items-center rounded-full border border-line bg-surface touch:hidden"
+          >
             <button
               type="button"
-              onClick={addCopies}
-              disabled={pending}
-              aria-busy={pending}
-              aria-label={`Add ${amount}: mark as owned`}
-              title="Mark as owned"
-              className="btn min-h-7! flex-1 bg-raised px-1! text-xs! text-sea hover:bg-sea hover:text-ink touch:min-h-11! touch:text-sm!"
+              onClick={() => setAmount((a) => Math.max(1, a - 1))}
+              aria-label="Decrease amount"
+              className={AMOUNT_BUTTON}
             >
-              Add
+              <Icon name="minus" className="h-3 w-3" />
             </button>
-            {deleteButton}
+            <QuantityInput
+              value={amount}
+              min={1}
+              onCommit={setAmount}
+              label="Copies to add"
+              className="h-7 w-5 bg-transparent text-xs font-semibold"
+            />
+            <button
+              type="button"
+              onClick={() => setAmount((a) => a + 1)}
+              aria-label="Increase amount"
+              className={AMOUNT_BUTTON}
+            >
+              <Icon name="plus" className="h-3 w-3" />
+            </button>
           </div>
         )}
       </div>
+
+      {isCompleted ? (
+        <p className="mt-2 h-3 truncate text-xs leading-none text-muted touch:text-[0.6875rem]">
+          {price !== null && (
+            <>
+              Worth <span className="font-semibold text-text">{formatMoney(price * card.copiesAcquired)}</span>
+            </>
+          )}
+        </p>
+      ) : (
+        <TileMeter {...meterFor(card, ownedCopies)} />
+      )}
+      <TileInfo name={name} number={card.cardNumber} printing={printing} onOpen={() => onOpen(card)} />
+      {card.notes && <p className="truncate text-xs leading-4 text-muted">{card.notes}</p>}
+      <TilePrice price={price} change={change} link={getTcgplayerLink(printing, card)} name={name}>
+        {isCompleted ? (
+          <TileButton label={`Add 1 copy: ${name}`} title="Add a copy" onClick={() => step(1)} />
+        ) : (
+          <TileButton
+            label={`Add ${amount}: mark as owned`}
+            title={amount === 1 ? "Mark a copy as owned" : `Mark ${amount} copies as owned`}
+            isBusy={pending}
+            onClick={addCopies}
+          />
+        )}
+      </TilePrice>
     </article>
   );
 });

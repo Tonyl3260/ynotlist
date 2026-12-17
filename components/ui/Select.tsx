@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Floating } from "./Floating";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 
 export interface SelectOption {
   value: string;
@@ -16,14 +16,14 @@ interface SelectProps {
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
-  /** Highlights the button when a filter is narrowing the list. */
-  active?: boolean;
   align?: "start" | "end";
+  /** Shows this and the label on the button instead of the choice. Only the icon on phones. */
+  icon?: IconName;
   className?: string;
 }
 
 /** Dropdown with the usual listbox keys: arrows, Home/End, type to jump, Enter, Esc. */
-export function Select({ label, value, options, onChange, active = false, align, className = "" }: SelectProps) {
+export function Select({ label, value, options, onChange, align, icon, className = "" }: SelectProps) {
   const id = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -45,13 +45,24 @@ export function Select({ label, value, options, onChange, active = false, align,
             setOpen(true);
           }
         }}
-        className={`field flex items-center gap-2 text-left hover:bg-raised ${
-          active ? "border-straw! text-straw" : ""
-        } ${className}`}
+        className={
+          icon
+            ? `btn btn-quiet shrink-0 max-sm:w-11 max-sm:px-0! ${className}`
+            : `field flex items-center gap-2 rounded-full! px-4! text-left transition-colors duration-150 hover:bg-hover! ${className}`
+        }
       >
-        {selected?.mark}
-        <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
-        <Icon name="chevron" className="h-4 w-4 text-muted" />
+        {icon ? (
+          <>
+            <Icon name={icon} className="h-4 w-4" />
+            <span className="max-sm:hidden">{label}</span>
+          </>
+        ) : (
+          <>
+            {selected?.mark}
+            <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
+            <Icon name="chevron" className="h-4 w-4 text-muted" />
+          </>
+        )}
       </button>
       {open && (
         <Floating anchorRef={buttonRef} onClose={close} align={align}>
@@ -142,7 +153,7 @@ function Listbox({
         >
           {o.mark}
           <span className="flex-1 whitespace-nowrap">{o.label}</span>
-          <Icon name="check" className={`h-4 w-4 text-straw ${o.value === value ? "" : "invisible"}`} />
+          <Icon name="check" className={`h-4 w-4 ${o.value === value ? "" : "invisible"}`} />
         </li>
       ))}
     </ul>

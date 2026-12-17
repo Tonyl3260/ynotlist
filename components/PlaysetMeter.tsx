@@ -27,8 +27,8 @@ export function PlaysetMeter({
 
   if (total > MAX_PIPS) {
     return (
-      <div role="img" aria-label={label} className={`h-1.5 overflow-hidden bg-slot ${className}`}>
-        <div className="h-full origin-left bg-sea" style={{ transform: `scaleX(${filled / total})` }} />
+      <div role="img" aria-label={label} className={`h-1.5 overflow-hidden rounded-full bg-slot ${className}`}>
+        <div className="h-full origin-left bg-gain" style={{ transform: `scaleX(${filled / total})` }} />
       </div>
     );
   }
@@ -38,7 +38,7 @@ export function PlaysetMeter({
         // Color only, no transform: there are thousands of these in a long list.
         <span
           key={i}
-          className={`flex-1 origin-left transition-colors duration-200 ${i < filled ? "bg-sea" : "bg-slot"}`}
+          className={`flex-1 rounded-full transition-colors duration-150 ${i < filled ? "bg-gain" : "bg-slot"}`}
         />
       ))}
     </div>

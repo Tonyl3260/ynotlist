@@ -69,7 +69,7 @@ export function Products(props: ProductsProps) {
           card&apos;s first price.
         </p>
       </div>
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="divide-y divide-line rounded-lg border border-line bg-surface px-3 sm:px-4">
         {rows.slice(0, count).map((h) => (
           <ProductRow key={h.key} holding={h} {...props} />
         ))}
@@ -102,7 +102,7 @@ function ProductRow({
       <img src={h.imageUrl} alt="" loading="lazy" className="aspect-[5/7] w-14 shrink-0 rounded-md object-cover sm:w-16" />
       <div className="grid min-w-0 flex-1 gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_38rem] lg:items-center">
         <div className="min-w-0">
-          <p className="truncate font-semibold">{title}</p>
+          <p className="truncate font-bold">{title}</p>
           <p className="truncate text-sm text-muted">
             {versionOf(h.name)}
             {h.cardNumber && ` · ${h.cardNumber}`}
@@ -116,7 +116,7 @@ function ProductRow({
         <dl className="grid grid-cols-3 gap-x-3 gap-y-2 sm:grid-cols-5">
           <Cell label="Quantity" value={h.quantity.toLocaleString("en-US")} />
           <Cell label="Price each" value={price === null ? "No price" : amounts.money(price)} tone={price === null ? "text-muted" : ""} />
-          <Cell label="Total" value={price === null ? "—" : amounts.money(price * h.quantity)} tone="text-straw" />
+          <Cell label="Total" value={price === null ? "—" : amounts.money(price * h.quantity)} />
           <Cell
             label="Change"
             value={change === undefined ? "—" : amounts.signed(change)}

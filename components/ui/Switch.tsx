@@ -18,12 +18,12 @@ export function Switch({ checked, onToggle, label, ariaLabel = label, title, sta
       aria-label={ariaLabel}
       title={title}
       onClick={onToggle}
-      className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm hover:bg-raised touch:min-h-11"
+      className="flex min-h-9 items-center gap-2 rounded-full px-2 text-sm hover:bg-raised touch:min-h-11"
     >
       <span
         aria-hidden="true"
         className={`flex h-5 w-9 items-center rounded-full border p-0.5 transition-colors duration-150 ${
-          checked ? "border-straw bg-straw" : "border-line-strong bg-ink"
+          checked ? "border-text bg-text" : "border-line-strong bg-ink"
         }`}
       >
         <span
@@ -33,7 +33,7 @@ export function Switch({ checked, onToggle, label, ariaLabel = label, title, sta
         />
       </span>
       <span className="font-semibold">{label}</span>
-      <span className={`min-w-12 text-left ${checked ? "text-straw" : "text-muted"}`}>{stateText}</span>
+      <span className={`min-w-12 text-left ${checked ? "" : "text-muted"}`}>{stateText}</span>
     </button>
   );
 }

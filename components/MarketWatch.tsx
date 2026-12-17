@@ -50,7 +50,7 @@ export function MarketWatch({ card, catalogPrice }: { card: WatchedCard; catalog
   return (
     <div className="flex flex-wrap items-center gap-x-1 text-sm">
       <p className="mr-2 flex items-center gap-2">
-        <Icon name="bell" className="h-4 w-4 text-straw" />
+        <Icon name="bell" className="h-4 w-4 text-muted" />
         Watching for below {formatMoney(watch.below)}
       </p>
       <button type="button" onClick={() => setEditing(true)} className="btn btn-bare px-2!">
@@ -107,7 +107,7 @@ function WatchForm({
           className="field mt-1 font-normal"
         />
       </label>
-      <p role="alert" className="mt-1 text-ribbon empty:hidden">
+      <p role="alert" className="mt-1 text-loss empty:hidden">
         {error}
       </p>
       <p className="mt-1 text-xs text-muted">Prices update once a day.</p>

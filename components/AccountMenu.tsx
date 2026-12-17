@@ -27,7 +27,7 @@ function focusOnHover(e: React.PointerEvent<HTMLElement>) {
 function UnreadCount({ count, className = "" }: { count: number; className?: string }) {
   return (
     <span
-      className={`flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-ribbon-deep px-1 text-[0.6875rem] font-bold leading-none text-white ${className}`}
+      className={`flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-danger px-1 text-[0.6875rem] font-bold leading-none text-white ${className}`}
     >
       {count > 99 ? "99+" : count}
     </span>
@@ -35,7 +35,7 @@ function UnreadCount({ count, className = "" }: { count: number; className?: str
 }
 
 /** The avatar and the menu it opens. */
-export function AccountMenu({ className = "" }: { className?: string }) {
+export function AccountMenu() {
   const { displayName, photoUrl } = useProfile();
   const { unread } = useMarketWatch();
   const label = unread > 0 ? `Account, ${unread} unread notification${unread === 1 ? "" : "s"}` : "Account";
@@ -54,7 +54,7 @@ export function AccountMenu({ className = "" }: { className?: string }) {
         title={label}
         onClick={() => setOpen((o) => !o)}
         // The ::after makes the tap area 44px without moving the menu off the avatar's edge.
-        className={`relative h-9 w-9 shrink-0 rounded-full after:absolute after:-inset-1 after:rounded-full *:transition-transform *:duration-150 hover:*:scale-105 active:*:scale-95 ${className}`}
+        className="relative h-9 w-9 shrink-0 rounded-full after:absolute after:-inset-1 after:rounded-full *:transition-transform *:duration-150 hover:*:scale-105 active:*:scale-95"
       >
         <Avatar name={displayName} photoUrl={photoUrl} />
         {unread > 0 && <UnreadCount count={unread} className="absolute -right-1.5 -top-1" />}
@@ -208,7 +208,7 @@ function Row({
       role="menuitem"
       onPointerEnter={focusOnHover}
       onClick={onSelect}
-      className={`${ROW} ${danger ? "text-ribbon" : ""}`}
+      className={`${ROW} ${danger ? "text-loss" : ""}`}
     >
       <Icon name={icon} className="h-4 w-4" />
       {children}
@@ -243,7 +243,7 @@ function ThemeChoices({
         className={ROW}
       >
         <span className="flex-1">{label}</span>
-        {value === current && <Icon name="check" className="h-4 w-4 text-straw" />}
+        {value === current && <Icon name="check" className="h-4 w-4" />}
       </button>
     </div>
   ));

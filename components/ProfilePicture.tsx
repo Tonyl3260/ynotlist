@@ -56,7 +56,7 @@ export function ProfilePicture() {
           )}
         </div>
       </div>
-      <p role="alert" className="mt-1 text-sm text-ribbon">
+      <p role="alert" className="mt-1 text-sm text-loss">
         {error}
       </p>
       <input

@@ -10,19 +10,20 @@ import type { CatalogCard } from "@/lib/types";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { CardArt } from "../CardArt";
 import { ColorDot } from "../ColorDot";
+import { FilterChips, FilterPills, FiltersButton, FilterSection, type FilterChip } from "../ui/Filters";
 import { Icon } from "../ui/icons";
+import { SearchBox } from "../ui/SearchBox";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 
 // Leaders and DON!! cards are picked on their own.
-const RARITY_OPTIONS = [
-  { value: "", label: "All rarities" },
-  ...catalogRarities.filter((r) => r !== "L" && r !== DON_RARITY).map((r) => ({ value: r, label: r })),
-];
+const RARITY_OPTIONS = catalogRarities
+  .filter((r) => r !== "L" && r !== DON_RARITY)
+  .map((r) => ({ value: r, label: r }));
 
 // Like CardGrid's, with room for the deck beside it.
 const GRID =
-  "card-grid [--cols:3] [--gap:0.5rem] sm:[--cols:4] sm:[--gap:0.75rem] md:[--cols:5] lg:[--cols:4] xl:[--cols:5] min-[85rem]:[--cols:6]";
+  "card-grid [--cols:3] [--gap:0.375rem] sm:[--cols:4] sm:[--gap:0.75rem] md:[--cols:5] lg:[--cols:4] xl:[--cols:5] min-[85rem]:[--cols:6]";
 
 /** The cards a leader can have, with buttons that put copies in the deck. */
 export function CardPool({
@@ -71,59 +72,57 @@ export function CardPool({
   }, [pool, query, color, set, rarity, ownedOnly, owned]);
   const limit = useProgressiveList(shown.length, JSON.stringify([query, color, set, rarity, ownedOnly]));
 
+  const chips: FilterChip[] = [];
+  if (color) chips.push({ label: color, onRemove: () => setColor("") });
+  if (set) chips.push({ label: set, onRemove: () => setSet("") });
+  if (rarity) chips.push({ label: rarity, onRemove: () => setRarity("") });
+  if (ownedOnly) chips.push({ label: "Only cards I own", onRemove: () => setOwnedOnly(false) });
+  function clearFilters() {
+    setColor("");
+    setSet("");
+    setRarity("");
+    setOwnedOnly(false);
+  }
+
   return (
     <section aria-label="Cards to add">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-48 flex-1 sm:max-w-sm">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="search"
+      <div className="mb-3">
+        <div className="flex items-center gap-2">
+          <SearchBox
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
             placeholder="Name, number, set, type or text"
-            aria-label="Search by name, number, type or card text"
-            className="field pl-9!"
+            label="Search by name, number, type or card text"
           />
+          <FiltersButton activeCount={chips.length} resultCount={shown.length} onClear={clearFilters}>
+            {/* With one color, every card shown already has it. */}
+            {colors.length > 1 && (
+              <FilterSection title="Color">
+                <FilterPills
+                  label="Color"
+                  value={color}
+                  options={colors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }))}
+                  onChange={setColor}
+                />
+              </FilterSection>
+            )}
+            <FilterSection title="Rarity">
+              <FilterPills label="Rarity" value={rarity} options={RARITY_OPTIONS} onChange={setRarity} />
+            </FilterSection>
+            <FilterSection title="Set">
+              <Select label="Set" value={set} options={setOptions} onChange={setSet} />
+            </FilterSection>
+            <div className="-mx-2">
+              <Switch
+                label="Only cards I own"
+                checked={ownedOnly}
+                onToggle={() => setOwnedOnly(!ownedOnly)}
+                stateText={ownedOnly ? "On" : "Off"}
+              />
+            </div>
+          </FiltersButton>
         </div>
-        {/* With one color, every card shown already has it. */}
-        {colors.length > 1 && (
-          <Select
-            label="Color"
-            value={color}
-            options={[
-              { value: "", label: "All colors" },
-              ...colors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> })),
-            ]}
-            onChange={setColor}
-            active={!!color}
-            className="w-36! shrink-0"
-          />
-        )}
-        <Select
-          label="Set"
-          value={set}
-          options={setOptions}
-          onChange={setSet}
-          active={!!set}
-          className="w-32! shrink-0"
-        />
-        <Select
-          label="Rarity"
-          value={rarity}
-          options={RARITY_OPTIONS}
-          onChange={setRarity}
-          active={!!rarity}
-          className="w-34! shrink-0"
-        />
-        <Switch
-          label="Only cards I own"
-          checked={ownedOnly}
-          onToggle={() => setOwnedOnly(!ownedOnly)}
-          stateText={ownedOnly ? "On" : "Off"}
-        />
+        <FilterChips chips={chips} onClear={clearFilters} />
       </div>
       {shown.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted">
@@ -148,7 +147,7 @@ export function CardPool({
 }
 
 const STEP =
-  "press flex h-8 flex-1 items-center justify-center rounded-md bg-raised hover:bg-hover disabled:opacity-40 touch:h-11";
+  "press flex h-8 flex-1 items-center justify-center rounded-full bg-raised hover:bg-hover disabled:opacity-40 touch:h-11";
 
 const PoolTile = memo(function PoolTile({
   card,
@@ -164,21 +163,21 @@ const PoolTile = memo(function PoolTile({
   onOpen: (card: CatalogCard) => void;
 }) {
   return (
-    <article className={`tile [--tile-text:6.75rem] touch:[--tile-text:7.5rem] ${count > 0 ? "ring-2 ring-straw" : ""}`}>
+    <article className={`tile [--tile-text:7rem] touch:[--tile-text:8rem] ${count > 0 ? "border-text!" : ""}`}>
       <CardArt src={card.imageUrl} />
-      <div className="flex flex-1 flex-col p-2 touch:p-1.5">
+      <div className="mt-2 flex flex-1 flex-col">
         <button
           type="button"
           onClick={() => onOpen(card)}
           title={card.name}
-          className="tile-open block w-full truncate text-left text-[0.8125rem] font-semibold leading-5"
+          className="tile-open block w-full truncate text-left text-sm font-bold leading-5 touch:text-xs"
         >
           {card.name}
         </button>
         <span className="truncate text-xs text-muted">{card.cardNumber}</span>
         <span className="truncate text-xs">
           {owned > 0 ? (
-            <span className="font-semibold text-sea">Own {owned}</span>
+            <span className="font-semibold text-gain">Own {owned}</span>
           ) : (
             <span className="text-muted">{formatPrice(card)}</span>
           )}
@@ -195,7 +194,7 @@ const PoolTile = memo(function PoolTile({
           </button>
           <span
             aria-label={`${count} in the deck`}
-            className={`w-6 text-center font-display text-lg font-bold ${count > 0 ? "text-straw" : "text-muted"}`}
+            className={`w-6 text-center text-lg font-bold ${count > 0 ? "" : "text-muted"}`}
           >
             {count}
           </span>

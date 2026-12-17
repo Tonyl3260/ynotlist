@@ -15,7 +15,7 @@ export function Figure({
   return (
     <div className="flex flex-col rounded-lg border border-line bg-surface p-3 sm:p-4">
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className={`font-display text-3xl font-bold sm:text-4xl ${tone}`}>{value}</dd>
+      <dd className={`text-2xl font-black sm:text-3xl ${tone}`}>{value}</dd>
       <dd className="text-xs text-muted">{detail}</dd>
     </div>
   );
