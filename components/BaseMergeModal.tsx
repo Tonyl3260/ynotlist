@@ -15,11 +15,11 @@ interface BaseMergeModalProps {
 function outcome({ keep, copiesWanted, copiesAcquired }: BaseMerge): string {
   const needed = copiesWanted - copiesAcquired;
   if (!keep) return "Enough owned, so removed";
-  if (needed === 0) return "Moves to Completed";
+  if (needed === 0) return "Moves to Collection";
   return `Need ${needed}`;
 }
 
-/** Shows what will change in Missing Playables before anything does. */
+/** Shows what will change in Playset before anything does. */
 export function BaseMergeModal({ plan, onConfirm, onClose }: BaseMergeModalProps) {
   // Unticked cards stay as they are and are offered again.
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
@@ -28,7 +28,7 @@ export function BaseMergeModal({ plan, onConfirm, onClose }: BaseMergeModalProps
   return (
     <Modal
       title="Use one base version per card"
-      description="Nothing changes until you approve. Only Missing Playables is updated, and what you own stays the same."
+      description="Nothing changes until you approve. Only your Playset list is updated, and what you own stays the same."
       width="sm:max-w-2xl"
       onClose={onClose}
       footer={(close) => (

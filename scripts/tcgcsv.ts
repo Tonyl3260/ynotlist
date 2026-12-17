@@ -65,7 +65,7 @@ export interface TcgSet {
   groupId: number;
   code: string;
   name: string;
-  /** Added to each card's name, because event cards are listed under the regular card's name. */
+  /** Added to each card's name, because demo deck cards are listed under the regular card's name. */
   tag?: string;
   products: Product[];
   prices: Price[];
@@ -166,26 +166,29 @@ async function loadFile<T>(path: string, cacheName: string): Promise<CacheFile<T
 
 /**
  * Boosters and starter decks: "OP18", "EB05", "PRB02", "ST24", "OP15EB04".
- * Every other group (release events, demo decks, learn-to-play decks) holds
- * special versions of these sets' cards, so its cards are promos.
+ * Every other group (demo decks, learn-to-play decks) holds special versions
+ * of these sets' cards, so its cards are promos. Release events are left out.
  */
 const SET_CODE = /^(OP|EB|PRB|ST)\d{2}(EB\d{2})?$/;
 /** "One Piece Promotion Cards", listed as OP-PR. */
 const PROMO_GROUP = "OPPR";
+/** "OP18: The Dominance of God Release Event Cards": stamped copies of a set's commons and uncommons. */
+const RELEASE_EVENT = /\bRelease Event\b/i;
 
 /**
- * "OP13: Carrying On His Will Release Event Cards (3rd Anniversary Tournament)" ->
- * "Carrying On His Will Release Event, 3rd Anniversary Tournament". No
+ * "Starter Deck 2 Worst Generation (Super Pre-Release Edition)" ->
+ * "Starter Deck 2 Worst Generation, Super Pre-Release Edition". No
  * parentheses, since it goes inside a pair of them.
  */
 const eventTag = (setName: string) => setName.replace(/ Cards\b/, "").replace(/\s*\(([^()]*)\)/g, ", $1");
 
-/** Every released group with its products and prices. Several can have the code PROMO_SET. */
+/** Every released group, except release events, with its products and prices. Several can have the code PROMO_SET. */
 export async function loadTcgSets(): Promise<TcgSet[]> {
   const groups = await loadFile<Group>(`${ONE_PIECE}/groups`, "groups");
   const today = new Date().toISOString().slice(0, 10);
   const sets: TcgSet[] = [];
   for (const { groupId, name, abbreviation, publishedOn } of groups.results) {
+    if (RELEASE_EVENT.test(name)) continue;
     const listedAs = normalizeSetId(abbreviation);
     const code = SET_CODE.test(listedAs) ? listedAs : PROMO_SET;
     if (publishedOn.slice(0, 10) > today) {
@@ -280,7 +283,7 @@ export function listPrintings(set: Omit<TcgSet, "groupId">, rarities?: string[])
     const isPromo = set.code === PROMO_SET;
     const rarity = isDon ? DON_RARITY : isPromo ? PROMO_RARITY : fieldOf(p, "Rarity")!;
     if (rarities && !rarities.includes(rarity)) return [];
-    // Without its tag, a Treasure Rare or an event card would look like the regular card.
+    // Without its tag, a Treasure Rare or a demo deck card would look like the regular card.
     const tags = [
       ...(rarity === TREASURE_RARITY && !p.name.includes(TREASURE_TAG) ? [TREASURE_TAG] : []),
       ...(set.tag ? [`(${set.tag})`] : []),

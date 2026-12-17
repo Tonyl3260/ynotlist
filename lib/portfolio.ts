@@ -26,7 +26,7 @@ export interface Holding extends HoldingDetails {
   quantity: number;
   source:
     | { type: "holding"; id: string }
-    /** Copies in Completed. No lotId = the ones without details yet. */
+    /** Copies in Collection. No lotId = the ones without details yet. */
     | { type: "card"; card: Card; lotId: string | null };
 }
 
@@ -35,7 +35,7 @@ export function localDate(date: Date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** Personal Collection's rows for the Completed cards: the same records, not a copy of them. */
+/** Personal Collection's rows for the Collection cards: the same records, not a copy of them. */
 export function holdingsFromCards(cards: Card[]): Holding[] {
   return cards.flatMap((card) => {
     if (card.status !== "completed" || card.copiesAcquired <= 0) return [];

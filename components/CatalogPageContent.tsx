@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   catalogCardId,
   catalogCards,
@@ -24,7 +24,7 @@ import { PageHeader } from "./PageHeader";
 const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeCompare(b.cardNumber));
 
 export default function CatalogPageContent() {
-  const { actions, sort, setSort } = useCollection();
+  const { actions, sort, setSort, excludeAlts } = useCollection();
   const [filters, setFilters] = usePageFilters("catalog");
   const changeOf = usePriceChanges();
   const [detailCard, setDetailCard] = useState<CatalogCard | null>(null);
@@ -44,6 +44,10 @@ export default function CatalogPageContent() {
   const count = useProgressiveList(sorted.length, JSON.stringify([filters, sort]));
 
   const { ownedByVersion, wishlisted } = useOwnedCopies();
+  const addOwned = useCallback(
+    (card: CatalogCard, copies: number) => void actions.addVersion(card, copies, excludeAlts && card.isAltArt),
+    [actions, excludeAlts]
+  );
 
   return (
     <>
@@ -86,8 +90,10 @@ export default function CatalogPageContent() {
               owned={ownedByVersion.get(catalogCardId(card)) ?? 0}
               wishlisted={wishlisted.has(catalogCardId(card))}
               change={changeOf(card.productId)}
-              onAdd={actions.addToWishlist}
-              onRemove={actions.removeFromWishlist}
+              onAddOwned={addOwned}
+              onAddWanted={actions.addMoreToWishlist}
+              onWish={actions.addToWishlist}
+              onUnwish={actions.removeFromWishlist}
               onOpen={setDetailCard}
             />
           ))}

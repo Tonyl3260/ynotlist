@@ -10,6 +10,8 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
+  type Timestamp,
   type Unsubscribe,
 } from "firebase/firestore";
 import { DON_RARITY } from "./blocks";
@@ -41,6 +43,28 @@ export interface Deck {
   versions: Record<string, number>;
   /** The DON!! cards: card number -> copies. Not part of the 50. */
   don: Record<string, number>;
+  /** When it was made, in milliseconds. */
+  createdAt: number;
+  /** Its place in the user's own order. Absent until they rearrange their decks after making it. */
+  position?: number;
+}
+
+export type DeckSort = "custom" | "newest" | "oldest" | "name" | "set";
+
+/** Decks that tie are newest first. In the user's own order, so are decks they haven't placed yet, before the rest. */
+export function sortDecks(decks: Deck[], sort: DeckSort): Deck[] {
+  const sorted = [...decks].sort((a, b) => b.createdAt - a.createdAt);
+  if (sort === "custom") return sorted.sort((a, b) => (a.position ?? -1) - (b.position ?? -1));
+  if (sort === "oldest") return sorted.reverse();
+  if (sort === "name") return sorted.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "set") {
+    return sorted.sort((a, b) => {
+      const [leaderA, leaderB] = [deckCard(a.leader), deckCard(b.leader)];
+      if (!leaderA || !leaderB) return Number(!leaderA) - Number(!leaderB);
+      return compareBySetRecency(leaderA, leaderB);
+    });
+  }
+  return sorted;
 }
 
 /** One printing per card number: the base one, or the cheapest if there's no base. */
@@ -156,18 +180,18 @@ export function deckProblems(rows: DeckRow[], leader: CatalogCard | null, don: D
   return problems;
 }
 
-/** What a deck needs that Missing Playables doesn't already cover. */
+/** What a deck needs that Playset doesn't already cover. */
 export interface MissingChange {
   card: CatalogCard;
   needed: number;
-  /** Already on Missing Playables, but for fewer copies. */
+  /** Already on Playset, but for fewer copies. */
   entry: Card | null;
 }
 
 export function missingChanges(rows: DeckRow[], cards: Card[]): MissingChange[] {
   return rows.flatMap(({ card, count, owned }) => {
     const needed = count - owned;
-    // Missing Playables only takes base versions.
+    // Playset only takes base versions.
     if (needed <= 0 || !findBasePrinting(card.cardNumber)) return [];
     const entry =
       cards.find((c) => c.section === "playables" && c.status === "active" && c.cardNumber === card.cardNumber) ?? null;
@@ -233,9 +257,12 @@ export function subscribeToDecks(
     (snapshot) =>
       onChange(
         snapshot.docs.map((d) => {
-          const { name, leader, cards, versions = {}, don = {} } = d.data() as Omit<Deck, "id" | "versions" | "don"> &
+          // A new deck has no time from the server yet, so it's estimated.
+          const data = d.data({ serverTimestamps: "estimate" });
+          const { name, leader, cards, versions = {}, don = {}, position } = data as Omit<Deck, "versions" | "don"> &
             Partial<Deck>;
-          return { id: d.id, name, leader, cards, versions, don };
+          const createdAt = (data.createdAt as Timestamp).toMillis();
+          return { id: d.id, name, leader, cards, versions, don, createdAt, position };
         })
       ),
     onError
@@ -254,6 +281,16 @@ export function createDeck(
 }
 
 export const renameDeck = (uid: string, id: string, name: string) => updateDoc(deckDoc(uid, id), { name });
+
+/** Saves the user's own order, as every deck's ID. Only changes the decks that moved. */
+export function saveDeckOrder(uid: string, decks: Deck[], ids: string[]): Promise<void> {
+  const batch = writeBatch(db);
+  for (const { id, position } of decks) {
+    const next = ids.indexOf(id);
+    if (next >= 0 && next !== position) batch.update(deckDoc(uid, id), { position: next });
+  }
+  return batch.commit();
+}
 
 export const setDeckLeader = (uid: string, id: string, leader: string) => updateDoc(deckDoc(uid, id), { leader });
 

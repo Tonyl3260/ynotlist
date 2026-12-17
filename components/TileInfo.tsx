@@ -6,7 +6,9 @@ import type { CatalogCard } from "@/lib/types";
 import { changeTone, signedMoney, signedPercent } from "@/lib/use-amounts";
 import { CHANGE_DAYS, type PriceChange } from "@/lib/use-price-changes";
 import { PlaysetMeter } from "./PlaysetMeter";
-import { Icon, type IconName } from "./ui/icons";
+import { QuantityInput } from "./QuantityInput";
+import { Icon } from "./ui/icons";
+import { Menu, type MenuItem } from "./ui/Menu";
 
 /* The parts under a card's picture, shared by every card tile. */
 
@@ -133,19 +135,54 @@ export function TilePrice({
   );
 }
 
-/** The round teal button beside the price. Filled while `isOn`. */
+const BUTTON =
+  // The ::after makes the tap area 44px.
+  "press relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-accent text-link hover:bg-accent hover:text-on-accent aria-expanded:bg-accent aria-expanded:text-on-accent disabled:opacity-50 touch:after:absolute touch:after:-inset-1.5";
+
+/** How many copies the button after it adds. Beside the button, or above it on phones, where tiles are narrow. */
+export function TileAmount({
+  value,
+  onChange,
+  children,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-1.5 touch:flex-col touch:gap-1">
+      <QuantityInput
+        value={value}
+        min={1}
+        max={999}
+        onCommit={onChange}
+        label="Copies to add"
+        // 16px on phones stops iOS from zooming in on focus.
+        className="relative z-20 h-8 w-9 rounded-md border border-line bg-raised text-sm font-semibold hover:bg-hover touch:text-base"
+      />
+      {children}
+    </div>
+  );
+}
+
+/** The round teal + beside the price, with a choice of where to add the card. */
+export function TileAddMenu({ label, items }: { label: string; items: MenuItem[] }) {
+  return (
+    <Menu label={label} items={items} className={BUTTON}>
+      <Icon name="plus" className="h-4 w-4" />
+    </Menu>
+  );
+}
+
+/** The round teal button beside the price. */
 export function TileButton({
   label,
   title,
-  icon = "plus",
-  isOn = false,
   isBusy = false,
   onClick,
 }: {
   label: string;
   title: string;
-  icon?: IconName;
-  isOn?: boolean;
   isBusy?: boolean;
   onClick: () => void;
 }) {
@@ -157,12 +194,9 @@ export function TileButton({
       aria-busy={isBusy}
       aria-label={label}
       title={title}
-      // The ::after makes the tap area 44px.
-      className={`press relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-accent hover:bg-accent hover:text-on-accent disabled:opacity-50 touch:after:absolute touch:after:-inset-1.5 ${
-        isOn ? "bg-accent text-on-accent" : "text-link"
-      }`}
+      className={BUTTON}
     >
-      <Icon name={icon} className="h-4 w-4" />
+      <Icon name="plus" className="h-4 w-4" />
     </button>
   );
 }

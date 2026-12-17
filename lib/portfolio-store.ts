@@ -15,7 +15,7 @@ import {
 import { db } from "./firebase";
 import type { HoldingDetails } from "./types";
 
-/** The built-in portfolio. Its cards are the Completed ones, plus any the catalog leaves out. */
+/** The built-in portfolio. Its cards are the Collection ones, plus any the catalog leaves out. */
 export const PERSONAL = "personal";
 
 /** One the user made, at users/{uid}/portfolios/{id}. */
@@ -25,7 +25,7 @@ export interface Portfolio {
 }
 
 /**
- * Cards held outside Completed, at users/{uid}/holdings/{id}: everything in
+ * Cards held outside Collection, at users/{uid}/holdings/{id}: everything in
  * the user's own portfolios, and cards in Personal Collection that the
  * catalog leaves out. They never count toward playsets.
  */

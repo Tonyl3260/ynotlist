@@ -1,7 +1,7 @@
 "use client";
 
 import { FirebaseError } from "firebase/app";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type HTMLAttributes, type ReactNode } from "react";
 import { useCollection } from "@/lib/collection-context";
 import {
   holdingChanges,
@@ -30,16 +30,16 @@ import { Products } from "./portfolio/Products";
 import { RangePicker } from "./portfolio/RangePicker";
 import { Icon } from "./ui/icons";
 import { Menu } from "./ui/Menu";
-import { PillTabs, type PillTab } from "./ui/PillTabs";
 import { Select } from "./ui/Select";
 
-type Tab = "overview" | "products" | "performance";
-const TABS: PillTab<Tab>[] = [
-  { value: "overview", label: "Overview" },
-  { value: "products", label: "Products" },
-  { value: "performance", label: "Performance" },
-];
-const PANEL_ID = "portfolio-panel";
+export type PortfolioView = "overview" | "products" | "performance";
+
+interface PortfolioPageProps {
+  view: PortfolioView;
+  /** Collection's tabs, and the attributes of the panel they switch. */
+  tabs: ReactNode;
+  panel: HTMLAttributes<HTMLDivElement>;
+}
 
 const NO_CHANGES = new Map<string, number>();
 const SELECTED_KEY = "ynotlist:portfolio";
@@ -57,13 +57,13 @@ type Dialog =
   // By key, so an open dialog always works on the row as it is now.
   | { type: "prices" | "edit" | "move" | "remove"; key: string };
 
-export default function PortfolioPage() {
+/** Every Collection tab but Cards. */
+export default function PortfolioPage({ view: tab, tabs, panel }: PortfolioPageProps) {
   const { uid, portfolios, holdings, loading, error, actions } = usePortfolio();
   const { cards, actions: cardActions } = useCollection();
   const { showToast } = useToast();
   const amounts = useAmounts();
   const [selectedId, setSelectedId] = useState(readSelected);
-  const [tab, setTab] = useState<Tab>("overview");
   const [pickedRange, setPickedRange] = useState<RangeId>("1M");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
@@ -109,10 +109,11 @@ export default function PortfolioPage() {
   if (error || loading || !book) {
     return (
       <>
-        <PageHeader title="Portfolio" stats={[]} />
+        <PageHeader title="Collection" stats={[]} />
+        {tabs}
         {error ? (
           <EmptyState
-            title="Your portfolio didn't load"
+            title="Your collection didn't load"
             action={
               <button type="button" onClick={() => window.location.reload()} className="btn btn-primary">
                 Reload
@@ -173,7 +174,7 @@ export default function PortfolioPage() {
   return (
     <>
       <PageHeader
-        title="Portfolio"
+        title="Collection"
         stats={[]}
         actions={
           <button type="button" onClick={() => setDialog({ type: "add" })} className="btn btn-add">
@@ -183,16 +184,7 @@ export default function PortfolioPage() {
         }
       />
 
-      <div className="mb-3 mt-1 flex">
-        <PillTabs
-          label="Portfolio views"
-          value={tab}
-          options={TABS}
-          onChange={setTab}
-          panelId={PANEL_ID}
-          className="max-sm:w-full"
-        />
-      </div>
+      {tabs}
 
       {isPersonal && notMovedCopies > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 rounded-lg border border-line bg-surface px-4 py-2 text-sm">
@@ -202,12 +194,12 @@ export default function PortfolioPage() {
               : `${notMovedCopies} copies you own are still on Wishlist cards, so they aren't counted here.`}
           </p>
           <button type="button" onClick={() => orWarn(cardActions.moveGotCopies(notMoved))} className="btn text-link">
-            Move to Completed
+            Move to Collection
           </button>
         </div>
       )}
 
-      <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-${tab}`}>
+      <div {...panel}>
         {tab === "overview" ? (
           <>
             <Overview
@@ -231,7 +223,7 @@ export default function PortfolioPage() {
             {switcher}
             <EmptyState title={`${portfolio.name} is empty`}>
               {isPersonal
-                ? "Cards in Completed show up here. You can also add one with Add card."
+                ? "Cards you own show up here. You can also add one with Add card."
                 : "Add a card, or move one here from another portfolio."}
             </EmptyState>
           </>
@@ -295,9 +287,7 @@ export default function PortfolioPage() {
       {dialog?.type === "remove" && openRow && (
         <ConfirmDialog
           title={openRow.quantity === 1 ? "Remove this copy?" : `Remove ${openRow.quantity} copies?`}
-          message={`${openRow.name} will be removed from ${portfolio.name}${
-            openRow.source.type === "card" ? " and from Completed" : ""
-          }. This can't be undone.`}
+          message={`${openRow.name} will be removed from ${portfolio.name}. This can't be undone.`}
           confirmLabel="Remove"
           onConfirm={() => {
             closeDialog();

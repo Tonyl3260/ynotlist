@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import { Loader } from "@/components/Loader";
 
 // No SSR: see components/AppRoot.tsx.
-const CollectionPage = dynamic(() => import("@/components/CollectionPage"), { ssr: false, loading: Loader });
+const WantedPage = dynamic(() => import("@/components/WantedPage"), { ssr: false, loading: Loader });
 
 export default function MissingPage() {
-  return <CollectionPage key="playables" tab="playables" />;
+  return <WantedPage view="playables" />;
 }

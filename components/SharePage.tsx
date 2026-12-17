@@ -9,7 +9,7 @@ import { formatMoney, getTcgplayerLink } from "@/lib/tcgplayer";
 import { usePriceChanges } from "@/lib/use-price-changes";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { isValidUsername, normalizeUsername } from "@/lib/username";
-import { Wordmark } from "./AppNav";
+import { Brand } from "./AppNav";
 import { Avatar } from "./Avatar";
 import { CardArt } from "./CardArt";
 import { CardGrid, EmptyState } from "./CardGrid";
@@ -48,7 +48,7 @@ export default function SharePage() {
     <main className="mx-auto flex w-full max-w-[110rem] flex-1 flex-col px-3 pb-12 sm:px-6 lg:px-8">
       <div className="-mx-3 flex h-12 items-center border-b border-line px-3 sm:-mx-6 sm:h-14 sm:px-6 lg:-mx-8 lg:px-8">
         <Link href="/" aria-label="Ynotlist home" className="rounded-sm">
-          <Wordmark className="text-xl" />
+          <Brand />
         </Link>
       </div>
       {isValid && !loaded ? (

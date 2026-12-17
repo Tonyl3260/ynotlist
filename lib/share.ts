@@ -8,8 +8,8 @@ export type ShareLists = Record<ShareList, boolean>;
 
 export const SHARE_LISTS: { id: ShareList; label: string }[] = [
   { id: "wishlist", label: "Wishlist" },
-  { id: "missing", label: "Missing Playables" },
-  { id: "completed", label: "Completed" },
+  { id: "missing", label: "Playset" },
+  { id: "completed", label: "Collection" },
 ];
 export const DEFAULT_SHARE_LISTS: ShareLists = { wishlist: true, missing: false, completed: false };
 

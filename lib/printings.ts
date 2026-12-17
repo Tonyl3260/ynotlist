@@ -39,6 +39,19 @@ export function hasAltArtTag(cardName: string): boolean {
   return ART_TAG_PATTERN.test(cardName);
 }
 
+/** The kinds of special version to filter by. */
+export type ArtVersion = "AA" | "SP" | "Manga";
+
+/**
+ * Which kind a special version is, by its name. One with several tags goes by
+ * the rarest, so "(Alternate Art) (Manga)" is Manga. AA is every other one:
+ * parallels, full arts, Treasure Rares and the like.
+ */
+export function artVersion(cardName: string): ArtVersion {
+  if (/\([^()]*\bManga\b[^()]*\)/i.test(cardName)) return "Manga";
+  return /\([^()]*\bSP\b[^()]*\)/.test(cardName) ? "SP" : "AA";
+}
+
 /** "Sabo (120) (SP)" -> "Sabo (120)". */
 export function stripVersionTags(cardName: string): string {
   return cardName.replace(new RegExp(VERSION_TAG_SOURCE, "gi"), "").replace(/\s+/g, " ").trim();

@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlreadyOnWishlistError } from "@/lib/collection-context";
-import { compressImage } from "@/lib/image";
+import { useEffect, useId, useRef, useState } from "react";
 import { cardImageSrc, SECTIONS, type Card, type Section } from "@/lib/types";
 import { Stepper } from "./Stepper";
 import { Modal } from "./ui/Modal";
@@ -10,8 +8,6 @@ import { Select } from "./ui/Select";
 
 export interface CardFormValues {
   section: Section;
-  imageBase64?: string;
-  imageMimeType?: "image/webp" | "image/jpeg";
   copiesWanted: number;
   name?: string;
   cardNumber?: string;
@@ -19,45 +15,23 @@ export interface CardFormValues {
 }
 
 interface CardFormModalProps {
-  mode: "create" | "edit";
-  defaultSection: Section;
-  imageFile?: Blob;
-  existingCard?: Card;
+  card: Card;
   onSave: (values: CardFormValues) => Promise<void>;
   onClose: () => void;
 }
 
-export function CardFormModal({
-  mode,
-  defaultSection,
-  imageFile,
-  existingCard,
-  onSave,
-  onClose,
-}: CardFormModalProps) {
+/** Edits a saved card. Its picture can't be changed. */
+export function CardFormModal({ card, onSave, onClose }: CardFormModalProps) {
   const formId = useId();
-  const minCopiesWanted = (existingCard?.copiesAcquired ?? 0) + 1;
-  const [section, setSection] = useState<Section>(existingCard?.section ?? defaultSection);
-  const [copiesWanted, setCopiesWanted] = useState(existingCard?.copiesWanted ?? minCopiesWanted);
-  const [name, setName] = useState(existingCard?.name ?? "");
-  const [cardNumber, setCardNumber] = useState(existingCard?.cardNumber ?? "");
-  const [notes, setNotes] = useState(existingCard?.notes ?? "");
+  const minCopiesWanted = card.copiesAcquired + 1;
+  const [section, setSection] = useState<Section>(card.section);
+  const [copiesWanted, setCopiesWanted] = useState(card.copiesWanted);
+  const [name, setName] = useState(card.name ?? "");
+  const [cardNumber, setCardNumber] = useState(card.cardNumber ?? "");
+  const [notes, setNotes] = useState(card.notes ?? "");
 
-  const objectUrl = useMemo(
-    () => (imageFile ? URL.createObjectURL(imageFile) : null),
-    [imageFile]
-  );
-  useEffect(() => {
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [objectUrl]);
-  const previewUrl = objectUrl ?? (existingCard ? cardImageSrc(existingCard) : null);
+  const previewUrl = cardImageSrc(card);
 
-  const [compressed, setCompressed] = useState<
-    { dataUrl: string; mimeType: "image/webp" | "image/jpeg" } | null
-  >(null);
-  const [compressing, setCompressing] = useState(mode === "create");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,55 +41,22 @@ export function CardFormModal({
     nameInputRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    if (!imageFile) return;
-    let cancelled = false;
-    compressImage(imageFile)
-      .then((result) => {
-        if (cancelled) return;
-        setCompressed({ dataUrl: result.dataUrl, mimeType: result.mimeType });
-        setCompressing(false);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Couldn't process that image. Try a different one.");
-        setCompressing(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [imageFile]);
-
   async function handleSave() {
-    if (saving || compressing) return;
+    if (saving) return;
     setError(null);
-
-    // Edit mode never changes the image, so it's left out of the patch
-    // entirely (works whether the existing card has an embedded image or a
-    // catalog imageUrl). Create mode always needs a freshly compressed one.
-    if (mode === "create" && !compressed) return;
 
     setSaving(true);
     try {
       await onSave({
         section,
-        ...(mode === "create" && compressed
-          ? {
-              imageBase64: compressed.dataUrl.slice(compressed.dataUrl.indexOf(",") + 1),
-              imageMimeType: compressed.mimeType,
-            }
-          : {}),
         copiesWanted: Math.max(minCopiesWanted, copiesWanted),
         name: name.trim() || undefined,
         cardNumber: cardNumber.trim() || undefined,
         notes: notes.trim() || undefined,
       });
       onClose();
-    } catch (err) {
-      setError(
-        err instanceof AlreadyOnWishlistError
-          ? "This card is already on your Wishlist. Change its amount there instead."
-          : "Couldn't save the card. Please try again."
-      );
+    } catch {
+      setError("Couldn't save the card. Please try again.");
       setSaving(false);
     }
   }
@@ -136,7 +77,7 @@ export function CardFormModal({
 
   return (
     <Modal
-      title={mode === "create" ? "Add card" : "Edit card"}
+      title="Edit card"
       onClose={onClose}
       footer={(close) => (
         <div className="flex items-center justify-end gap-2">
@@ -146,8 +87,8 @@ export function CardFormModal({
           <button type="button" onClick={close} className="btn btn-bare">
             Cancel
           </button>
-          <button type="submit" form={formId} disabled={saving || compressing} aria-busy={saving} className="btn btn-primary">
-            {saving ? "Saving…" : mode === "create" ? "Add card" : "Save changes"}
+          <button type="submit" form={formId} disabled={saving} aria-busy={saving} className="btn btn-primary">
+            {saving ? "Saving…" : "Save changes"}
           </button>
         </div>
       )}
@@ -170,7 +111,6 @@ export function CardFormModal({
               No image
             </div>
           )}
-          {compressing && <p className="mt-1 text-center text-xs text-muted">Preparing image…</p>}
         </div>
 
         <div className="space-y-4 text-sm">

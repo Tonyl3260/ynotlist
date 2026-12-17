@@ -1,7 +1,7 @@
 import type { Card, Lot } from "./types";
 
 /**
- * A Completed card's copies are counted by copiesAcquired. Its lots only add
+ * A Collection card's copies are counted by copiesAcquired. Its lots only add
  * details to some of them, so a count changed anywhere in the app stays
  * right: copies without details go first, then the newest lots.
  */

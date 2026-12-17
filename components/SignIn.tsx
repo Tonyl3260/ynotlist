@@ -3,8 +3,8 @@
 import { FirebaseError } from "firebase/app";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { COLOR_HEX } from "./ColorDot";
 import { Wordmark } from "./AppNav";
+import { CardFan } from "./Logo";
 
 type Mode = "signIn" | "signUp" | "reset";
 
@@ -90,19 +90,7 @@ export function SignIn() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-12">
-      {/* A hand of six cards, one per color in the game. */}
-      <div aria-hidden="true" className="flex">
-        {Object.entries(COLOR_HEX).map(([color, hex], i) => (
-          <div
-            key={color}
-            className="-mx-3 aspect-[5/7] w-14 rounded-lg border-4 border-ink sm:w-20"
-            style={{
-              background: hex,
-              transform: `translateY(${Math.abs(i - 2.5) ** 2 * 2}px) rotate(${(i - 2.5) * 7}deg)`,
-            }}
-          />
-        ))}
-      </div>
+      <CardFan className="w-64 sm:w-80" />
       <div className="text-center">
         <h1>
           <Wordmark className="text-6xl sm:text-7xl" />

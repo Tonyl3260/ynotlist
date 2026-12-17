@@ -32,7 +32,7 @@ export const isSameBlocks = (a: BlockSettings, b: BlockSettings) =>
   a.excludeBlock1 === b.excludeBlock1 && a.excludeBlock2 === b.excludeBlock2;
 
 /**
- * Which blocks importing to Missing Playables leaves out. Starts from the
+ * Which blocks importing to Playset leaves out. Starts from the
  * default in Settings; switching it while importing is remembered in
  * localStorage until that default changes (on any device). Call this once,
  * not inside the switches, so everything re-renders from the same state.

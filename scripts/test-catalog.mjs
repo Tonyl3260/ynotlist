@@ -10,6 +10,7 @@ import {
   catalogCards,
   computeOwnedByCardNumber,
   filterCatalog,
+  groupCardsBySets,
   getCanonicalCards,
   getMissingPlayables,
   isAltVersion,
@@ -22,7 +23,8 @@ import {
 } from "../lib/catalog.ts";
 import { isExcludedCard, isExcludedCardNumber } from "../lib/excluded-sets.ts";
 import { classifyCardNumberForBlocks, isTrackedCard, PROTECTED_GROUP_CODE, SPECIAL_SETS } from "../lib/blocks.ts";
-import { hasAltArtTag, hasVersionTag, pickBasePrinting, plainName, stripVersionTags, versionKey } from "../lib/printings.ts";
+import { movingCards } from "../lib/movers.ts";
+import { artVersion, hasAltArtTag, hasVersionTag, pickBasePrinting, plainName, stripVersionTags, versionKey } from "../lib/printings.ts";
 import { cardSearch } from "../lib/search.ts";
 import { getTcgplayerLink } from "../lib/tcgplayer.ts";
 import { listPrintings } from "./tcgcsv.ts";
@@ -397,5 +399,35 @@ for (const query of ["nami op06", "OP06 nami", "op07 nami", "op06101", "op-06", 
 assert.ok(!cardSearch("nami op05")(...nami), "every word has to match");
 assert.ok(!cardSearch("nami")(undefined, null), "missing fields don't match");
 console.log("PASS: search matches every word in any order, with or without dashes");
+
+// lib/movers.ts — one odd sale of an expensive card isn't a rise
+const risingWith = (pricesFromEnd) => {
+  const end = "2026-12-16";
+  const priceAt = (card, date) => {
+    if (card !== catalogCards[0]) return null;
+    const daysAgo = (Date.parse(end) - Date.parse(date)) / 86_400_000;
+    return pricesFromEnd[Math.min(daysAgo, pricesFromEnd.length - 1)];
+  };
+  return movingCards(priceAt, end, 7, "rising").length;
+};
+assert.equal(risingWith([7000, 7000, 7000, 5625]), 0, "an expensive card with one price change is left out");
+assert.equal(risingWith([7000, 7000, 6200, 5625]), 1, "an expensive card with two price changes counts");
+assert.equal(risingWith([70, 70, 70, 56]), 1, "one change is enough for a cheaper card");
+console.log("PASS: expensive cards need more than one price change to be rising");
+
+assert.equal(artVersion("Sabo (120) (Alternate Art)"), "AA");
+assert.equal(artVersion("Nami (Full Art)"), "AA", "other special versions are AA");
+assert.equal(artVersion("Monkey.D.Luffy (119) (SP) (Gold)"), "SP");
+assert.equal(artVersion("Sabo (Alternate Art) (Manga)"), "Manga", "the rarest tag wins");
+console.log("PASS: special versions are split into AA, SP and Manga");
+
+// groupCardsBySets — older sets with only manga rares share one group
+const savedAs = (cardNumber) => ({ id: cardNumber, cardNumber, section: "playables", status: "active" });
+const groupsOf = (numbers, all = numbers) =>
+  Object.fromEntries(groupCardsBySets(numbers.map(savedAs), all.map(savedAs)).map((g) => [g.setCode, g.cards.length]));
+assert.deepEqual(groupsOf(["OP08-118", "OP05-069", "OP05-119", "OP09-118"]), { OP09: 1, [PROTECTED_GROUP_CODE]: 3 });
+assert.deepEqual(groupsOf(["OP08-118", "OP05-069", "OP05-001"]), { OP05: 2, [PROTECTED_GROUP_CODE]: 1 }, "a set with other cards keeps its own group");
+assert.deepEqual(groupsOf(["OP05-069"], ["OP05-069", "OP05-001"]), { OP05: 1 }, "filtering doesn't change a card's group");
+console.log("PASS: older sets with only manga rares share one group");
 
 console.log("\nAll catalog logic checks passed.");

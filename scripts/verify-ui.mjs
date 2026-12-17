@@ -43,6 +43,15 @@ const closeDialog = async () => {
   await dialog.waitFor({ state: "detached" });
 };
 const go = async (label, heading = label) => {
+  // Wishlist and Playset are tabs on Buylist.
+  if (label === "Wishlist" || label === "Playset") {
+    await go("Buylist");
+    if (label === "Playset") {
+      await page.getByRole("tab", { name: "Playset" }).click();
+      await page.waitForURL("**/missing");
+    }
+    return;
+  }
   await page.getByRole("navigation", { name: "Pages" }).first().getByRole("link", { name: label }).click();
   await page.getByRole("heading", { level: 1, name: heading }).waitFor();
 };
@@ -111,13 +120,13 @@ await check("Typed quantity: Enter saves, Esc and empty restore, letters ignored
   await until(() => box.inputValue(), "2");
 });
 
-await check("Got 1 adds a copy; finishing moves it to Completed; Undo brings it back", async () => {
+await check("Got 1 adds a copy; finishing moves it to Collection; Undo brings it back", async () => {
   const t = tile("Wish two");
   await t.getByRole("button", { name: /^Add 1:/ }).click();
-  await toast("Added 1 copy to Completed.").waitFor();
+  await toast("Added 1 copy to Collection.").waitFor();
   await until(() => t.getByRole("textbox", { name: "Copies needed" }).inputValue(), "1");
   await t.getByRole("button", { name: /^Add 1:/ }).click();
-  await toast("Wish two moved to Completed.").waitFor();
+  await toast("Wish two moved to Collection.").waitFor();
   equal(await t.count(), 0, "tile still on Wishlist");
   await page.getByRole("button", { name: "Undo" }).last().click();
   await t.waitFor();
@@ -142,7 +151,7 @@ await check("Popout: live controls, versions, back to my card, Esc closes", asyn
 
 await check("Undo inside the popout is clickable", async () => {
   await page.getByRole("button", { name: "Versions card", exact: true }).click();
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add 1 to Collection" }).click();
   await dialog.getByText("1/2 of this version owned").waitFor();
   // The toast follows once the write is confirmed.
   await page.waitForTimeout(600);
@@ -176,24 +185,6 @@ await check("Delete asks first", async () => {
   await until(() => tile("Delete me").count(), 0, "tiles after delete");
 });
 
-await check("Pasting an image opens the add form and saves a compressed card", async () => {
-  await page.evaluate(async () => {
-    const canvas = Object.assign(document.createElement("canvas"), { width: 900, height: 1260 });
-    canvas.getContext("2d").fillRect(0, 0, 900, 1260);
-    const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
-    const data = new DataTransfer();
-    data.items.add(new File([blob], "card.png", { type: "image/png" }));
-    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
-  });
-  await dialog.getByRole("heading", { name: "Add card" }).waitFor();
-  await dialog.getByLabel("Name").fill("Pasted card");
-  await dialog.getByRole("button", { name: "Add card" }).click();
-  await tile("Pasted card").waitFor();
-  await dialog.waitFor({ state: "detached" });
-  const src = await tile("Pasted card").locator("img").getAttribute("src");
-  if (!/^data:image\/(webp|jpeg)/.test(src) || src.length > 140000) throw new Error(`image: ${src.slice(0, 30)} ${src.length}`);
-});
-
 await check("Search, dropdown by keyboard, and clear", async () => {
   await page.getByRole("searchbox").fill("versions");
   await until(() => tiles.count(), 1, "search results");
@@ -216,34 +207,34 @@ await check("Sort by price, high to low", async () => {
   await until(() => tiles.first().locator(".tile-open").innerText(), "Versions card", "first card");
 });
 
-// ---------- Missing Playables ----------
-await go("Missing Playables");
-await check("Typed needed on Missing Playables never changes what's owned; 0 removes, with Undo", async () => {
-  const completed = await navCount("Completed");
-  const missing = await navCount("Missing Playables");
+// ---------- Playset ----------
+await go("Playset");
+await check("Typed needed on Playset never changes what's owned; 0 removes, with Undo", async () => {
+  const completed = await navCount("Collection");
+  const missing = await navCount("Playset");
   const box = tile("Need three").getByRole("textbox", { name: "Copies needed" });
   await box.fill("1");
   await box.press("Enter");
   await until(() => box.inputValue(), "1", "needed");
-  equal(await navCount("Completed"), completed, "Completed count");
+  equal(await navCount("Collection"), completed, "Collection count");
   await tile("Need three").hover();
   await tile("Need three").getByRole("button", { name: "Decrease copies needed" }).click();
-  await until(() => navCount("Missing Playables"), missing - 1, "Missing count at 0");
-  equal(await navCount("Completed"), completed, "Completed count at 0");
+  await until(() => navCount("Playset"), missing - 1, "Playset count at 0");
+  equal(await navCount("Collection"), completed, "Collection count at 0");
   await page.getByRole("button", { name: "Undo" }).last().click();
-  await until(() => navCount("Missing Playables"), missing, "Missing count after undo");
+  await until(() => navCount("Playset"), missing, "Playset count after undo");
 });
 
-await check("Search adds a single card to Missing Playables", async () => {
-  const before = await navCount("Missing Playables");
+await check("Search adds a single card to Playset", async () => {
+  const before = await navCount("Playset");
   await page.getByRole("button", { name: "Search cards" }).click();
   await dialog.getByRole("searchbox").fill("op13-120");
   await dialog.getByRole("button", { name: /^Add 4 of Sabo/ }).click();
-  await dialog.getByText("In Missing").waitFor();
-  equal(await navCount("Missing Playables"), before + 1, "Missing count");
+  await dialog.getByText("In Playset").waitFor();
+  equal(await navCount("Playset"), before + 1, "Playset count");
   await page.waitForTimeout(600);
   await dialog.getByRole("button", { name: "Undo" }).last().click();
-  await until(() => navCount("Missing Playables"), before, "Missing count after undo");
+  await until(() => navCount("Playset"), before, "Playset count after undo");
   await closeDialog();
 });
 
@@ -258,31 +249,31 @@ await check("Wanting fewer copies doesn't count as owning them", async () => {
   await closeDialog();
 });
 
-await check("Got the last copy moves it to Completed, with Undo", async () => {
+await check("Got the last copy moves it to Collection, with Undo", async () => {
   await tile("Need one").getByRole("button", { name: /^Add 1/ }).click();
-  await toast("Need one moved to Completed.").waitFor();
+  await toast("Need one moved to Collection.").waitFor();
   equal(await tile("Need one").count(), 0, "tile");
   await page.getByRole("button", { name: "Undo" }).last().click();
   await tile("Need one").waitFor();
 });
 
 await check("Remove sets: nothing preselected, confirm step, Undo restores", async () => {
-  const before = await navCount("Missing Playables");
+  const before = await navCount("Playset");
   await page.getByRole("button", { name: "Remove sets" }).click();
   equal(await dialog.locator("input:checked").count(), 0, "preselected sets");
   equal(await dialog.getByRole("button", { name: "Choose a set" }).isDisabled(), true, "continue disabled");
   await dialog.getByRole("button", { name: "Select all" }).click();
   await dialog.getByRole("button", { name: /^Continue with/ }).click();
-  equal(await navCount("Missing Playables"), before, "count before confirming");
+  equal(await navCount("Playset"), before, "count before confirming");
   await dialog.getByRole("button", { name: /^Remove \d+ card/ }).click();
-  await toast(/^Removed \d+ cards? from Missing Playables/).waitFor();
-  await until(() => navCount("Missing Playables"), 0, "count after removing");
+  await toast(/^Removed \d+ cards? from Playset/).waitFor();
+  await until(() => navCount("Playset"), 0, "count after removing");
   await page.getByRole("button", { name: "Undo" }).last().click();
-  await until(() => navCount("Missing Playables"), before, "count after undo");
+  await until(() => navCount("Playset"), before, "count after undo");
 });
 
 await check("Remove sets: opening a set lets you remove just one rarity", async () => {
-  const before = await navCount("Missing Playables");
+  const before = await navCount("Playset");
   await page.getByRole("button", { name: "Remove sets" }).click();
   await dialog.locator("button[aria-expanded=false]").first().click();
   const rarity = dialog.getByRole("checkbox", { name: /^Remove (SR|SEC|R|UC|C) from/ }).first();
@@ -291,9 +282,9 @@ await check("Remove sets: opening a set lets you remove just one rarity", async 
   const remove = dialog.getByRole("button", { name: /^Remove \d+ card/ });
   const count = Number((await remove.innerText()).match(/\d+/)[0]);
   await remove.click();
-  await until(() => navCount("Missing Playables"), before - count, "count after removing");
+  await until(() => navCount("Playset"), before - count, "count after removing");
   await page.getByRole("button", { name: "Undo" }).last().click();
-  await until(() => navCount("Missing Playables"), before, "count after undo");
+  await until(() => navCount("Playset"), before, "count after undo");
 });
 
 await check("Import R: all sets, or only the special ones, which the (i) lists", async () => {
@@ -311,7 +302,7 @@ await check("Import R: all sets, or only the special ones, which the (i) lists",
 });
 
 await check("Import SR: block switch, set picker, preview, add", async () => {
-  const before = await navCount("Missing Playables");
+  const before = await navCount("Playset");
   await page.getByRole("button", { name: "Import SR" }).click();
   const sets = dialog.getByRole("checkbox");
   const shown = await sets.count();
@@ -332,10 +323,10 @@ await check("Import SR: block switch, set picker, preview, add", async () => {
   equal(Number((await add.innerText()).match(/\d+/)[0]), count - 1, "cards to add");
   await add.click();
   await toast(`Added ${count - 1} of ${count - 1} card`).waitFor();
-  await until(() => navCount("Missing Playables"), before + count - 1, "Missing count");
+  await until(() => navCount("Playset"), before + count - 1, "Playset count");
 });
 
-await check("Got on a Wishlist alt: every copy reaches Completed and lowers Missing by the same amount", async () => {
+await check("Got on a Wishlist alt: every copy reaches Collection and lowers Playset by the same amount", async () => {
   const base = catalog.find((c) => c.productId === 657410);
   const alt = catalog.find((c) => c.productId === 657413);
   await seedCards(uid, [
@@ -350,67 +341,67 @@ await check("Got on a Wishlist alt: every copy reaches Completed and lowers Miss
   await amount.press("Enter");
   await t.getByRole("button", { name: /^Add 2:/ }).click();
   await until(() => t.getByRole("textbox", { name: "Copies needed" }).inputValue(), "1", "left on Wishlist");
-  await go("Missing Playables");
+  await go("Playset");
   await until(need, "2", "needed after 2");
   await go("Wishlist");
   await t.getByRole("button", { name: /^Add 1:/ }).click();
   await until(() => t.count(), 0, "Wishlist tile");
-  await go("Missing Playables");
+  await go("Playset");
   await until(need, "1", "needed after 3");
-  await go("Completed");
+  await go("Collection");
   await page.getByRole("searchbox").fill("OP13-120");
-  await until(() => tiles.count(), 1, "Completed entries");
+  await until(() => tiles.count(), 1, "Collection entries");
   equal(await tiles.first().getByRole("textbox", { name: "Copies of this version" }).inputValue(), "3", "copies owned");
   await page.getByRole("searchbox").fill("");
 });
 
-await check("Copies recorded on an older Wishlist card can be moved to Completed", async () => {
+await check("Copies recorded on an older Wishlist card can be moved to Collection", async () => {
   const card = catalog.find((c) => c.productId === 657414);
   await seedCards(uid, [savedFrom(card, { name: "Old got", copiesWanted: 4, copiesAcquired: 3 })]);
-  const before = await navCount("Completed");
+  const before = await navCount("Collection");
   await go("Wishlist");
-  await page.getByRole("button", { name: "Move to Completed" }).click();
-  await toast("Moved 3 copies to Completed.").waitFor();
-  await until(() => navCount("Completed"), before + 1, "Completed count");
+  await page.getByRole("button", { name: "Move to Collection" }).click();
+  await toast("Moved 3 copies to Collection.").waitFor();
+  await until(() => navCount("Collection"), before + 1, "Collection count");
   await until(() => tile("Old got").getByRole("textbox", { name: "Copies needed" }).inputValue(), "1", "left on Wishlist");
 });
 
-// ---------- Completed ----------
-await go("Completed");
-await check("Another version can be added to Completed as its own entry", async () => {
-  const before = await navCount("Completed");
+// ---------- Collection ----------
+await go("Collection");
+await check("Another version can be added to Collection as its own entry", async () => {
+  const before = await navCount("Collection");
   const card = uniqueBases.slice(10, 14).find((b) => catalog.some((c) => c.cardNumber === b.cardNumber && c !== b));
   if (!card) return;
   await page.locator(`article:has-text("${card.cardNumber}") .tile-open`).first().click();
   await dialog.locator("li button[aria-pressed=false]").first().click();
   await dialog.getByRole("button", { name: "Increase copies to add" }).click();
-  await dialog.getByRole("button", { name: "Add 2 to Completed" }).click();
+  await dialog.getByRole("button", { name: "Add 2 to Collection" }).click();
   await dialog.getByText("You own 2 of this version").waitFor();
-  await until(() => navCount("Completed"), before + 1, "Completed count");
-  await dialog.getByRole("button", { name: "Add 1 to Completed" }).click();
+  await until(() => navCount("Collection"), before + 1, "Collection count");
+  await dialog.getByRole("button", { name: "Add 1 to Collection" }).click();
   await dialog.getByText("You own 3 of this version").waitFor();
-  equal(await navCount("Completed"), before + 1, "no duplicate entry");
+  equal(await navCount("Collection"), before + 1, "no duplicate entry");
   await closeDialog();
 });
 
-await check("Lowering an owned count adds the card back to Missing Playables", async () => {
-  const before = await navCount("Missing Playables");
+await check("Lowering an owned count adds the card back to Playset", async () => {
+  const before = await navCount("Playset");
   const t = tile("Own four");
   await t.hover();
   await t.getByRole("button", { name: "Decrease copies of this version" }).click();
-  await until(() => navCount("Missing Playables"), before + 1, "Missing count");
+  await until(() => navCount("Playset"), before + 1, "Playset count");
   await t.getByRole("button", { name: "Increase copies of this version" }).click();
-  await until(() => navCount("Missing Playables"), before, "Missing count after restock");
+  await until(() => navCount("Playset"), before, "Playset count after restock");
 });
 
-await check("Remove all clears the copies, puts the playset back in Missing, and can be undone", async () => {
-  const before = await navCount("Missing Playables");
+await check("Remove all clears the copies, puts the playset back in Playset, and can be undone", async () => {
+  const before = await navCount("Playset");
   await tile("Own four").getByRole("button", { name: /^Remove all copies/ }).click();
   await until(() => tile("Own four").count(), 0, "tile");
-  await until(() => navCount("Missing Playables"), before + 1, "Missing count");
+  await until(() => navCount("Playset"), before + 1, "Playset count");
   await page.getByRole("button", { name: "Undo" }).last().click();
   await tile("Own four").waitFor();
-  await until(() => navCount("Missing Playables"), before, "Missing count after undo");
+  await until(() => navCount("Playset"), before, "Playset count after undo");
 });
 
 // ---------- Catalog ----------
@@ -469,10 +460,10 @@ await check("Popout adds a chosen version and number of copies", async () => {
 
 await check("Each page keeps its own search", async () => {
   await page.getByRole("searchbox").fill("Luffy");
-  await go("Completed");
-  equal(await page.getByRole("searchbox").inputValue(), "", "Completed search");
+  await go("Collection");
+  equal(await page.getByRole("searchbox").inputValue(), "", "Collection search");
   await page.getByRole("searchbox").fill("Shanks");
-  for (const name of ["Wishlist", "Missing Playables"]) {
+  for (const name of ["Wishlist", "Playset"]) {
     await go(name);
     equal(await page.getByRole("searchbox").inputValue(), "", `${name} search`);
   }

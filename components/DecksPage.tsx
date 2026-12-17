@@ -5,14 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCollection } from "@/lib/collection-context";
-import { createDeck, DECK_SIZE, deckCount, deckVersion, subscribeToDecks, type Deck } from "@/lib/decks";
+import { createDeck, DECK_SIZE, subscribeToDecks, type Deck } from "@/lib/decks";
 import { plainTitle } from "@/lib/portfolio";
 import { useToast } from "@/lib/toast-context";
 import type { CatalogCard } from "@/lib/types";
-import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { CardGridSkeleton, EmptyState } from "./CardGrid";
-import { DeckColors } from "./decks/DeckColors";
 import { DeckEditor } from "./decks/DeckEditor";
+import { DeckList, NO_DECK_FILTERS } from "./decks/DeckList";
 import { ImportDeck } from "./decks/ImportDeck";
 import { LeaderPicker } from "./decks/LeaderPicker";
 import { PageHeader } from "./PageHeader";
@@ -22,12 +21,13 @@ import { Icon } from "./ui/icons";
 export default function DecksPage() {
   const { uid, loading } = useCollection();
   const { showToast } = useToast();
-  const { owned } = useOwnedCopies();
   const router = useRouter();
   const id = useSearchParams().get("id");
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [dialog, setDialog] = useState<"new" | "import" | null>(null);
+  // Kept while a deck is open.
+  const [filters, setFilters] = useState(NO_DECK_FILTERS);
   useEffect(() => subscribeToDecks(uid, setDecks, setError), [uid]);
 
   function create(leader: CatalogCard, cards: Deck["cards"] = {}) {
@@ -40,7 +40,7 @@ export default function DecksPage() {
   if (error || !decks || loading) {
     return (
       <>
-        <PageHeader title="Deck Building" stats={[]} />
+        <PageHeader title="Decks" stats={[]} />
         {error ? (
           <EmptyState
             title="Your decks didn't load"
@@ -78,7 +78,7 @@ export default function DecksPage() {
   return (
     <>
       <PageHeader
-        title="Deck Building"
+        title="Decks"
         stats={decks.length > 0 ? [{ value: String(decks.length), label: decks.length === 1 ? "deck" : "decks" }] : []}
         actions={decks.length > 0 && !id && newButtons}
       />
@@ -98,44 +98,12 @@ export default function DecksPage() {
           Pick a leader, then add {DECK_SIZE} cards. You&apos;ll see which ones you own and what the rest cost.
         </EmptyState>
       ) : (
-        <ul className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {decks.map((d) => (
-            <DeckTile key={d.id} deck={d} owned={owned} />
-          ))}
-        </ul>
+        <DeckList decks={decks} filters={filters} onFilters={setFilters} />
       )}
       {dialog === "new" && (
         <LeaderPicker title="Pick a leader" onPick={(leader) => create(leader)} onClose={() => setDialog(null)} />
       )}
       {dialog === "import" && <ImportDeck onImport={create} onClose={() => setDialog(null)} />}
     </>
-  );
-}
-
-function DeckTile({ deck, owned }: { deck: Deck; owned: Map<string, number> }) {
-  const leader = deckVersion(deck, deck.leader);
-  const total = deckCount(deck);
-  const have = Object.entries(deck.cards).reduce((sum, [n, count]) => sum + Math.min(count, owned.get(n) ?? 0), 0);
-  return (
-    <li>
-      <Link
-        href={`/decks?id=${deck.id}`}
-        className="flex h-full gap-3 rounded-lg border border-line bg-surface p-2.5 transition-colors duration-150 hover:bg-raised"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={leader?.imageUrl} alt="" className="aspect-[5/7] w-20 shrink-0 self-start rounded-md bg-raised object-cover" />
-        <span className="min-w-0 flex-1 py-0.5">
-          <span className="line-clamp-2 text-lg font-bold leading-tight">{deck.name}</span>
-          <span className="mt-1 flex items-center gap-1.5 text-sm text-muted">
-            <DeckColors card={leader} />
-            {deck.leader}
-          </span>
-          <span className="mt-2 block text-sm font-semibold">
-            {total}/{DECK_SIZE} cards
-          </span>
-          {total > 0 && <span className="block text-sm text-gain">You own {have}</span>}
-        </span>
-      </Link>
-    </li>
   );
 }

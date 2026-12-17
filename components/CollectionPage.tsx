@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type HTMLAttributes, type ReactNode } from "react";
 import { updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
 import {
+  artVersionOf,
   catalogCardId,
   catalogRarities,
   colorsOf,
   computeOwnedByCardNumber,
-  isAltVersion,
   planBaseMerges,
   planPrintingReview,
   resolveCatalogCard,
@@ -31,14 +31,15 @@ import { PageHeader, type Stat } from "./PageHeader";
 import { PrintingReviewModal } from "./PrintingReviewModal";
 import { RemoveSets } from "./RemoveSets";
 import { SyncMissing } from "./SyncMissing";
+import { WishlistSearch } from "./WishlistSearch";
 import { Icon } from "./ui/icons";
 
 type Tab = "aa_wishlist" | "playables" | "completed";
 
-const TITLES: Record<Tab, { title: string; shortTitle?: string }> = {
-  aa_wishlist: { title: "Wishlist" },
-  playables: { title: "Missing Playables", shortTitle: "Missing" },
-  completed: { title: "Completed" },
+const TITLES: Record<Tab, { title: string }> = {
+  aa_wishlist: { title: "Buylist" },
+  playables: { title: "Buylist" },
+  completed: { title: "Collection" },
 };
 
 /** Copies and money for a page: the cost to finish it, or what it's worth once owned. */
@@ -81,17 +82,27 @@ function Notice({ children, actions }: { children: ReactNode; actions: ReactNode
   );
 }
 
-/** Wishlist, Missing Playables and Completed: the same page over different cards. */
-export default function CollectionPage({ tab }: { tab: Tab }) {
+/** Wishlist, Playset and Collection: the same page over different cards. */
+export default function CollectionPage({
+  tab,
+  tabs,
+  panel,
+}: {
+  tab: Tab;
+  /** The page's tabs, and the attributes of the panel they switch. */
+  tabs: ReactNode;
+  panel: HTMLAttributes<HTMLDivElement>;
+}) {
   const { uid, cards, loading, error, actions, sort, setSort } = useCollection();
   const [filters, setFilters] = usePageFilters(tab);
-  const { openEdit, pickImage } = useCardForm();
+  const { openEdit } = useCardForm();
   const { showToast } = useToast();
   const changeOf = usePriceChanges();
   const [openId, setOpenId] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewDismissed, setReviewDismissed] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
 
   const tabCards = useMemo(
     () =>
@@ -99,7 +110,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     [cards, tab]
   );
   const stats = useMemo(() => statsFor(tab, tabCards), [tab, tabCards]);
-  // Missing Playables only offers the sets it has cards from.
+  // Playset only offers the sets it has cards from.
   const missingSets = useMemo(
     () => (tab === "playables" ? [...new Set(tabCards.flatMap((c) => resolveCatalogCard(c)?.set ?? []))] : undefined),
     [tab, tabCards]
@@ -110,7 +121,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     const hasCatalogFilter = !!(filters.rarity || filters.set || filters.color);
     const filtered = tabCards.filter((c) => {
       if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set)) return false;
-      if (filters.altsOnly && !isAltVersion(c)) return false;
+      if (filters.version && artVersionOf(c) !== filters.version) return false;
       if (!hasCatalogFilter) return true;
       // Rarity, set and color come from the catalog, so a card with no
       // catalog match can't pass any of them.
@@ -133,7 +144,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     () => cards.filter((c) => c.section === "rebuy_dip" && c.status === "active"),
     [cards]
   );
-  // Got before copies went straight to Completed, so they're still on the Wishlist card.
+  // Got before copies went straight to Collection, so they're still on the Wishlist card.
   const withGotCopies = useMemo(
     () => cards.filter((c) => c.section === "aa_wishlist" && c.status === "active" && c.copiesAcquired > 0),
     [cards]
@@ -143,7 +154,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
   // Saved cards without a printing ID. Never changed without approval.
   const review = useMemo(() => planPrintingReview(cards), [cards]);
   const reviewCount = review.confirmed.length + review.unclear.filter((u) => u.options.length > 0).length;
-  // Missing Playables keeps one entry per number, the base printing.
+  // Playset keeps one entry per number, the base printing.
   const basePlan = useMemo(() => planBaseMerges(cards), [cards]);
   const basePlanCount = basePlan.merges.length + basePlan.noBase.length;
 
@@ -156,7 +167,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     }
     return result;
   }, [cards]);
-  // Missing Playables is about the playset, so any version counts. The
+  // Playset is about the playset, so any version counts. The
   // Wishlist is about one exact version.
   function ownedCopies(card: Card): number {
     if (card.section === "playables") return (card.cardNumber && owned.get(card.cardNumber)) || 0;
@@ -178,10 +189,10 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     if (failed > 0) showToast({ message: `${failed} card${failed === 1 ? "" : "s"} didn't save. Please try again.` });
   }
 
-  const addButton = (
-    <button type="button" onClick={pickImage} className="btn btn-add">
-      <Icon name="plus" className="h-4 w-4" />
-      Add card
+  const searchButton = (
+    <button type="button" onClick={() => setSearching(true)} className="btn btn-add">
+      <Icon name="search" className="h-4 w-4" />
+      Search cards
     </button>
   );
 
@@ -234,8 +245,8 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     );
   } else if (tab === "aa_wishlist") {
     content = (
-      <EmptyState title="Your wishlist is empty" action={addButton}>
-        Tap + on any card in Discover, or paste, drop or choose a picture of one.
+      <EmptyState title="Your wishlist is empty" action={searchButton}>
+        Search for a card here, or tap the heart on any card in Discover.
       </EmptyState>
     );
   } else if (tab === "playables") {
@@ -247,7 +258,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
     );
   } else {
     content = (
-      <EmptyState title="No finished cards yet">Cards land here once you own the copies you wanted.</EmptyState>
+      <EmptyState title="No cards yet">Tap + on any card in Discover to add one you own.</EmptyState>
     );
   }
 
@@ -256,100 +267,102 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
       <PageHeader
         {...TITLES[tab]}
         stats={loading || error ? [] : stats}
-        actions={tab === "aa_wishlist" && addButton}
+        actions={tab === "aa_wishlist" && searchButton}
       />
+      {tabs}
+      <div {...panel}>
+        {tab === "playables" && !loading && !error && (
+          <SyncMissing>{tabCards.length > 0 && <RemoveSets cards={tabCards} />}</SyncMissing>
+        )}
 
-      {tab === "playables" && !loading && !error && (
-        <SyncMissing>{tabCards.length > 0 && <RemoveSets cards={tabCards} />}</SyncMissing>
-      )}
-
-      {legacyRebuyCards.length > 0 && (
-        <Notice
-          actions={
-            <button type="button" onClick={() => actions.moveToWishlist(legacyRebuyCards)} className="btn text-link">
-              Move to Wishlist
-            </button>
-          }
-        >
-          {legacyRebuyCards.length} card{legacyRebuyCards.length === 1 ? " is" : "s are"} in the removed Rebuy on Dip
-          section and won&apos;t show on any page until moved.
-        </Notice>
-      )}
-      {tab === "aa_wishlist" && gotCopies > 0 && (
-        <Notice
-          actions={
-            <button
-              type="button"
-              disabled={movingGot}
-              aria-busy={movingGot}
-              onClick={async () => {
-                setMovingGot(true);
-                try {
-                  await actions.moveGotCopies(withGotCopies);
-                } finally {
-                  setMovingGot(false);
-                }
-              }}
-              className="btn text-link"
-            >
-              Move to Completed
-            </button>
-          }
-        >
-          {gotCopies} {gotCopies === 1 ? "copy" : "copies"} you already got {gotCopies === 1 ? "isn't" : "aren't"} in
-          Completed yet: {withGotCopies.map((c) => `${c.name || "Untitled card"} (${c.copiesAcquired})`).join(", ")}.
-        </Notice>
-      )}
-      {reviewCount > 0 && !reviewDismissed && (
-        <Notice
-          actions={
-            <>
-              <button type="button" onClick={() => setReviewDismissed(true)} className="btn btn-bare">
-                Later
+        {legacyRebuyCards.length > 0 && (
+          <Notice
+            actions={
+              <button type="button" onClick={() => actions.moveToWishlist(legacyRebuyCards)} className="btn text-link">
+                Move to Wishlist
               </button>
-              <button type="button" onClick={() => setReviewOpen(true)} className="btn text-link">
-                Review printings
+            }
+          >
+            {legacyRebuyCards.length} card{legacyRebuyCards.length === 1 ? " is" : "s are"} in the removed Rebuy on Dip
+            section and won&apos;t show on any page until moved.
+          </Notice>
+        )}
+        {tab === "aa_wishlist" && gotCopies > 0 && (
+          <Notice
+            actions={
+              <button
+                type="button"
+                disabled={movingGot}
+                aria-busy={movingGot}
+                onClick={async () => {
+                  setMovingGot(true);
+                  try {
+                    await actions.moveGotCopies(withGotCopies);
+                  } finally {
+                    setMovingGot(false);
+                  }
+                }}
+                className="btn text-link"
+              >
+                Move to Collection
               </button>
-            </>
+            }
+          >
+            {gotCopies} {gotCopies === 1 ? "copy" : "copies"} you already got {gotCopies === 1 ? "isn't" : "aren't"} in
+            Collection yet: {withGotCopies.map((c) => `${c.name || "Untitled card"} (${c.copiesAcquired})`).join(", ")}.
+          </Notice>
+        )}
+        {reviewCount > 0 && !reviewDismissed && (
+          <Notice
+            actions={
+              <>
+                <button type="button" onClick={() => setReviewDismissed(true)} className="btn btn-bare">
+                  Later
+                </button>
+                <button type="button" onClick={() => setReviewOpen(true)} className="btn text-link">
+                  Review printings
+                </button>
+              </>
+            }
+          >
+            {reviewCount} saved card{reviewCount === 1 ? " needs its" : "s need their"} exact printing confirmed.
+          </Notice>
+        )}
+
+        {tab === "playables" && basePlanCount > 0 && (
+          <Notice
+            actions={
+              <button type="button" onClick={() => setMergeOpen(true)} className="btn text-link">
+                Review list
+              </button>
+            }
+          >
+            {basePlan.merges.length > 0
+              ? `${basePlan.merges.length} card${basePlan.merges.length === 1 ? "" : "s"} should be one entry, using the base version.`
+              : `${basePlan.noBase.length} card${basePlan.noBase.length === 1 ? " has" : "s have"} no base version.`}
+          </Notice>
+        )}
+
+        <FilterBar
+          filters={filters}
+          rarities={catalogRarities}
+          sets={missingSets}
+          onChange={setFilters}
+          sort={sort}
+          onSortChange={setSort}
+          resultCount={visibleCards.length}
+          hasVersions={tab === "completed"}
+          extra={
+            tab === "playables" && (
+              <div className="-mx-2">
+                <ExcludeAltsSwitch />
+              </div>
+            )
           }
-        >
-          {reviewCount} saved card{reviewCount === 1 ? " needs its" : "s need their"} exact printing confirmed.
-        </Notice>
-      )}
+        />
 
-      {tab === "playables" && basePlanCount > 0 && (
-        <Notice
-          actions={
-            <button type="button" onClick={() => setMergeOpen(true)} className="btn text-link">
-              Review list
-            </button>
-          }
-        >
-          {basePlan.merges.length > 0
-            ? `${basePlan.merges.length} card${basePlan.merges.length === 1 ? "" : "s"} should be one entry, using the base version.`
-            : `${basePlan.noBase.length} card${basePlan.noBase.length === 1 ? " has" : "s have"} no base version.`}
-        </Notice>
-      )}
-
-      <FilterBar
-        filters={filters}
-        rarities={catalogRarities}
-        sets={missingSets}
-        onChange={setFilters}
-        sort={sort}
-        onSortChange={setSort}
-        resultCount={visibleCards.length}
-        altsLabel={tab === "completed" ? "Alt art, SP and manga only" : undefined}
-        extra={
-          tab === "playables" && (
-            <div className="-mx-2">
-              <ExcludeAltsSwitch />
-            </div>
-          )
-        }
-      />
-
-      {content}
+        {content}
+      </div>
 
       {openCard && (
         <CardDetailPopout
@@ -384,6 +397,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
           onClose={() => setOpenId(null)}
         />
       )}
+      {searching && <WishlistSearch onClose={() => setSearching(false)} />}
       {mergeOpen && (
         <BaseMergeModal
           plan={basePlan}

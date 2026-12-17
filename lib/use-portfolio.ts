@@ -45,7 +45,7 @@ export function usePortfolio() {
   }, [cards, saved, portfolios]);
 
   const holdingActions = useMemo(() => {
-    /** Owned copies of a catalog card go to Completed. */
+    /** Owned copies of a catalog card go to Collection. */
     const addOwned = (version: CatalogCard, lot: Lot, from?: { id: string; left: NewHolding | null }) =>
       actions.addVersion(version, lot.quantity, excludeAlts && version.isAltArt, lot, from);
 

@@ -146,7 +146,7 @@ function ProductRow({
               ]
             : []),
           { label: "Edit", icon: "edit", onSelect: () => onEdit(h) },
-          // A pasted card that isn't matched to a version can only live in Completed.
+          // A pasted card that isn't matched to a version can only live in Collection.
           ...(canMove && h.productId !== null
             ? [{ label: "Move", icon: "move" as const, onSelect: () => onMove(h) }]
             : []),

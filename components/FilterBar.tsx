@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { catalogColors, catalogSets } from "@/lib/catalog";
 import { NO_FILTERS, type ListFilters } from "@/lib/collection-context";
+import type { ArtVersion } from "@/lib/printings";
 import type { SortOption } from "@/lib/sort";
 import { ColorDot } from "./ColorDot";
 import { FilterChips, FilterPills, FiltersButton, FilterSection, type FilterChip } from "./ui/Filters";
@@ -17,6 +18,11 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "price-asc", label: "Price (low to high)" },
 ];
 const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
+const VERSION_OPTIONS: { value: ArtVersion; label: string }[] = [
+  { value: "AA", label: "Alt art (AA)" },
+  { value: "SP", label: "SP" },
+  { value: "Manga", label: "Manga" },
+];
 
 interface FilterBarProps {
   filters: ListFilters;
@@ -28,8 +34,8 @@ interface FilterBarProps {
   onSortChange: (sort: SortOption) => void;
   resultCount: number;
   searchId?: string;
-  /** The name of the filter for special versions only. No such filter if left out. */
-  altsLabel?: string;
+  /** Adds the filter for AA, SP and Manga versions. */
+  hasVersions?: boolean;
   /** Extra controls at the end of the filters. */
   extra?: ReactNode;
 }
@@ -44,7 +50,7 @@ export function FilterBar({
   onSortChange,
   resultCount,
   searchId,
-  altsLabel,
+  hasVersions = false,
   extra,
 }: FilterBarProps) {
   const set = (patch: Partial<ListFilters>) => onChange({ ...filters, ...patch });
@@ -53,7 +59,10 @@ export function FilterBar({
   if (filters.rarity) chips.push({ label: filters.rarity, onRemove: () => set({ rarity: "" }) });
   if (filters.color) chips.push({ label: filters.color, onRemove: () => set({ color: "" }) });
   if (filters.set) chips.push({ label: filters.set, onRemove: () => set({ set: "" }) });
-  if (altsLabel && filters.altsOnly) chips.push({ label: altsLabel, onRemove: () => set({ altsOnly: false }) });
+  if (hasVersions && filters.version) {
+    const { label } = VERSION_OPTIONS.find((o) => o.value === filters.version)!;
+    chips.push({ label, onRemove: () => set({ version: "" }) });
+  }
 
   return (
     <div className="sticky top-12 z-20 -mx-3 mb-2 bg-ink px-3 py-2 sm:top-14 sm:-mx-6 sm:mb-3 sm:px-6 lg:-mx-8 lg:px-8">
@@ -99,13 +108,13 @@ export function FilterBar({
               onChange={(value) => set({ set: value })}
             />
           </FilterSection>
-          {altsLabel && (
+          {hasVersions && (
             <FilterSection title="Version">
               <FilterPills
                 label="Version"
-                value={filters.altsOnly ? "alts" : ""}
-                options={[{ value: "alts", label: altsLabel }]}
-                onChange={(value) => set({ altsOnly: value !== "" })}
+                value={filters.version}
+                options={VERSION_OPTIONS}
+                onChange={(version) => set({ version: version as ArtVersion | "" })}
               />
             </FilterSection>
           )}
