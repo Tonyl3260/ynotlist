@@ -10,6 +10,7 @@ const PAGES: { href: string; label: string; shortLabel: string; icon: IconName }
   { href: "/missing", label: "Missing Playables", shortLabel: "Missing", icon: "target" },
   { href: "/completed", label: "Completed", shortLabel: "Completed", icon: "done" },
   { href: "/catalog", label: "Catalog", shortLabel: "Catalog", icon: "catalog" },
+  { href: "/portfolio", label: "Portfolio", shortLabel: "Portfolio", icon: "portfolio" },
 ];
 
 export function Wordmark({ className = "" }: { className?: string }) {
@@ -20,7 +21,7 @@ export function Wordmark({ className = "" }: { className?: string }) {
   );
 }
 
-/** Top bar on desktop, bottom tab bar on phones. Same four pages everywhere. */
+/** Top bar on desktop, bottom tab bar on phones. Same pages everywhere. */
 export function AppNav() {
   const pathname = usePathname();
 
@@ -56,7 +57,7 @@ export function AppNav() {
 
       <nav
         aria-label="Pages"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {PAGES.map((p) => {
           const isCurrent = pathname === p.href;

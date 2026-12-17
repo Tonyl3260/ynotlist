@@ -88,6 +88,17 @@ await assertFails(
   })
 );
 
+// Portfolios and holdings: owner only.
+for (const path of ["portfolios/p1", "holdings/h1"]) {
+  await assertSucceeds(setDoc(doc(aliceDb, `users/alice/${path}`), { name: "For Sale" }));
+  await assertSucceeds(getDoc(doc(aliceDb, `users/alice/${path}`)));
+  for (const other of [bobDb, anonDb]) {
+    await assertFails(getDoc(doc(other, `users/alice/${path}`)));
+    await assertFails(setDoc(doc(other, `users/alice/${path}`), { name: "x" }));
+    await assertFails(deleteDoc(doc(other, `users/alice/${path}`)));
+  }
+}
+
 // Usernames: one owner each, claimed together with the owner's settings.
 const profile = (db, uid) => doc(db, `users/${uid}/settings/profile`);
 const claim = (db, uid, name) => {

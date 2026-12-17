@@ -5,7 +5,9 @@ import { resolveCatalogCard, summarizeSetProgress, TARGET_OWNED_COPIES } from "@
 import { useCollection } from "@/lib/collection-context";
 import { formatMoney } from "@/lib/tcgplayer";
 import { remainingCopies, type Card } from "@/lib/types";
+import { useLatestPrices } from "@/lib/use-prices";
 import { EmptyState } from "./CardGrid";
+import { Figure } from "./Figure";
 import { Loader } from "./Loader";
 import { PageHeader } from "./PageHeader";
 import { PlaysetMeter } from "./PlaysetMeter";
@@ -27,12 +29,12 @@ function summarizeNeeded(cards: Card[]) {
   return needed;
 }
 
-/** What Completed is worth, counted as that page does. */
-function summarizeCompleted(cards: Card[]) {
+/** What Completed is worth, at the Portfolio's prices so the two agree. */
+function summarizeCompleted(cards: Card[], priceOf: (productId: number | null) => number | null) {
   const completed = { value: 0, unpriced: 0 };
   for (const card of cards) {
     if (card.status !== "completed") continue;
-    const price = resolveCatalogCard(card)?.marketPrice ?? null;
+    const price = priceOf(resolveCatalogCard(card)?.productId ?? null);
     if (price === null) completed.unpriced++;
     else completed.value += price * card.copiesAcquired;
   }
@@ -42,31 +44,12 @@ function summarizeCompleted(cards: Card[]) {
 const priceNote = (unpriced: number) =>
   unpriced > 0 ? `${format(unpriced)} card${unpriced === 1 ? "" : "s"} with no price not counted` : "at market price";
 
-function Figure({
-  label,
-  value,
-  detail,
-  tone = "",
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  tone?: string;
-}) {
-  return (
-    <div className="flex flex-col rounded-lg border border-line bg-surface p-3 sm:p-4">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className={`font-display text-3xl font-bold sm:text-4xl ${tone}`}>{value}</dd>
-      <dd className="text-xs text-muted">{detail}</dd>
-    </div>
-  );
-}
-
 export default function StatsPage() {
   const { cards, loading, error } = useCollection();
   const sets = useMemo(() => summarizeSetProgress(cards), [cards]);
   const needed = useMemo(() => summarizeNeeded(cards), [cards]);
-  const completed = useMemo(() => summarizeCompleted(cards), [cards]);
+  const priceOf = useLatestPrices();
+  const completed = priceOf && summarizeCompleted(cards, priceOf);
   const ownedCopies = useMemo(() => cards.reduce((sum, c) => sum + c.copiesAcquired, 0), [cards]);
   const playsets = sets.reduce((sum, s) => sum + s.playsets, 0);
   const numbers = sets.reduce((sum, s) => sum + s.cards, 0);
@@ -106,8 +89,8 @@ export default function StatsPage() {
         <Figure label="Copies owned" value={format(ownedCopies)} detail="every version" tone="text-sea" />
         <Figure
           label="Completed value"
-          value={formatMoney(completed.value)}
-          detail={priceNote(completed.unpriced)}
+          value={completed ? formatMoney(completed.value) : "…"}
+          detail={completed ? priceNote(completed.unpriced) : "loading prices"}
           tone="text-sea"
         />
         <Figure

@@ -17,6 +17,9 @@ want, how many copies you still need, and what it would cost to finish.
 - **Add your own cards** by pasting, dropping or uploading a picture.
 - **Stats**: playsets completed, collection value, cost to finish and progress
   by set.
+- **Portfolio**: what your cards are worth over time, with price charts, what
+  you paid, and separate portfolios such as "For Sale". Single, ungraded cards
+  only.
 - **Sharing link**: an optional public page at `/share?id=<username>`, showing
   only the lists you choose.
 - **Accounts** with Google or email and password, unique usernames, and dark
@@ -97,6 +100,25 @@ because the app can't build without it. Raw downloads are cached in `data/` and
 ignored by Git. TCGCSV files refresh at most once a day. To get new card details
 from optcgapi, delete `data/raw-*.json` first.
 
+Cards the catalog leaves out go to `data/extra-cards.json`, so you can still add
+them to a portfolio. Commit that file too.
+
+## Price history
+
+The **Update prices** workflow (`.github/workflows/update-prices.yml`) saves each card's market
+price every day to the `price-data` branch, one file per set. The app reads them
+from there, so the repository has to be public. The branch only ever holds card
+prices. Daily prices are kept for 90 days, then one per week. Days it missed are
+filled in on the next run.
+
+To fill in past prices, open **Actions > Update prices >
+Run workflow** on GitHub and
+tick the backfill box. It downloads up to 900 MB from TCGCSV's archive, which
+their rules allow once, so only do this one time. If it stops partway, run it
+again and it continues where it left off.
+
+A fork needs its own address in `PRICES_URL` in `lib/use-prices.ts`.
+
 ## Deploying
 
 The app runs on [Vercel](https://vercel.com) or any host that supports Next.js.
@@ -108,6 +130,9 @@ The app runs on [Vercel](https://vercel.com) or any host that supports Next.js.
 4. In the Firebase console, add your site's domain under **Authentication >
    Settings > Authorized domains**. Google sign-in needs this.
 5. Deploy `firestore.rules` whenever it changes. Vercel doesn't do this.
+6. Under **Settings > Git > Ignored Build Step**, choose a custom command and
+   enter `[ "$VERCEL_GIT_COMMIT_REF" = "price-data" ]`, so daily prices don't
+   start a build.
 
 ## Data credits
 

@@ -9,6 +9,9 @@
  *
  * Keeps leaders (L), C, UC, R, SR and SEC, and drops ST15-20 (isTrackedCard in lib/blocks.ts).
  *
+ * Cards left out of the catalog go to data/extra-cards.json, so the
+ * Portfolio can still hold them.
+ *
  * Usage: npm run fetch-cards
  *
  * The raw optcgapi responses are cached under data/raw-*.json and reused on
@@ -22,7 +25,7 @@ import { dirname } from "node:path";
 import { isTrackedCard, TRACKED_RARITIES } from "../lib/blocks";
 import { normalizeSetId } from "../lib/excluded-sets";
 import { buildPrintingKey, hasAltArtTag, isOwnSetRelease, pickBasePrinting } from "../lib/printings";
-import type { CatalogCard } from "../lib/types";
+import type { CatalogCard, ExtraCard } from "../lib/types";
 import { listPrintings, loadTcgSets } from "./tcgcsv";
 
 const RARITIES: string[] = [...TRACKED_RARITIES];
@@ -38,6 +41,7 @@ const RAW_SET_CARDS_PATH = "data/raw-allSetCards.json";
 const RAW_ST_CARDS_PATH = "data/raw-allSTCards.json";
 const OUTPUT_JSON_PATH = "data/cards.json";
 const OUTPUT_CSV_PATH = "data/cards.csv";
+const EXTRA_CARDS_PATH = "data/extra-cards.json";
 
 /** The parts of an optcgapi row that are used. */
 interface RawCard {
@@ -169,6 +173,21 @@ async function main() {
   const csvRows = output.map((c) => CSV_COLUMNS.map((column) => csvField(c[column])).join(","));
   writeFileSync(OUTPUT_CSV_PATH, [CSV_COLUMNS.join(","), ...csvRows].join("\n") + "\n");
   console.log(`\nWrote ${output.length} cards to ${OUTPUT_JSON_PATH} and ${OUTPUT_CSV_PATH}`);
+
+  const inCatalog = new Set(output.map((c) => c.productId));
+  const extras: ExtraCard[] = tcgSets
+    .flatMap((set) => listPrintings(set))
+    .filter((p) => !inCatalog.has(p.productId))
+    .map(({ cardNumber, name, set, rarity, productId, imageUrl }) => ({
+      cardNumber,
+      name,
+      set,
+      rarity,
+      productId,
+      imageUrl,
+    }));
+  writeFileSync(EXTRA_CARDS_PATH, JSON.stringify(extras, null, 2));
+  console.log(`Wrote ${extras.length} cards that aren't in the catalog to ${EXTRA_CARDS_PATH}`);
 
   console.log("\nCards per set:");
   for (const set of [...new Set(output.map((c) => c.set))]) {

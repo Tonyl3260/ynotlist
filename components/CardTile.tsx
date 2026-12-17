@@ -62,16 +62,6 @@ export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onO
     }
   }
 
-  async function removeAll() {
-    if (pending) return;
-    setPending(true);
-    try {
-      await actions.removeAllCopies(card);
-    } finally {
-      setPending(false);
-    }
-  }
-
   function step(by: number) {
     if (isCompleted) void actions.setCompletedCount(card, card.copiesAcquired + by);
     else void actions.setNeeded(card, Math.max(0, remainingCopies(card) + by));
@@ -133,9 +123,7 @@ export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onO
             )}
             <button
               type="button"
-              onClick={removeAll}
-              disabled={pending}
-              aria-busy={pending}
+              onClick={() => onDelete(card)}
               aria-label={`Remove all copies of ${name}`}
               className="btn btn-danger-quiet -mr-1 ml-auto min-h-6! px-1! text-xs! touch:min-h-11!"
             >

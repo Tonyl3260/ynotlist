@@ -1,20 +1,14 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { PlaysetMeter } from "@/components/PlaysetMeter";
 
 interface Toast {
   id: number;
   message: string;
-  /** Shows the playset meter filling up. */
-  celebrate?: boolean;
-  actionLabel?: string;
-  onAction?: () => void;
 }
 
 interface ToastContextValue {
   toasts: Toast[];
-  dismiss: (id: number) => void;
   showToast: (toast: Omit<Toast, "id">) => void;
 }
 
@@ -40,7 +34,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [dismiss]
   );
 
-  const value = useMemo(() => ({ toasts, dismiss, showToast }), [toasts, dismiss, showToast]);
+  const value = useMemo(() => ({ toasts, showToast }), [toasts, showToast]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -52,10 +46,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 /**
  * Where toasts show. Open dialogs block everything behind them, so each one
- * has its own viewport to keep Undo clickable.
+ * has its own viewport to keep messages visible.
  */
 export function ToastViewport({ inDialog = false }: { inDialog?: boolean }) {
-  const { toasts, dismiss } = useToastContext();
+  const { toasts } = useToastContext();
   return (
     <div
       role="status"
@@ -69,22 +63,7 @@ export function ToastViewport({ inDialog = false }: { inDialog?: boolean }) {
           key={t.id}
           className="pointer-events-auto w-full max-w-md animate-toast-in overflow-hidden rounded-xl border border-line-strong bg-raised shadow-2xl sm:w-auto sm:min-w-80"
         >
-          <div className="flex items-center gap-3 py-1.5 pl-4 pr-1.5 text-sm">
-            <span className="min-w-0 flex-1 py-1.5">{t.message}</span>
-            {t.actionLabel && (
-              <button
-                type="button"
-                onClick={() => {
-                  t.onAction?.();
-                  dismiss(t.id);
-                }}
-                className="btn text-straw hover:bg-hover"
-              >
-                {t.actionLabel}
-              </button>
-            )}
-          </div>
-          {t.celebrate && <PlaysetMeter owned={4} total={4} celebrate />}
+          <p className="px-4 py-3 text-sm">{t.message}</p>
         </div>
       ))}
     </div>

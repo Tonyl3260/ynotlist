@@ -10,8 +10,6 @@ interface PlaysetMeterProps {
   total: number;
   /** For screen readers. Defaults to the playset wording. */
   label?: string;
-  /** Plays the "playset complete" fill, one pip after another. */
-  celebrate?: boolean;
   className?: string;
 }
 
@@ -23,7 +21,6 @@ export function PlaysetMeter({
   owned,
   total,
   label = playsetLabel(owned, total),
-  celebrate = false,
   className = "",
 }: PlaysetMeterProps) {
   const filled = Math.min(owned, total);
@@ -42,7 +39,6 @@ export function PlaysetMeter({
         <span
           key={i}
           className={`flex-1 origin-left transition-colors duration-200 ${i < filled ? "bg-sea" : "bg-slot"}`}
-          style={celebrate ? { animation: `pip-land 260ms var(--ease-out) ${120 + i * 70}ms backwards` } : undefined}
         />
       ))}
     </div>
