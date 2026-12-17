@@ -1,24 +1,23 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   catalogCardId,
   catalogCards,
   catalogRarities,
-  computeOwnedByCardNumber,
   filterCatalog,
   filterCatalogCardsByBlocks,
-  resolveCatalogCard,
 } from "@/lib/catalog";
 import { NO_FILTERS, useCollection, usePageFilters } from "@/lib/collection-context";
 import { sortCards } from "@/lib/sort";
 import type { CatalogCard } from "@/lib/types";
 import { useBlockSettings } from "@/lib/use-block-settings";
+import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { BlockSwitches } from "./BlockSwitches";
-import { CardDetailPopout } from "./CardDetailPopout";
 import { CardGrid, EmptyState } from "./CardGrid";
 import { CatalogCardTile } from "./CatalogCardTile";
+import { CatalogPopout } from "./CatalogPopout";
 import { FilterBar } from "./FilterBar";
 import { PageHeader } from "./PageHeader";
 
@@ -26,7 +25,7 @@ import { PageHeader } from "./PageHeader";
 const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeCompare(b.cardNumber));
 
 export default function CatalogPageContent() {
-  const { cards, actions, sort, setSort } = useCollection();
+  const { actions, sort, setSort } = useCollection();
   const [filters, setFilters] = usePageFilters("catalog");
   const { excludeBlock1, excludeBlock2, toggleBlock1, toggleBlock2 } = useBlockSettings("catalog");
   const [detailCard, setDetailCard] = useState<CatalogCard | null>(null);
@@ -48,41 +47,14 @@ export default function CatalogPageContent() {
     JSON.stringify([filters, sort, excludeBlock1, excludeBlock2])
   );
 
-  const owned = useMemo(() => computeOwnedByCardNumber(cards), [cards]);
-  const ownedByVersion = useMemo(() => {
-    const result = new Map<string, number>();
-    for (const c of cards) {
-      const printing = c.status === "completed" && resolveCatalogCard(c);
-      if (!printing) continue;
-      const id = catalogCardId(printing);
-      result.set(id, (result.get(id) ?? 0) + c.copiesAcquired);
-    }
-    return result;
-  }, [cards]);
-  const wishlisted = useMemo(() => {
-    const ids = new Set<string>();
-    for (const c of cards) {
-      if (c.section !== "aa_wishlist" || c.status !== "active") continue;
-      const printing = resolveCatalogCard(c);
-      if (printing) ids.add(catalogCardId(printing));
-    }
-    return ids;
-  }, [cards]);
-
-  const handleAdd = useCallback(
-    async (card: CatalogCard, copies: number) => {
-      await actions.addToWishlist(card, copies);
-      setDetailCard(null);
-    },
-    [actions]
-  );
+  const { ownedByVersion, wishlisted } = useOwnedCopies();
 
   const hiddenBlocks = [excludeBlock1 && "Block 1", excludeBlock2 && "Block 2"].filter(Boolean).join(" and ");
 
   return (
     <>
       <PageHeader
-        title="Catalog"
+        title="Discover"
         stats={[
           {
             value: filtered.length.toLocaleString("en-US"),
@@ -128,7 +100,7 @@ export default function CatalogPageContent() {
               card={card}
               owned={ownedByVersion.get(catalogCardId(card)) ?? 0}
               wishlisted={wishlisted.has(catalogCardId(card))}
-              onAdd={handleAdd}
+              onAdd={actions.addToWishlist}
               onRemove={actions.removeFromWishlist}
               onOpen={setDetailCard}
             />
@@ -137,21 +109,7 @@ export default function CatalogPageContent() {
       )}
 
       {detailCard && (
-        <CardDetailPopout
-          key={catalogCardId(detailCard)}
-          printing={detailCard}
-          catalog={{
-            owned: owned.get(detailCard.cardNumber) ?? 0,
-            versionOwned: (version) => ownedByVersion.get(catalogCardId(version)) ?? 0,
-            wishlisted,
-            onAdd: handleAdd,
-            onRemove: actions.removeFromWishlist,
-            completedOf: (version) =>
-              cards.filter((c) => c.status === "completed" && resolveCatalogCard(c) === version),
-            actions,
-          }}
-          onClose={() => setDetailCard(null)}
-        />
+        <CatalogPopout key={catalogCardId(detailCard)} card={detailCard} onClose={() => setDetailCard(null)} />
       )}
     </>
   );

@@ -8,8 +8,16 @@ const HEIGHT = 240;
 const TOP = 12;
 const BOTTOM = 24;
 
-/** Portfolio value over time. Hover, touch or the arrow keys show one date's value. */
-export function ValueChart({ points, amounts }: { points: RangeView["points"]; amounts: Amounts }) {
+/** A portfolio's value or a card's price over time. Hover, touch or the arrow keys show one date's value. */
+export function ValueChart({
+  points,
+  amounts,
+  label = "Value over time",
+}: {
+  points: RangeView["points"];
+  amounts: Amounts;
+  label?: string;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -70,7 +78,7 @@ export function ValueChart({ points, amounts }: { points: RangeView["points"]; a
       ref={boxRef}
       role="slider"
       tabIndex={0}
-      aria-label="Value over time"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={last}
       aria-valuenow={shown}

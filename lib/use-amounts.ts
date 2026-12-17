@@ -22,6 +22,9 @@ export interface Amounts {
   signed: (amount: number) => string;
 }
 
+/** For pages with no eye button. */
+export const VISIBLE_AMOUNTS: Amounts = { hidden: false, money: formatMoney, signed: signedMoney };
+
 /** Dollar amounts on the Portfolio page, which the eye button hides. Remembered on this device. */
 export function useAmounts(): Amounts & { toggle: () => void } {
   const [hidden, setHidden] = useState(readHidden);

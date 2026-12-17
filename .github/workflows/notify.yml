@@ -1,0 +1,52 @@
+# Checks watched prices after each price update and emails new notifications.
+# Separate from the price job, which must not reach user data. This one can, so
+# its script only prints counts: the logs of a public repository are public.
+name: Send notifications
+
+on:
+  workflow_run:
+    workflows: ["Update prices"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only count what would be sent, without sending or saving anything
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      - name: Get the latest prices
+        env:
+          REPO: ${{ github.server_url }}/${{ github.repository }}.git
+        run: git clone --quiet --depth 1 --branch price-data "$REPO" saved || echo "No price-data branch yet"
+
+      - name: Send notifications
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: npx tsx scripts/send-notifications.ts saved/prices/latest.json $DRY_RUN

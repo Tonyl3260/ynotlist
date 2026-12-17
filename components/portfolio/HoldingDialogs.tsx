@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "
 import { catalogCards } from "@/lib/catalog";
 import { CONDITIONS, localDate, plainTitle, versionOf, type Holding } from "@/lib/portfolio";
 import type { Portfolio } from "@/lib/portfolio-store";
+import { parsePrice } from "@/lib/tcgplayer";
 import type { CatalogCard, Condition, ExtraCard, HoldingDetails } from "@/lib/types";
 import type { HoldingActions } from "@/lib/use-portfolio";
 import { Stepper } from "../Stepper";
@@ -21,13 +22,6 @@ interface Draft {
   condition: Condition | "";
   addedOn: string;
   notes: string;
-}
-
-/** Null if it isn't an amount, undefined if it's empty. */
-function parsePrice(text: string): number | null | undefined {
-  const typed = text.replace(/[$,\s]/g, "");
-  if (typed === "") return undefined;
-  return /^\d{1,7}(\.\d{0,2})?$/.test(typed) ? Number(typed) : null;
 }
 
 /** Null if the price paid isn't an amount. */
@@ -395,12 +389,14 @@ export function MoveHolding({
 export function PortfolioName({
   title,
   initial = "",
+  placeholder = "For Sale",
   taken,
   onSave,
   onClose,
 }: {
   title: string;
   initial?: string;
+  placeholder?: string;
   taken: string[];
   onSave: (name: string) => Promise<void>;
   onClose: () => void;
@@ -432,7 +428,7 @@ export function PortfolioName({
             autoFocus
             value={name}
             maxLength={40}
-            placeholder="For Sale"
+            placeholder={placeholder}
             onChange={(e) => setName(e.target.value)}
             className="field mt-1 font-normal"
           />

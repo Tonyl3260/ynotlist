@@ -7,8 +7,10 @@ import { hasVersionTag, versionTags } from "@/lib/printings";
 import { formatMoney, formatPrice, getTcgplayerLink } from "@/lib/tcgplayer";
 import { cardImageSrc, remainingCopies, type Card, type CatalogCard } from "@/lib/types";
 import { meterFor } from "./CardTile";
+import { MarketWatch } from "./MarketWatch";
 import { EXCLUDE_ALTS_HINT, ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
 import { PlaysetMeter, playsetLabel, versionLabel } from "./PlaysetMeter";
+import { PriceHistory } from "./PriceHistory";
 import { PriceLink } from "./PriceLink";
 import { Stepper } from "./Stepper";
 import { Icon } from "./ui/icons";
@@ -53,14 +55,18 @@ interface CardDetailPopoutProps {
   saved?: SavedCardControls;
   /** Set when opened from the Catalog. */
   catalog?: CatalogControls;
+  /** Extra details from the page it's on, under the price. Gets the version that's showing. */
+  note?: (version: CatalogCard) => ReactNode;
   onClose: () => void;
 }
 
 /** The one card popout, shared by every page. */
-export function CardDetailPopout({ printing: openedPrinting, saved, catalog, onClose }: CardDetailPopoutProps) {
+export function CardDetailPopout({ printing: openedPrinting, saved, catalog, note, onClose }: CardDetailPopoutProps) {
   // Another version picked from the list. Only changes what's shown here;
   // the opened card changes only through "Use this version".
   const [otherVersion, setOtherVersion] = useState<CatalogCard | null>(null);
+  // Swaps everything under the title for the price history.
+  const [showPrices, setShowPrices] = useState(false);
   const printing = otherVersion ?? openedPrinting;
   const shownCard = otherVersion ? undefined : saved?.card;
   const name = shownCard?.name || printing?.name || "Untitled card";
@@ -72,6 +78,18 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, onC
   const subtitle = [cardNumber, printing?.set, printing?.rarity, printing?.isAltArt && "Alt art"]
     .filter(Boolean)
     .join(" · ");
+
+  if (showPrices && printing) {
+    return (
+      <Modal title={name} description={subtitle || undefined} width="sm:max-w-4xl" onClose={onClose}>
+        <button type="button" autoFocus onClick={() => setShowPrices(false)} className="btn btn-quiet mb-4">
+          <Icon name="chevron" className="h-4 w-4 rotate-90 text-muted" />
+          Back to card
+        </button>
+        <PriceHistory card={printing} />
+      </Modal>
+    );
+  }
 
   return (
     <Modal title={name} description={subtitle || undefined} width="sm:max-w-4xl" onClose={onClose}>
@@ -105,7 +123,23 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, onC
                 <p className="mt-1 text-xs text-muted">Add a card number to get a link</p>
               </div>
             )}
+            {printing?.productId && (
+              <button type="button" onClick={() => setShowPrices(true)} className="btn btn-quiet">
+                <Icon name="chart" className="h-4 w-4 text-muted" />
+                View price history
+              </button>
+            )}
           </div>
+
+          {printing?.productId && (
+            <MarketWatch
+              key={printing.productId}
+              card={{ ...printing, productId: printing.productId }}
+              catalogPrice={printing.marketPrice}
+            />
+          )}
+
+          {printing && note?.(printing)}
 
           {saved && !otherVersion && <SavedMeter {...saved} />}
           {catalog && printing && (
