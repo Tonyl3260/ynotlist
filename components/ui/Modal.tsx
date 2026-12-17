@@ -12,23 +12,20 @@ interface ModalProps {
   footer?: ReactNode | ((close: () => void) => ReactNode);
   /** Tailwind max-width class for desktop. */
   width?: string;
-  /** Opens down the right side on desktop, instead of centered. */
-  side?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
 /**
  * The app's one dialog. Built on <dialog>, which traps focus, makes the page
- * behind it inert, and gives focus back on close. Centered on desktop
- * (or down the right side, with `side`), a bottom sheet on phones. Closes on Esc, the X, or a click outside.
+ * behind it inert, and gives focus back on close. Centered on desktop, a
+ * bottom sheet on phones. Closes on Esc, the X, or a click outside.
  */
 export function Modal({
   title,
   description,
   footer,
   width = "sm:max-w-lg",
-  side = false,
   onClose,
   children,
 }: ModalProps) {
@@ -58,7 +55,7 @@ export function Modal({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={`dialog ${side ? "dialog-side" : ""} ${width}`}
+      className={`dialog ${width}`}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();

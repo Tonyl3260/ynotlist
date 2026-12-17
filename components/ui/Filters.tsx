@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Floating } from "./Floating";
 import { Icon } from "./icons";
 import { Modal } from "./Modal";
 
@@ -11,43 +12,99 @@ interface FiltersButtonProps {
   children: ReactNode;
 }
 
-/** The "Filters" pill. Opens them in a panel on the right, or a bottom sheet on phones. */
+/** The "Filters" pill. Opens them in a dropdown under it, or a bottom sheet on phones. */
 export function FiltersButton({ activeCount, resultCount, onClear, children }: FiltersButtonProps) {
-  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<"dropdown" | "sheet" | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+
+  useEffect(() => {
+    if (open === "dropdown") panelRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  function backToButton() {
+    close();
+    buttonRef.current?.focus();
+  }
+  function clearAll() {
+    onClear();
+    // "Clear all" turns off now, which would lose the keyboard's place.
+    panelRef.current?.focus({ preventScroll: true });
+  }
+
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
         aria-haspopup="dialog"
+        aria-expanded={open !== null}
         aria-label={activeCount > 0 ? `Filters, ${activeCount} on` : "Filters"}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen(open ? null : window.matchMedia("(width < 40rem)").matches ? "sheet" : "dropdown")}
         className="btn btn-quiet shrink-0 max-sm:min-w-11 max-sm:px-3!"
       >
         <Icon name="sliders" className="h-4 w-4" />
         <span className="max-sm:hidden">Filters</span>
         {activeCount > 0 && <span>{activeCount}</span>}
       </button>
-      {open && (
+      {open === "dropdown" && (
+        // Filtering can shorten the page and scroll it, which shouldn't close this.
+        <Floating anchorRef={buttonRef} onClose={close} align="end" followsAnchor maxHeight={560} className="w-104">
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label="Filters"
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              e.preventDefault();
+              backToButton();
+            }}
+            className="outline-none"
+          >
+            <div className="space-y-5 p-3">{children}</div>
+            <div className="sticky -bottom-1 -mx-1 -mb-1 border-t border-line bg-surface px-4 py-3">
+              <FiltersFooter
+                activeCount={activeCount}
+                resultCount={resultCount}
+                onClear={clearAll}
+                onDone={backToButton}
+              />
+            </div>
+          </div>
+        </Floating>
+      )}
+      {open === "sheet" && (
         <Modal
           title="Filters"
-          side
-          width="sm:max-w-sm"
-          onClose={() => setOpen(false)}
-          footer={(close) => (
-            <div className="flex justify-between gap-2">
-              <button type="button" onClick={onClear} disabled={activeCount === 0} className="btn btn-bare">
-                Clear all
-              </button>
-              <button type="button" onClick={close} className="btn btn-primary">
-                Show {resultCount.toLocaleString("en-US")} card{resultCount === 1 ? "" : "s"}
-              </button>
-            </div>
+          onClose={close}
+          footer={(done) => (
+            <FiltersFooter activeCount={activeCount} resultCount={resultCount} onClear={onClear} onDone={done} />
           )}
         >
           <div className="space-y-6 pt-1">{children}</div>
         </Modal>
       )}
     </>
+  );
+}
+
+function FiltersFooter({
+  activeCount,
+  resultCount,
+  onClear,
+  onDone,
+}: Omit<FiltersButtonProps, "children"> & { onDone: () => void }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <button type="button" onClick={onClear} disabled={activeCount === 0} className="btn btn-bare">
+        Clear all
+      </button>
+      <button type="button" onClick={onDone} className="btn btn-primary">
+        Show {resultCount.toLocaleString("en-US")} card{resultCount === 1 ? "" : "s"}
+      </button>
+    </div>
   );
 }
 
