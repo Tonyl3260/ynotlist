@@ -3,9 +3,17 @@
 import { FirebaseError } from "firebase/app";
 import { useCallback, useMemo, useState } from "react";
 import { useCollection } from "@/lib/collection-context";
-import { RANGES, rangeStart, totalValue, viewRange, type Holding, type RangeId } from "@/lib/portfolio";
+import {
+  holdingChanges,
+  pickRange,
+  rangeStarts,
+  totalValue,
+  viewRange,
+  type Holding,
+  type RangeId,
+} from "@/lib/portfolio";
 import { createPortfolio, deletePortfolio, PERSONAL, renamePortfolio } from "@/lib/portfolio-store";
-import { todayUtc } from "@/lib/price-history";
+import { addDays, todayUtc } from "@/lib/price-history";
 import { useToast } from "@/lib/toast-context";
 import { formatDate, useAmounts } from "@/lib/use-amounts";
 import { usePortfolio } from "@/lib/use-portfolio";
@@ -14,6 +22,7 @@ import { EmptyState } from "./CardGrid";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Loader } from "./Loader";
 import { PageHeader } from "./PageHeader";
+import { PriceHistoryModal } from "./PriceHistoryModal";
 import { AddHolding, EditHolding, MoveHolding, PortfolioName } from "./portfolio/HoldingDialogs";
 import { Overview } from "./portfolio/Overview";
 import { Performance } from "./portfolio/Performance";
@@ -44,7 +53,7 @@ function readSelected(): string {
 type Dialog =
   | { type: "add" | "create" | "rename" | "delete" }
   // By key, so an open dialog always works on the row as it is now.
-  | { type: "edit" | "move" | "remove"; key: string };
+  | { type: "prices" | "edit" | "move" | "remove"; key: string };
 
 export default function PortfolioPage() {
   const { uid, portfolios, holdings, loading, error, actions } = usePortfolio();
@@ -66,24 +75,14 @@ export default function PortfolioPage() {
 
   const today = todayUtc();
   const priceOf = useCallback((h: Holding) => book?.priceAt(h, today) ?? null, [book, today]);
-  const starts = useMemo(
-    () =>
-      Object.fromEntries(RANGES.map(({ id }) => [id, book && rangeStart(shown, book, id)])) as Record<
-        RangeId,
-        string | null
-      >,
-    [shown, book]
-  );
-  // The picked range, or the longest shorter one there's history for.
-  const range = useMemo(() => {
-    const upTo = RANGES.slice(0, RANGES.findIndex((r) => r.id === pickedRange) + 1).reverse();
-    return [...upTo, ...RANGES].find((r) => starts[r.id]) ?? null;
-  }, [starts, pickedRange]);
+  const starts = useMemo(() => rangeStarts(shown, book), [shown, book]);
+  const range = pickRange(starts, pickedRange);
+  const start = range && starts[range.id];
   const view = useMemo(() => {
-    const start = range && starts[range.id];
     const next = book && start ? viewRange(shown, book, start) : null;
-    return next && next.changes.size > 0 ? next : null;
-  }, [book, range, starts, shown]);
+    return next && next.included > 0 ? next : null;
+  }, [book, start, shown]);
+  const changes = useMemo(() => (book && start ? holdingChanges(shown, book, start) : NO_CHANGES), [book, start, shown]);
   const { value: total, unpriced } = useMemo(() => totalValue(shown, priceOf), [shown, priceOf]);
   const { value: combined } = useMemo(() => totalValue(holdings, priceOf), [holdings, priceOf]);
 
@@ -130,8 +129,9 @@ export default function PortfolioPage() {
   }
 
   const lastDate = book.dates[book.dates.length - 1];
-  const rangeLabel = range?.label ?? "range";
-  const changes = view?.changes ?? NO_CHANGES;
+  // A range cut short by the price history covers the same dates as MAX.
+  const isFullRange = !!range?.days && start === addDays(lastDate, -range.days);
+  const rangeLabel = range && isFullRange ? range.label : "all time";
   const rangePicker = <RangePicker value={range?.id ?? null} starts={starts} onChange={setPickedRange} />;
   const openRow = dialog && "key" in dialog ? shown.find((h) => h.key === dialog.key) : undefined;
   const others = portfolios.filter((p) => p.id !== portfolio.id);
@@ -262,6 +262,7 @@ export default function PortfolioPage() {
                 rangeLabel={rangeLabel}
                 amounts={amounts}
                 canMove={others.length > 0}
+                onPrices={(h) => setDialog({ type: "prices", key: h.key })}
                 onEdit={(h) => setDialog({ type: "edit", key: h.key })}
                 onMove={(h) => setDialog({ type: "move", key: h.key })}
                 onRemove={(h) => setDialog({ type: "remove", key: h.key })}
@@ -301,6 +302,9 @@ export default function PortfolioPage() {
       )}
       {dialog?.type === "move" && openRow && others.length > 0 && (
         <MoveHolding key={openRow.key} holding={openRow} portfolios={others} actions={actions} onClose={closeDialog} />
+      )}
+      {dialog?.type === "prices" && openRow && openRow.productId !== null && (
+        <PriceHistoryModal productId={openRow.productId} name={openRow.name} onClose={closeDialog} />
       )}
       {dialog?.type === "remove" && openRow && (
         <ConfirmDialog

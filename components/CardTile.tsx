@@ -10,7 +10,6 @@ import { PlaysetMeter, playsetLabel, versionLabel } from "./PlaysetMeter";
 import { PriceLink } from "./PriceLink";
 import { QuantityInput } from "./QuantityInput";
 import { Icon } from "./ui/icons";
-import { Menu } from "./ui/Menu";
 
 interface CardTileProps {
   card: Card;
@@ -18,7 +17,6 @@ interface CardTileProps {
   ownedCopies: number;
   actions: CardActions;
   onOpen: (card: Card) => void;
-  onEdit: (card: Card) => void;
   onDelete: (card: Card) => void;
 }
 
@@ -41,7 +39,7 @@ const AMOUNT_BUTTON = "press flex h-7 w-6 items-center justify-center rounded-md
 const END_BUTTON = "press flex h-7 w-6 shrink-0 items-center justify-center rounded-md touch:h-11 touch:w-11";
 
 /** Memoized, with stable callbacks: in a long list only changed cards re-render. */
-export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onOpen, onEdit, onDelete }: CardTileProps) {
+export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onOpen, onDelete }: CardTileProps) {
   const [amount, setAmount] = useState(1);
   const [pending, setPending] = useState(false);
   const isCompleted = card.status === "completed";
@@ -50,6 +48,20 @@ export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onO
   const name = card.name || "Untitled card";
   const numberLabel = [card.cardNumber || "No number", printing?.rarity].filter(Boolean).join(" ");
   const countName = isCompleted ? "copies of this version" : "copies needed";
+
+  // Deletes right away. Edit is in the popout.
+  const deleteLabel = isCompleted ? `Remove all copies of ${name}` : `Delete ${name}`;
+  const deleteButton = (
+    <button
+      type="button"
+      onClick={() => onDelete(card)}
+      aria-label={deleteLabel}
+      title={isCompleted ? "Remove all copies" : "Delete"}
+      className={`${END_BUTTON} text-ribbon hover:bg-hover`}
+    >
+      <Icon name="trash" className="h-4 w-4" />
+    </button>
+  );
 
   async function addCopies() {
     if (pending) return;
@@ -113,22 +125,14 @@ export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onO
         {card.notes && <p className="truncate text-xs leading-4 text-muted">{card.notes}</p>}
 
         {isCompleted ? (
-          // Wraps only if a long price leaves no room for the button.
-          <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-x-1 pt-1.5">
+          <div className="relative z-10 mt-auto flex items-center gap-1 pt-1.5">
             {price !== null && (
-              <p className="whitespace-nowrap text-xs text-muted">
+              <p className="min-w-0 truncate text-xs text-muted">
                 <span className="touch:hidden">Worth </span>
                 <span className="font-semibold text-sea">{formatMoney(price * card.copiesAcquired)}</span>
               </p>
             )}
-            <button
-              type="button"
-              onClick={() => onDelete(card)}
-              aria-label={`Remove all copies of ${name}`}
-              className="btn btn-danger-quiet -mr-1 ml-auto min-h-6! px-1! text-xs! touch:min-h-11!"
-            >
-              Remove all
-            </button>
+            <div className="ml-auto">{deleteButton}</div>
           </div>
         ) : (
           <div className="relative z-10 mt-auto flex items-center gap-1 pt-1.5">
@@ -168,29 +172,7 @@ export const CardTile = memo(function CardTile({ card, ownedCopies, actions, onO
             >
               Add
             </button>
-            {card.section === "playables" ? (
-              <Menu
-                label={`More actions for ${name}`}
-                className={`${END_BUTTON} text-muted hover:bg-hover hover:text-text`}
-                items={[
-                  { label: "Edit", icon: "edit", onSelect: () => onEdit(card) },
-                  { label: "Delete", icon: "trash", danger: true, onSelect: () => onDelete(card) },
-                ]}
-              >
-                <Icon name="more" className="h-4 w-4" />
-              </Menu>
-            ) : (
-              // Edit is in the popout.
-              <button
-                type="button"
-                onClick={() => onDelete(card)}
-                aria-label={`Delete ${name}`}
-                title="Delete"
-                className={`${END_BUTTON} text-ribbon hover:bg-hover`}
-              >
-                <Icon name="trash" className="h-4 w-4" />
-              </button>
-            )}
+            {deleteButton}
           </div>
         )}
       </div>

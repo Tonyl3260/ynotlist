@@ -225,8 +225,13 @@ function SyncDialog({
                   className="h-[1.125rem] w-[1.125rem] shrink-0"
                   aria-label={`Include ${c.name}`}
                 />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.imageUrl} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-sm object-cover" />
+                {c.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.imageUrl} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-sm object-cover" />
+                ) : (
+                  // Cards with no base version have no picture.
+                  <span className="h-14 w-10 shrink-0 rounded-sm bg-raised" />
+                )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{c.name}</span>
                   <span className="block truncate text-xs text-muted">

@@ -19,6 +19,8 @@ interface SavedProfile extends Partial<BlockSettings> {
   photo?: string;
   sharing?: boolean;
   shareLists?: ShareLists;
+  /** On unless it's false. Read by scripts/send-notifications.ts. */
+  emailNotifications?: boolean;
 }
 
 type ProfileChanges = Omit<SavedProfile, "handle" | "username" | "sharing">;
@@ -34,6 +36,7 @@ interface ProfileContextValue {
   /** ID of the public page: the username, or null while sharing is off. */
   shareId: string | null;
   shareLists: ShareLists;
+  emailNotifications: boolean;
   status: "loading" | "ready" | "error";
   /** Which blocks start out hidden. Null until the profile has loaded. */
   blockDefaults: BlockSettings | null;
@@ -110,6 +113,7 @@ export function ProfileProvider({ uid, children }: { uid: string; children: Reac
       hasOwnPhoto: !!saved.photo,
       shareId,
       shareLists: saved.shareLists ?? DEFAULT_SHARE_LISTS,
+      emailNotifications: saved.emailNotifications !== false,
       status,
       blockDefaults:
         status === "ready"

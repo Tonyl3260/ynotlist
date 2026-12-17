@@ -77,7 +77,7 @@ export function Overview({
       {view && (
         <p className="mt-3 text-sm text-muted">
           Shows the cards you have now at past prices, so adding or selling cards doesn&apos;t count as a gain or loss.
-          {view.leftOut > 0 && ` ${items(view.leftOut)} left out for missing prices in this range.`}
+          {view.leftOut > 0 && ` ${items(view.leftOut)} left out, because they came out later or are missing prices in this range.`}
         </p>
       )}
     </div>

@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { resolveCatalogCard } from "@/lib/catalog";
+import { getTcgplayerLink } from "@/lib/tcgplayer";
+import type { ExtraCard } from "@/lib/types";
+import { Loader } from "./Loader";
+import { MarketWatch } from "./MarketWatch";
+import { PriceHistory } from "./PriceHistory";
+import { Icon } from "./ui/icons";
+import { Modal } from "./ui/Modal";
+
+/** A card's price history on its own, for lists that don't open the card popout. */
+export function PriceHistoryModal({
+  productId,
+  name,
+  onClose,
+}: {
+  productId: number;
+  /** Shown while the card is looked up. */
+  name: string;
+  onClose: () => void;
+}) {
+  const inCatalog = useMemo(() => resolveCatalogCard({ productId }), [productId]);
+  // Cards the catalog leaves out, which the Portfolio can hold. Null until loaded.
+  const [extras, setExtras] = useState<ExtraCard[] | null>(null);
+  useEffect(() => {
+    if (inCatalog) return;
+    import("@/data/extra-cards.json").then(
+      (m) => setExtras(m.default as unknown as ExtraCard[]),
+      () => setExtras([])
+    );
+  }, [inCatalog]);
+  const card = inCatalog ?? extras?.find((c) => c.productId === productId) ?? null;
+  const link = card && getTcgplayerLink(inCatalog, card);
+
+  return (
+    <Modal
+      title={card?.name ?? name}
+      description={card ? [card.cardNumber, card.set, card.rarity].filter(Boolean).join(" · ") : undefined}
+      width="sm:max-w-4xl"
+      onClose={onClose}
+    >
+      {card ? (
+        <>
+          <PriceHistory card={card} />
+          <div className="mt-4 flex flex-wrap items-start gap-2">
+            <MarketWatch card={{ ...card, productId }} catalogPrice={inCatalog?.marketPrice ?? null} />
+            {link && (
+              <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
+                {link.label}
+                <Icon name="external" className="h-4 w-4 text-muted" />
+              </a>
+            )}
+          </div>
+        </>
+      ) : extras ? (
+        <p className="py-12 text-center text-sm text-muted">This card isn&apos;t in the card data, so it has no prices.</p>
+      ) : (
+        <Loader />
+      )}
+    </Modal>
+  );
+}

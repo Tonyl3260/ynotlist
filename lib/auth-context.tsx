@@ -10,6 +10,7 @@ import {
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -28,6 +29,8 @@ interface AuthContextValue {
   /** Makes the account and signs in to it. */
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  /** Emails a link that confirms the user's address is theirs. */
+  sendConfirmation: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -66,13 +69,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function sendConfirmation() {
+    if (auth.currentUser) await sendEmailVerification(auth.currentUser);
+  }
+
   async function signOut() {
     await firebaseSignOut(auth);
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, signOut }}
+      value={{
+        user,
+        loading,
+        signInWithGoogle,
+        signInWithEmail,
+        signUpWithEmail,
+        resetPassword,
+        sendConfirmation,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -23,6 +23,7 @@ interface ProductsProps {
   rangeLabel: string;
   amounts: Amounts;
   canMove: boolean;
+  onPrices: (h: Holding) => void;
   onEdit: (h: Holding) => void;
   onMove: (h: Holding) => void;
   onRemove: (h: Holding) => void;
@@ -63,7 +64,10 @@ export function Products(props: ProductsProps) {
           onChange={(v) => setSort(v as Sort)}
           className="w-44! shrink-0"
         />
-        <p className="text-sm text-muted">Change is over {rangeLabel === "all time" ? "all time" : `the last ${rangeLabel}`}.</p>
+        <p className="text-sm text-muted">
+          Change is over {rangeLabel === "all time" ? "all time" : `the last ${rangeLabel}`}, or since a newer
+          card&apos;s first price.
+        </p>
       </div>
       <ul className="divide-y divide-line border-y border-line">
         {rows.slice(0, count).map((h) => (
@@ -80,6 +84,7 @@ function ProductRow({
   changes,
   amounts,
   canMove,
+  onPrices,
   onEdit,
   onMove,
   onRemove,
@@ -131,6 +136,15 @@ function ProductRow({
         label={`Actions for ${h.name}`}
         className="btn btn-bare btn-icon shrink-0"
         items={[
+          ...(h.productId !== null
+            ? [
+                {
+                  label: "Price history",
+                  icon: "chart" as const,
+                  onSelect: () => onPrices(h),
+                },
+              ]
+            : []),
           { label: "Edit", icon: "edit", onSelect: () => onEdit(h) },
           // A pasted card that isn't matched to a version can only live in Completed.
           ...(canMove && h.productId !== null

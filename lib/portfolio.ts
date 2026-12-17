@@ -92,31 +92,90 @@ export const RANGES: { id: RangeId; label: string; days: number | null }[] = [
   { id: "MAX", label: "all time", days: null },
 ];
 
+/** Anything a price can be looked up for. */
+type Priced = Pick<Holding, "productId" | "set">;
+type RangeStarts = Record<RangeId, string | null>;
+
 /**
- * Where a range starts, or null without enough price history. Most cards
- * weren't out yet when prices begin, so MAX starts once at least half of
- * these holdings had a price.
+ * Where a range starts, or null without enough price history. The history
+ * begins once at least half of these holdings had a price, since most cards
+ * weren't out yet before that. MAX starts there, and so does any range that
+ * would reach further back.
  */
-export function rangeStart(holdings: Holding[], book: PriceBook, range: RangeId): string | null {
+function rangeStart(holdings: Priced[], book: PriceBook, range: RangeId): string | null {
   const end = book.dates[book.dates.length - 1];
   if (!end) return null;
   const pricedOn = (date: string) => holdings.filter((h) => book.priceAt(h, date) !== null).length;
-  const days = RANGES.find((r) => r.id === range)!.days;
-  if (days !== null) {
-    const start = addDays(end, -days);
-    const hasBoth = holdings.some((h) => book.priceAt(h, start) !== null && book.priceAt(h, end) !== null);
-    return hasBoth ? start : null;
-  }
   const enough = Math.max(1, pricedOn(end) / 2);
-  return book.dates.find((d) => d < end && pricedOn(d) >= enough) ?? null;
+  const historyStart = book.dates.find((d) => d < end && pricedOn(d) >= enough);
+  if (!historyStart) return null;
+  const days = RANGES.find((r) => r.id === range)!.days;
+  const wanted = days === null ? historyStart : addDays(end, -days);
+  const start = wanted < historyStart ? historyStart : wanted;
+  const hasBoth = holdings.some((h) => book.priceAt(h, start) !== null && book.priceAt(h, end) !== null);
+  return hasBoth ? start : null;
+}
+
+export const rangeStarts = (holdings: Priced[], book: PriceBook | null): RangeStarts =>
+  Object.fromEntries(RANGES.map(({ id }) => [id, book && rangeStart(holdings, book, id)])) as RangeStarts;
+
+/** The picked range, or the longest shorter one there's enough history for. */
+export function pickRange(starts: RangeStarts, picked: RangeId) {
+  const upTo = RANGES.slice(0, RANGES.findIndex((r) => r.id === picked) + 1).reverse();
+  return [...upTo, ...RANGES].find((r) => starts[r.id]) ?? null;
+}
+
+/** One card's price over a range. Days without a price leave a gap. Null with fewer than two prices. */
+export function cardRange(card: Priced, book: PriceBook, start: string) {
+  const points: RangeView["points"] = [];
+  let missing = false;
+  for (const date of [start, ...book.dates.filter((d) => d > start)]) {
+    const value = book.priceAt(card, date);
+    if (value === null) {
+      missing = true;
+      continue;
+    }
+    const previous = points.at(-1);
+    const afterGap = !!previous && (missing || dayNumber(date) - dayNumber(previous.date) > CARRY_DAYS);
+    points.push({ date, value, afterGap });
+    missing = false;
+  }
+  if (points.length < 2) return null;
+  const values = points.map((p) => p.value);
+  const first = values[0];
+  const change = values[values.length - 1] - first;
+  return {
+    points,
+    change,
+    percent: first > 0 ? (change / first) * 100 : null,
+    low: Math.min(...values),
+    high: Math.max(...values),
+  };
+}
+
+/**
+ * Where each range starts for one card. If it came out partway through,
+ * that's its first price. Null only when there are fewer than two prices.
+ */
+export function cardStarts(card: Priced, book: PriceBook): RangeStarts {
+  const first = book.dates.find((d) => book.priceAt(card, d) !== null);
+  const end = book.dates[book.dates.length - 1];
+  return Object.fromEntries(
+    RANGES.map(({ id, days }) => {
+      if (!first) return [id, null];
+      const wanted = days === null ? first : addDays(end, -days);
+      const start = wanted < first ? first : wanted;
+      return [id, cardRange(card, book, start) ? start : null];
+    })
+  ) as RangeStarts;
 }
 
 export interface RangeView {
   start: string;
   end: string;
   points: { date: string; value: number; /** Prices are missing before this one, so no line leads to it. */ afterGap: boolean }[];
-  /** Holding key -> how much its copies changed in value. */
-  changes: Map<string, number>;
+  /** How many holdings the line and the change count. */
+  included: number;
   change: number;
   percent: number | null;
   /** Holdings without a price all the way through the range. */
@@ -133,12 +192,12 @@ export function viewRange(holdings: Holding[], book: PriceBook, start: string): 
   const end = book.dates[book.dates.length - 1];
   const dates = [start, ...book.dates.filter((d) => d > start)];
   const totals = dates.map(() => 0);
-  const changes = new Map<string, number>();
+  let included = 0;
   for (const h of holdings) {
     const prices = dates.map((d) => book.priceAt(h, d));
     if (prices.some((p) => p === null)) continue;
     prices.forEach((p, i) => (totals[i] += p! * h.quantity));
-    changes.set(h.key, (prices[prices.length - 1]! - prices[0]!) * h.quantity);
+    included++;
   }
   const first = totals[0];
   const change = totals[totals.length - 1] - first;
@@ -150,11 +209,25 @@ export function viewRange(holdings: Holding[], book: PriceBook, start: string): 
       value: totals[i],
       afterGap: i > 0 && dayNumber(date) - dayNumber(dates[i - 1]) > CARRY_DAYS,
     })),
-    changes,
+    included,
     change,
     percent: first > 0 ? (change / first) * 100 : null,
-    leftOut: holdings.length - changes.size,
+    leftOut: holdings.length - included,
   };
+}
+
+/**
+ * Holding key -> how much its copies changed in value over a range. A card
+ * that came out partway through counts from its first price.
+ */
+export function holdingChanges(holdings: Holding[], book: PriceBook, start: string): Map<string, number> {
+  const end = book.dates[book.dates.length - 1];
+  const changes = new Map<string, number>();
+  for (const h of holdings) {
+    const range = book.priceAt(h, end) === null ? null : cardRange(h, book, start);
+    if (range) changes.set(h.key, range.change * h.quantity);
+  }
+  return changes;
 }
 
 /** Today's value of holdings that have a price, and how many don't. */

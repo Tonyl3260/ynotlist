@@ -23,7 +23,6 @@ import { CardGrid, CardGridSkeleton, EmptyState } from "./CardGrid";
 import { CardTile } from "./CardTile";
 import { BaseMergeModal } from "./BaseMergeModal";
 import { ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { FilterBar } from "./FilterBar";
 import { PageHeader, type Stat } from "./PageHeader";
 import { PrintingReviewModal } from "./PrintingReviewModal";
@@ -87,7 +86,6 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
   const { openEdit, pickImage } = useCardForm();
   const { showToast } = useToast();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<Card | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewDismissed, setReviewDismissed] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -163,6 +161,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
 
   const openCard = openId ? (cards.find((c) => c.id === openId) ?? null) : null;
   const handleOpen = useCallback((card: Card) => setOpenId(card.id), []);
+  const handleDelete = useCallback((card: Card) => void actions.remove(card), [actions]);
 
   async function saveReview(updates: PrintingUpdate[]) {
     setReviewOpen(false);
@@ -205,8 +204,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
               ownedCopies={ownedCopies(card)}
               actions={actions}
               onOpen={handleOpen}
-              onEdit={openEdit}
-              onDelete={setDeleting}
+              onDelete={handleDelete}
             />
           ))}
         </CardGrid>
@@ -228,7 +226,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
   } else if (tab === "aa_wishlist") {
     content = (
       <EmptyState title="Your wishlist is empty" action={addButton}>
-        Tap the heart on any catalog card, or paste, drop or choose a picture of one.
+        Tap the heart on any card in Discover, or paste, drop or choose a picture of one.
       </EmptyState>
     );
   } else if (tab === "playables") {
@@ -380,26 +378,10 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
             },
             onDelete: () => {
               setOpenId(null);
-              setDeleting(openCard);
+              handleDelete(openCard);
             },
           }}
           onClose={() => setOpenId(null)}
-        />
-      )}
-      {deleting && (
-        <ConfirmDialog
-          title={deleting.status === "completed" ? "Remove all copies?" : "Delete this card?"}
-          message={
-            deleting.status === "completed"
-              ? `Every copy of ${deleting.name || "this card"} will be removed from Completed. This can't be undone.`
-              : `${deleting.name || "This card"} will be deleted from ${TITLES[tab].title}. This can't be undone.`
-          }
-          confirmLabel={deleting.status === "completed" ? "Remove all" : "Delete"}
-          onConfirm={() => {
-            setDeleting(null);
-            void actions.remove(deleting);
-          }}
-          onCancel={() => setDeleting(null)}
         />
       )}
       {mergeOpen && (

@@ -1,0 +1,256 @@
+import {
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  FieldPath,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  type Unsubscribe,
+} from "firebase/firestore";
+import {
+  catalogCards,
+  compareBySetRecency,
+  findBasePrinting,
+  getCardVersions,
+  resolveCatalogCard,
+} from "./catalog";
+import { db } from "./firebase";
+import { remainingCopies, type Card, type CatalogCard } from "./types";
+
+export const DECK_SIZE = 50;
+const MAX_COPIES = 4;
+
+/** At users/{uid}/decks/{id}. Goes by card number, since any version of a card can be played. */
+export interface Deck {
+  id: string;
+  name: string;
+  /** The leader's card number. Not part of the 50. */
+  leader: string;
+  /** Card number -> copies, without the leader. */
+  cards: Record<string, number>;
+  /** Card number -> productId of the version picked for this deck. Only its picture and price change. */
+  versions: Record<string, number>;
+}
+
+/** One printing per card number: the base one, or the cheapest if there's no base. */
+const byNumber = new Map<string, CatalogCard>();
+for (const { cardNumber } of catalogCards) {
+  if (!byNumber.has(cardNumber)) byNumber.set(cardNumber, getCardVersions(cardNumber)[0]);
+}
+const inOrder = [...byNumber.values()].sort(
+  (a, b) => compareBySetRecency(a, b) || a.cardNumber.localeCompare(b.cardNumber)
+);
+export const deckLeaders = inOrder.filter((c) => c.rarity === "L");
+/** Everything but leaders. */
+const playable = inOrder.filter((c) => c.rarity !== "L");
+
+/** Null for a card that's no longer in the catalog. */
+export const deckCard = (cardNumber: string): CatalogCard | null => byNumber.get(cardNumber) ?? null;
+
+/** The version a deck shows for a card: the one picked for it, or the usual one. */
+export function deckVersion(deck: Deck, cardNumber: string): CatalogCard | null {
+  const productId = deck.versions[cardNumber];
+  const picked = productId ? resolveCatalogCard({ productId }) : null;
+  return picked?.cardNumber === cardNumber ? picked : deckCard(cardNumber);
+}
+
+/** "Green Red" -> Green and Red. */
+export const colorsOf = (card: CatalogCard | null): string[] => card?.color?.split(" ").filter(Boolean) ?? [];
+
+/** A deck can only have its leader's colors. */
+export function matchesLeader(card: CatalogCard, leader: CatalogCard | null): boolean {
+  const allowed = colorsOf(leader);
+  return colorsOf(card).every((c) => allowed.includes(c));
+}
+
+export const cardsForLeader = (leader: CatalogCard | null): CatalogCard[] =>
+  playable.filter((c) => matchesLeader(c, leader));
+
+/** 4, except for the few cards whose text allows any number. */
+export function maxCopies(card: CatalogCard): number {
+  return /you may have any number of this card in your deck/i.test(card.cardText ?? "") ? DECK_SIZE : MAX_COPIES;
+}
+
+/** The text of a leader that limits which cards its deck can have. The app can't check it, so it's shown instead. */
+export function leaderRule(leader: CatalogCard | null): string | null {
+  return leader?.cardText?.match(/cannot include .*? in your deck/i)?.[0] ?? null;
+}
+
+export interface DeckRow {
+  card: CatalogCard;
+  /** The version picked for this deck, or the same as `card`. */
+  version: CatalogCard;
+  count: number;
+  /** Copies owned of this number, up to `count`. */
+  owned: number;
+}
+
+/** The deck's cards by cost, then number. */
+export function deckRows(deck: Deck, owned: Map<string, number>): DeckRow[] {
+  return Object.entries(deck.cards)
+    .flatMap(([number, count]) => {
+      const card = deckCard(number);
+      return card && count > 0
+        ? [{ card, version: deckVersion(deck, number) ?? card, count, owned: Math.min(count, owned.get(number) ?? 0) }]
+        : [];
+    })
+    .sort(
+      (a, b) => Number(a.card.cost) - Number(b.card.cost) || a.card.cardNumber.localeCompare(b.card.cardNumber)
+    );
+}
+
+export interface DeckUse {
+  deck: Deck;
+  count: number;
+}
+
+/** Card number -> the other decks that have it, leaders included. */
+export function usesInOtherDecks(decks: Deck[], deckId: string): Map<string, DeckUse[]> {
+  const uses = new Map<string, DeckUse[]>();
+  for (const deck of decks) {
+    if (deck.id === deckId) continue;
+    for (const [number, count] of [[deck.leader, 1] as const, ...Object.entries(deck.cards)]) {
+      uses.set(number, [...(uses.get(number) ?? []), { deck, count }]);
+    }
+  }
+  return uses;
+}
+
+/** True if the copies owned are enough for every deck to be built at the same time. */
+export const coversAllDecks = (count: number, uses: DeckUse[], owned: number): boolean =>
+  owned >= uses.reduce((sum, u) => sum + u.count, count);
+
+export const deckCount = (deck: Deck): number => Object.values(deck.cards).reduce((sum, n) => sum + n, 0);
+
+/** What still has to change before the deck can be played. Empty when it's done. */
+export function deckProblems(rows: DeckRow[], leader: CatalogCard | null): string[] {
+  const plural = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+  const problems: string[] = [];
+  if (total < DECK_SIZE) problems.push(`Add ${plural(DECK_SIZE - total)}.`);
+  if (total > DECK_SIZE) problems.push(`Take out ${plural(total - DECK_SIZE)}.`);
+  const wrongColor = rows.filter((r) => !matchesLeader(r.card, leader));
+  if (wrongColor.length > 0) {
+    problems.push(`Not in the leader's colors: ${wrongColor.map((r) => r.card.cardNumber).join(", ")}.`);
+  }
+  return problems;
+}
+
+/** What a deck needs that Missing Playables doesn't already cover. */
+export interface MissingChange {
+  card: CatalogCard;
+  needed: number;
+  /** Already on Missing Playables, but for fewer copies. */
+  entry: Card | null;
+}
+
+export function missingChanges(rows: DeckRow[], cards: Card[]): MissingChange[] {
+  return rows.flatMap(({ card, count, owned }) => {
+    const needed = count - owned;
+    // Missing Playables only takes base versions.
+    if (needed <= 0 || !findBasePrinting(card.cardNumber)) return [];
+    const entry =
+      cards.find((c) => c.section === "playables" && c.status === "active" && c.cardNumber === card.cardNumber) ?? null;
+    return entry && remainingCopies(entry) >= needed ? [] : [{ card, needed, entry }];
+  });
+}
+
+/** One line per card, like "4xOP01-016", leader first. Deck simulators read this format. */
+export function deckList(deck: Deck, rows: DeckRow[]): string {
+  return [`1x${deck.leader}`, ...rows.map((r) => `${r.count}x${r.card.cardNumber}`)].join("\n");
+}
+
+export interface ParsedDeckList {
+  leaders: CatalogCard[];
+  /** Card number -> copies, without leaders. */
+  cards: Record<string, number>;
+  /** Card numbers the catalog doesn't have. */
+  unknown: string[];
+  /** Card numbers listed with more copies than a deck can have. */
+  reduced: string[];
+  /** Lines that aren't a count and a card number. */
+  unreadable: string[];
+}
+
+/** Reads lines like "4xOP18-100" or "4 OP18-100 Name". A card listed twice is added up. */
+export function parseDeckList(text: string): ParsedDeckList {
+  const leaders = new Map<string, CatalogCard>();
+  const cards: Record<string, number> = {};
+  const unknown = new Set<string>();
+  const reduced = new Set<string>();
+  const unreadable: string[] = [];
+  for (const line of text.split("\n").map((l) => l.trim())) {
+    if (!line) continue;
+    const match = line.match(/^(\d{1,2})\s*[x×]?\s*([a-z]{1,4}\d{0,2}-\d{3})(?!\d)/i);
+    const count = Number(match?.[1]);
+    if (!match || count === 0) {
+      unreadable.push(line.slice(0, 40));
+      continue;
+    }
+    const number = match[2].toUpperCase();
+    const card = deckCard(number);
+    if (!card) unknown.add(number);
+    else if (card.rarity === "L") leaders.set(number, card);
+    else {
+      const wanted = (cards[number] ?? 0) + count;
+      cards[number] = Math.min(wanted, maxCopies(card));
+      if (wanted > cards[number]) reduced.add(number);
+    }
+  }
+  return { leaders: [...leaders.values()], cards, unknown: [...unknown], reduced: [...reduced], unreadable };
+}
+
+const decksCollection = (uid: string) => collection(db, "users", uid, "decks");
+const deckDoc = (uid: string, id: string) => doc(decksCollection(uid), id);
+
+export function subscribeToDecks(
+  uid: string,
+  onChange: (decks: Deck[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  return onSnapshot(
+    query(decksCollection(uid), orderBy("createdAt", "desc")),
+    (snapshot) =>
+      onChange(
+        snapshot.docs.map((d) => {
+          const { name, leader, cards, versions = {} } = d.data() as Omit<Deck, "id" | "versions"> & Partial<Deck>;
+          return { id: d.id, name, leader, cards, versions };
+        })
+      ),
+    onError
+  );
+}
+
+/** The ID is ready right away, so the deck can open while it saves. */
+export function createDeck(
+  uid: string,
+  name: string,
+  leader: string,
+  cards: Deck["cards"] = {}
+): { id: string; saved: Promise<void> } {
+  const ref = doc(decksCollection(uid));
+  return { id: ref.id, saved: setDoc(ref, { name, leader, cards, createdAt: serverTimestamp() }) };
+}
+
+export const renameDeck = (uid: string, id: string, name: string) => updateDoc(deckDoc(uid, id), { name });
+
+export const setDeckLeader = (uid: string, id: string, leader: string) => updateDoc(deckDoc(uid, id), { leader });
+
+/** Replaces every card in the deck. */
+export const setDeckCards = (uid: string, id: string, leader: string, cards: Deck["cards"]) =>
+  updateDoc(deckDoc(uid, id), { leader, cards });
+
+/** Changes only this card, so edits from another device aren't overwritten. */
+export const setDeckCopies = (uid: string, id: string, cardNumber: string, count: number) =>
+  updateDoc(deckDoc(uid, id), new FieldPath("cards", cardNumber), count > 0 ? count : deleteField());
+
+/** Null goes back to the usual version. */
+export const setDeckVersion = (uid: string, id: string, cardNumber: string, productId: number | null) =>
+  updateDoc(deckDoc(uid, id), new FieldPath("versions", cardNumber), productId ?? deleteField());
+
+export const deleteDeck = (uid: string, id: string) => deleteDoc(deckDoc(uid, id));

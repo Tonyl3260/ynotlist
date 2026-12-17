@@ -35,3 +35,10 @@ export const formatMoney = (amount: number): string => money.format(amount);
 export function formatPrice(c: Pick<CatalogCard, "marketPrice">): string {
   return c.marketPrice === null ? "No price" : formatMoney(c.marketPrice);
 }
+
+/** Null if it isn't an amount, undefined if it's empty. */
+export function parsePrice(text: string): number | null | undefined {
+  const typed = text.replace(/[$,\s]/g, "");
+  if (typed === "") return undefined;
+  return /^\d{1,7}(\.\d{0,2})?$/.test(typed) ? Number(typed) : null;
+}

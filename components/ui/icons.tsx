@@ -1,6 +1,8 @@
 /** One icon set: 24px grid, 2px round strokes. Decorative — label the control. */
 const PATHS = {
   catalog: "M4 5h7v14H4zM13 5h7v14h-7z",
+  bell: "M6 10a6 6 0 0 1 12 0v4l2 3H4l2-3zM10 20.500h4",
+  deck: "M8 8h11v13H8zM5 17V4h10",
   heart: "M12 20s-7.5-4.6-9-9.2C1.9 7.4 4.1 4.5 7.2 4.5c2 0 3.700 1.100 4.800 3 1.100-1.900 2.800-3 4.800-3 3.100 0 5.300 2.900 4.200 6.300C19.500 15.400 12 20 12 20z",
   target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
   check: "M5 12.500l4.500 4.500L19 7.500",

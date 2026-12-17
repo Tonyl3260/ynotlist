@@ -13,6 +13,7 @@ import {
   UsernameTakenError,
 } from "@/lib/username";
 import { EmptyState } from "./CardGrid";
+import { EmailSettings } from "./EmailSettings";
 import { Loader } from "./Loader";
 import { PageHeader } from "./PageHeader";
 import { ProfilePicture } from "./ProfilePicture";
@@ -42,6 +43,7 @@ export default function SettingsPage() {
         <div className="flex max-w-md flex-col gap-6 pt-2">
           <ProfilePicture />
           <SettingsForm savedBlocks={blockDefaults} />
+          <EmailSettings />
           <ShareSettings />
         </div>
       ) : (
@@ -139,7 +141,7 @@ function SettingsForm({ savedBlocks }: { savedBlocks: BlockSettings }) {
       <fieldset>
         <legend className="text-sm font-semibold">Older sets</legend>
         <p className="mt-1 text-sm text-muted">
-          What the Catalog and imports start with. You can still switch blocks on each page.
+          What Discover and imports start with. You can still switch blocks on each page.
         </p>
         <div className="-mx-2 mt-1 flex flex-col items-start">
           <div className="flex items-center">

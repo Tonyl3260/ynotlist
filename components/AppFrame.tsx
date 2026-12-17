@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { CollectionProvider } from "@/lib/collection-context";
+import { MarketWatchProvider } from "@/lib/market-watch-context";
 import { ProfileProvider } from "@/lib/profile-context";
 import { watchTheme } from "@/lib/theme";
 import { ToastProvider } from "@/lib/toast-context";
@@ -22,22 +23,24 @@ function Gate({ children }: { children: ReactNode }) {
     <ProfileProvider key={user.uid} uid={user.uid}>
       <CollectionProvider uid={user.uid}>
         <SharePublisher />
-        <CardFormProvider>
-          <a
-            href="#main"
-            className="btn btn-primary fixed left-3 top-2 z-50 -translate-y-16 focus:translate-y-0"
-          >
-            Skip to cards
-          </a>
-          <AppNav />
-          <main
-            id="main"
-            tabIndex={-1}
-            className="mx-auto w-full max-w-[110rem] flex-1 px-3 pb-24 outline-none sm:px-6 sm:pb-12 lg:px-8"
-          >
-            {children}
-          </main>
-        </CardFormProvider>
+        <MarketWatchProvider uid={user.uid}>
+          <CardFormProvider>
+            <a
+              href="#main"
+              className="btn btn-primary fixed left-3 top-2 z-50 -translate-y-16 focus:translate-y-0"
+            >
+              Skip to cards
+            </a>
+            <AppNav />
+            <main
+              id="main"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-[110rem] flex-1 px-3 pb-24 outline-none sm:px-6 sm:pb-12 lg:px-8"
+            >
+              {children}
+            </main>
+          </CardFormProvider>
+        </MarketWatchProvider>
       </CollectionProvider>
     </ProfileProvider>
   );

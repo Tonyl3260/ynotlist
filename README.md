@@ -9,7 +9,7 @@ want, how many copies you still need, and what it would cost to finish.
 
 - **Wishlist, Missing Playables and Completed** lists, with a copy counter on
   each card. The playset goal is 4 copies, or 1 for leaders.
-- **Catalog** of leaders, commons, uncommons, rares, super rares and secret
+- **Discover**: a catalog of leaders, commons, uncommons, rares, super rares and secret
   rares, including alternate arts, with filters, sorting and TCGplayer prices
   and links.
 - **Import** every card you're missing by rarity, with older sets hidden if you
@@ -20,6 +20,12 @@ want, how many copies you still need, and what it would cost to finish.
 - **Portfolio**: what your cards are worth over time, with price charts, what
   you paid, and separate portfolios such as "For Sale". Single, ungraded cards
   only.
+- **Deck Building**: pick a leader and 50 cards in its colors, see what you own and
+  what the rest costs, and send missing cards to Missing Playables. Deck lists can
+  be imported and copied.
+- **Market Watch**: set a price on any card and get a notification, and an email,
+  when it drops below it.
+- **Price history** for any card, from the button in its details.
 - **Sharing link**: an optional public page at `/share?id=<username>`, showing
   only the lists you choose.
 - **Accounts** with Google or email and password, unique usernames, and dark
@@ -118,6 +124,35 @@ their rules allow once, so only do this one time. If it stops partway, run it
 again and it continues where it left off.
 
 A fork needs its own address in `PRICES_URL` in `lib/use-prices.ts`.
+
+## Email notifications
+
+The **Send notifications** workflow (`.github/workflows/notify.yml`) runs after
+each price update. It checks watched prices and emails new notifications, at
+most one email per person each time. Only confirmed addresses get email, and
+anyone can turn it off in Settings. Until it's set up, notifications only show
+in the app.
+
+Under **Settings > Secrets and variables > Actions** on GitHub, add these
+secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `FIREBASE_SERVICE_ACCOUNT` | The whole key file from Firebase **Project settings > Service accounts**. It can read all user data, so never commit or share it |
+| `SMTP_USER` | The address emails come from. Recipients see it |
+| `SMTP_PASSWORD` | That account's password. For Gmail, an app password |
+
+And these variables:
+
+| Variable | What it is |
+| --- | --- |
+| `SITE_URL` | Your site's address, for the links in emails |
+| `SMTP_HOST` | Only if it isn't Gmail. Uses port 465 |
+
+To test it, run the workflow by hand: its "dry run" box only counts what it
+would send. The logs are public, so they never include names or addresses.
+
+Announcements to every user go in `lib/announcement-list.ts`.
 
 ## Deploying
 

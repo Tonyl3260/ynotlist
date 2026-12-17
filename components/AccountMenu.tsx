@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useMarketWatch } from "@/lib/market-watch-context";
 import { useProfile } from "@/lib/profile-context";
 import { readTheme, setTheme, type Theme } from "@/lib/theme";
 import { Avatar } from "./Avatar";
@@ -23,9 +24,21 @@ function focusOnHover(e: React.PointerEvent<HTMLElement>) {
   if (e.pointerType === "mouse") e.currentTarget.focus({ preventScroll: true });
 }
 
+function UnreadCount({ count, className = "" }: { count: number; className?: string }) {
+  return (
+    <span
+      className={`flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-ribbon-deep px-1 text-[0.6875rem] font-bold leading-none text-white ${className}`}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 /** The avatar and the menu it opens. */
 export function AccountMenu({ className = "" }: { className?: string }) {
   const { displayName, photoUrl } = useProfile();
+  const { unread } = useMarketWatch();
+  const label = unread > 0 ? `Account, ${unread} unread notification${unread === 1 ? "" : "s"}` : "Account";
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -37,13 +50,14 @@ export function AccountMenu({ className = "" }: { className?: string }) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Account"
-        title="Account"
+        aria-label={label}
+        title={label}
         onClick={() => setOpen((o) => !o)}
         // The ::after makes the tap area 44px without moving the menu off the avatar's edge.
         className={`relative h-9 w-9 shrink-0 rounded-full after:absolute after:-inset-1 after:rounded-full *:transition-transform *:duration-150 hover:*:scale-105 active:*:scale-95 ${className}`}
       >
         <Avatar name={displayName} photoUrl={photoUrl} />
+        {unread > 0 && <UnreadCount count={unread} className="absolute -right-1.5 -top-1" />}
       </button>
       {open && (
         <Floating anchorRef={buttonRef} onClose={close} align="end" className="w-55">
@@ -63,6 +77,7 @@ export function AccountMenu({ className = "" }: { className?: string }) {
 function AccountMenuPanel({ onDone }: { onDone: (action?: () => void) => void }) {
   const { signOut } = useAuth();
   const { displayName, username, photoUrl } = useProfile();
+  const { unread } = useMarketWatch();
   const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
   const appearanceRef = useRef<HTMLButtonElement>(null);
@@ -116,6 +131,10 @@ function AccountMenuPanel({ onDone }: { onDone: (action?: () => void) => void })
         </span>
       </div>
       <Divider />
+      <Row icon="bell" onSelect={() => onDone(() => router.push("/notifications"))}>
+        <span className="flex-1">Notifications</span>
+        {unread > 0 && <UnreadCount count={unread} />}
+      </Row>
       <Row icon="chart" onSelect={() => onDone(() => router.push("/stats"))}>
         Stats
       </Row>

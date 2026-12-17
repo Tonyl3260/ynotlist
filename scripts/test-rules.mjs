@@ -88,8 +88,8 @@ await assertFails(
   })
 );
 
-// Portfolios and holdings: owner only.
-for (const path of ["portfolios/p1", "holdings/h1"]) {
+// Portfolios, holdings, decks, watches and messages: owner only.
+for (const path of ["portfolios/p1", "holdings/h1", "decks/d1", "watches/1", "messages/m1"]) {
   await assertSucceeds(setDoc(doc(aliceDb, `users/alice/${path}`), { name: "For Sale" }));
   await assertSucceeds(getDoc(doc(aliceDb, `users/alice/${path}`)));
   for (const other of [bobDb, anonDb]) {

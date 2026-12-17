@@ -38,8 +38,8 @@ export const isSameBlocks = (a: BlockSettings, b: BlockSettings) =>
 
 /**
  * Exclude Block 1/2 setting. Starts from the default in Settings; switching
- * it on a page is remembered in localStorage, separately for the Catalog and
- * for importing to Missing Playables, until that default changes (on any
+ * it on a page is remembered in localStorage, separately for Discover
+ * and for importing to Missing Playables, until that default changes (on any
  * device). Call this once per page (not inside the toggle button itself) so
  * every consumer on that page re-renders from the same state.
  */
