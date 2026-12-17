@@ -71,6 +71,8 @@ export const SPECIAL_SETS = ["PRB02", "EB01", "EB02", "EB03", "EB05"];
 export const TRACKED_RARITIES = ["L", "C", "UC", "R", "SR", "SEC"] as const;
 export type Rarity = (typeof TRACKED_RARITIES)[number];
 
+/** TCGplayer's rarity for Treasure Rares. They're alt arts here, with their card's own rarity (scripts/fetch-cards.ts). */
+export const TREASURE_RARITY = "TR";
 export const PROMO_RARITY = "PR";
 export const DON_RARITY = "DON!!";
 /** The set of TCGplayer's promotion cards: P-001 and the like, plus special versions of cards from other sets. */

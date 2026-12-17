@@ -5,6 +5,7 @@ import { BLOCK_1_TEXT, BLOCK_2_TEXT, blockForSetCode, CARD_RARITIES } from "@/li
 import { groupCardsBySets, type SetGroup } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection-context";
 import { setPrefixFromCardNumber } from "@/lib/excluded-sets";
+import { cardSearch } from "@/lib/search";
 import { cardImageSrc, type Card } from "@/lib/types";
 import { Icon } from "./ui/icons";
 import { Modal } from "./ui/Modal";
@@ -120,15 +121,12 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
   const allSets = useMemo(() => groupCardsBySets(cards), [cards]);
   // Only what matches the filters can be picked.
   const sets = useMemo(() => {
-    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = cardSearch(search);
     const matching = allSets.flatMap((s) =>
       s.rarities
         .filter((r) => !rarity || r.rarity === rarity)
         .flatMap((r) => r.cards)
-        .filter((c) => {
-          const text = `${s.setCode} ${s.setName} ${c.cardNumber} ${c.name ?? ""}`.toLowerCase();
-          return words.every((w) => text.includes(w));
-        })
+        .filter((c) => matches(s.setCode, s.setName, c.cardNumber, c.name))
     );
     return groupCardsBySets(matching);
   }, [allSets, search, rarity]);

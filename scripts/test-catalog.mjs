@@ -23,6 +23,7 @@ import {
 import { isExcludedCard, isExcludedCardNumber } from "../lib/excluded-sets.ts";
 import { classifyCardNumberForBlocks, isTrackedCard, PROTECTED_GROUP_CODE, SPECIAL_SETS } from "../lib/blocks.ts";
 import { hasAltArtTag, hasVersionTag, pickBasePrinting, plainName, stripVersionTags, versionKey } from "../lib/printings.ts";
+import { cardSearch } from "../lib/search.ts";
 import { getTcgplayerLink } from "../lib/tcgplayer.ts";
 import { listPrintings } from "./tcgcsv.ts";
 
@@ -66,7 +67,7 @@ assert.ok(catalogCards.every(isTrackedCard), "only the catalog's rarities, witho
 assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "R" }), true, "rares count in every set");
 assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "UC" }), true);
 assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "PR" }), true, "promos are in the catalog");
-assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "TR" }), false);
+assert.equal(isTrackedCard({ cardNumber: "OP09-034", rarity: "TR" }), false, "Treasure Rares get their card's own rarity");
 assert.equal(isTrackedCard({ cardNumber: "ST15-002", rarity: "SR" }), false);
 assert.deepEqual(catalogRarities, ["L", "C", "UC", "R", "SR", "SEC", "PR", "DON!!"], "if any are missing, run: npm run fetch-cards");
 assert.ok(canonical.some((c) => c.rarity === "L"), "leaders can be imported");
@@ -159,6 +160,13 @@ const listed = listPrintings(
 );
 assert.deepEqual(listed.map((p) => [p.productId, p.marketPrice, p.lowPrice]), [[1, 3, 1], [2, null, null]]);
 assert.equal(listed[0].imageUrl, "https://img/1_400w.jpg");
+const treasures = listPrintings(
+  { code: "OP99", name: "Test", products: [product(1, "Marco (TR)", "TR"), product(2, "Marco", "TR")], prices: [], priceDate: "2026-01-01" },
+  ["TR"]
+);
+assert.deepEqual(treasures.map((p) => p.name), ["Marco (TR)", "Marco (TR)"], "always tagged, so never taken for the base");
+const namiTr = catalogCards.find((c) => c.productId === 541664);
+assert.deepEqual([namiTr?.cardNumber, namiTr?.set, namiTr?.rarity, namiTr?.isAltArt], ["ST01-007", "OP06", "C", true], "Nami (TR) is an alt art — if it's missing, run: npm run fetch-cards");
 console.log("PASS: listPrintings keeps SR/SEC products, with the cheaper price row or none");
 
 const productIds = catalogCards.map((c) => c.productId);
@@ -381,5 +389,13 @@ assert.deepEqual(matchedOne.map((c) => c.cardNumber), ["X-001"], "subtype filter
 const matchedEither = filterCatalog(subtypeFixtures, { query: "", rarity: "", set: "", color: "", subTypes: ["Supernovas", "Animal Kingdom Pirates"] });
 assert.equal(matchedEither.length, 2, "multiple selected subtypes OR together, not AND");
 console.log("PASS: subtype filter matches by token and multiple selections OR together");
+
+const nami = ["O-Nami (SP)", "OP06-101", "OP07"];
+for (const query of ["nami op06", "OP06 nami", "op07 nami", "op06101", "op-06", "", "  "]) {
+  assert.ok(cardSearch(query)(...nami), `"${query}" finds it`);
+}
+assert.ok(!cardSearch("nami op05")(...nami), "every word has to match");
+assert.ok(!cardSearch("nami")(undefined, null), "missing fields don't match");
+console.log("PASS: search matches every word in any order, with or without dashes");
 
 console.log("\nAll catalog logic checks passed.");

@@ -115,8 +115,8 @@ export function FilterBar({ filters, rarities, sets = catalogSets, onChange, sor
             type="search"
             value={filters.search}
             onChange={(e) => set({ search: e.target.value })}
-            placeholder="Search name or number"
-            aria-label="Search by name or number"
+            placeholder="Name, number or set"
+            aria-label="Search by name, number or set"
             className="field pl-9!"
           />
         </div>

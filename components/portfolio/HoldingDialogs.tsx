@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "
 import { catalogCards } from "@/lib/catalog";
 import { CONDITIONS, localDate, plainTitle, versionOf, type Holding } from "@/lib/portfolio";
 import type { Portfolio } from "@/lib/portfolio-store";
+import { cardSearch } from "@/lib/search";
 import { parsePrice } from "@/lib/tcgplayer";
 import type { CatalogCard, Condition, ExtraCard, HoldingDetails } from "@/lib/types";
 import type { HoldingActions } from "@/lib/use-portfolio";
@@ -189,12 +190,9 @@ export function AddHolding({
   const { saving, error, save, setError } = useSave(onClose);
 
   const results = useMemo(() => {
-    const words = deferredQuery.toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length === 0) return [];
-    return [...catalogCards, ...extras].filter((c) => {
-      const text = `${c.name} ${c.cardNumber} ${c.set}`.toLowerCase();
-      return c.productId && words.every((w) => text.includes(w));
-    });
+    if (!deferredQuery.trim()) return [];
+    const matches = cardSearch(deferredQuery);
+    return [...catalogCards, ...extras].filter((c) => c.productId && matches(c.name, c.cardNumber, c.set));
   }, [deferredQuery, extras]);
 
   if (card) {
@@ -234,7 +232,7 @@ export function AddHolding({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, number or set, e.g. Sabo or OP13-120"
+            placeholder="Name, number or set, e.g. Sabo OP13"
             aria-label="Search cards to add"
             className="field pl-9!"
           />

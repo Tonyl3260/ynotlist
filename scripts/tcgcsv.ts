@@ -15,7 +15,7 @@
  *   the run (RefusedError) instead of being retried.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { DON_RARITY, donNumber, PROMO_RARITY, PROMO_SET } from "../lib/blocks";
+import { DON_RARITY, donNumber, PROMO_RARITY, PROMO_SET, TREASURE_RARITY } from "../lib/blocks";
 import { normalizeSetId } from "../lib/excluded-sets";
 import type { CatalogCard } from "../lib/types";
 
@@ -255,6 +255,8 @@ export function lowestMarketPrice(rows: Price[]): Price | undefined {
   return rows.filter((row) => typeof row.marketPrice === "number").sort((a, b) => a.marketPrice! - b.marketPrice!)[0];
 }
 
+const TREASURE_TAG = "(TR)";
+
 /** A set's cards, one per product, of the given rarities or of all. Sealed products drop out. */
 export function listPrintings(set: Omit<TcgSet, "groupId">, rarities?: string[]): TcgPrinting[] {
   return set.products.flatMap((p) => {
@@ -264,13 +266,15 @@ export function listPrintings(set: Omit<TcgSet, "groupId">, rarities?: string[])
     // One of a kind, like the oversized "1/1000".
     if (set.code === PROMO_SET && !isDon && !/^[A-Z]+\d*-\d+$/.test(cardNumber)) return [];
     // Special versions keep their card's rarity on TCGplayer, but they're promos here.
-    const rarity = isDon ? DON_RARITY : set.code === PROMO_SET ? PROMO_RARITY : fieldOf(p, "Rarity")!;
+    const isPromo = set.code === PROMO_SET;
+    const rarity = isDon ? DON_RARITY : isPromo ? PROMO_RARITY : fieldOf(p, "Rarity")!;
     if (rarities && !rarities.includes(rarity)) return [];
     const price = lowestMarketPrice(set.prices.filter((row) => row.productId === p.productId));
     return [
       {
         cardNumber,
-        name: p.name,
+        // Without the tag it would look like the regular card.
+        name: rarity === TREASURE_RARITY && !p.name.includes(TREASURE_TAG) ? `${p.name} ${TREASURE_TAG}` : p.name,
         set: set.code,
         setName: set.name,
         rarity,

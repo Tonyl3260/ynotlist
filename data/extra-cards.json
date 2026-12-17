@@ -8,14 +8,6 @@
     "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/722773_400w.jpg"
   },
   {
-    "cardNumber": "OP17-040",
-    "name": "Edward.Newgate (040) (TR)",
-    "set": "OP17",
-    "rarity": "TR",
-    "productId": 710858,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/710858_400w.jpg"
-  },
-  {
     "cardNumber": "ST15-005",
     "name": "Portgas.D.Ace (SP)",
     "set": "OP16",
@@ -24,44 +16,12 @@
     "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/695508_400w.jpg"
   },
   {
-    "cardNumber": "OP16-011",
-    "name": "Vista (TR)",
-    "set": "OP16",
-    "rarity": "TR",
-    "productId": 695996,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/695996_400w.jpg"
-  },
-  {
-    "cardNumber": "OP13-037",
-    "name": "Roronoa Zoro (OP13-037)",
-    "set": "OP15EB04",
-    "rarity": "TR",
-    "productId": 685335,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/685335_400w.jpg"
-  },
-  {
     "cardNumber": "ST18-002",
     "name": "O-Nami - ST18-002 (Dash Pack)",
     "set": "EB03",
     "rarity": "C",
     "productId": 675748,
     "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/675748_400w.jpg"
-  },
-  {
-    "cardNumber": "OP12-108",
-    "name": "Donquixote Rosinante - OP12-108",
-    "set": "OP14EB04",
-    "rarity": "TR",
-    "productId": 670876,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/670876_400w.jpg"
-  },
-  {
-    "cardNumber": "OP11-058",
-    "name": "Monkey.D.Luffy - OP11-058 (TR)",
-    "set": "OP13",
-    "rarity": "TR",
-    "productId": 659982,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/659982_400w.jpg"
   },
   {
     "cardNumber": "ST15-002",
@@ -264,14 +224,6 @@
     "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/656072_400w.jpg"
   },
   {
-    "cardNumber": "OP10-063",
-    "name": "Vinsmoke Sanji (TR)",
-    "set": "OP12",
-    "rarity": "TR",
-    "productId": 644882,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/644882_400w.jpg"
-  },
-  {
     "cardNumber": "ST18-004",
     "name": "Zoro-Juurou (SP)",
     "set": "OP12",
@@ -296,14 +248,6 @@
     "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/632509_400w.jpg"
   },
   {
-    "cardNumber": "OP09-015",
-    "name": "Lucky.Roux (TR)",
-    "set": "OP11",
-    "rarity": "TR",
-    "productId": 632773,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/632773_400w.jpg"
-  },
-  {
     "cardNumber": "ST15-002",
     "name": "Edward.Newgate (SP)",
     "set": "OP10",
@@ -320,16 +264,8 @@
     "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/617177_400w.jpg"
   },
   {
-    "cardNumber": "OP08-052",
-    "name": "Portgas.D.Ace (TR)",
-    "set": "OP10",
-    "rarity": "TR",
-    "productId": 620135,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/620135_400w.jpg"
-  },
-  {
     "cardNumber": "ST18-004",
-    "name": "Zoro-Juurou (ST18-004)",
+    "name": "Zoro-Juurou (ST18-004) (TR)",
     "set": "OP09",
     "rarity": "TR",
     "productId": 600658,
@@ -574,30 +510,6 @@
     "rarity": "SR",
     "productId": 581065,
     "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/581065_400w.jpg"
-  },
-  {
-    "cardNumber": "OP07-109",
-    "name": "Monkey.D.Luffy (TR)",
-    "set": "OP08",
-    "rarity": "TR",
-    "productId": 564551,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/564551_400w.jpg"
-  },
-  {
-    "cardNumber": "ST10-010",
-    "name": "Trafalgar Law (010) (TR)",
-    "set": "OP07",
-    "rarity": "TR",
-    "productId": 555691,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/555691_400w.jpg"
-  },
-  {
-    "cardNumber": "ST01-007",
-    "name": "Nami (TR)",
-    "set": "OP06",
-    "rarity": "TR",
-    "productId": 541664,
-    "imageUrl": "https://tcgplayer-cdn.tcgplayer.com/product/541664_400w.jpg"
   },
   {
     "cardNumber": "ST18-003",

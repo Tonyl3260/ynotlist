@@ -11,6 +11,7 @@ import {
 } from "./blocks";
 import { setPrefixFromCardNumber } from "./excluded-sets";
 import { hasAltArtTag, isOwnSetRelease, pickBasePrinting, plainName, stripVersionTags, versionKey } from "./printings";
+import { cardSearch } from "./search";
 import { remainingCopies, type Card, type CatalogCard } from "./types";
 
 export const catalogCards = cardsData as CatalogCard[];
@@ -72,7 +73,7 @@ export interface CatalogFilters {
 export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: "", set: "", color: "", subTypes: [] };
 
 export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
-  const q = filters.query.trim().toLowerCase();
+  const matches = cardSearch(filters.query);
   return cards.filter((c) => {
     if (filters.rarity && c.rarity !== filters.rarity) return false;
     if (filters.set && c.set !== filters.set) return false;
@@ -81,8 +82,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
       const cardSubTypes = splitSubTypes(c.subTypes);
       if (!filters.subTypes.some((st) => cardSubTypes.includes(st))) return false;
     }
-    if (q && !c.name.toLowerCase().includes(q) && !c.cardNumber.toLowerCase().includes(q)) return false;
-    return true;
+    return matches(c.name, c.cardNumber, c.set);
   });
 }
 
@@ -220,14 +220,11 @@ export function getCanonicalCards(): CanonicalCard[] {
   });
 }
 
-/** Base printings whose name or number contains every word typed. Empty for an empty search. */
+/** Base printings that match the search (lib/search.ts). Empty for an empty search. */
 export function searchBaseCards(query: string): CanonicalCard[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-  return getCanonicalCards().filter((c) => {
-    const text = `${c.name} ${c.cardNumber} ${c.cardNumber.replace("-", "")}`.toLowerCase();
-    return c.hasBase && words.every((w) => text.includes(w));
-  });
+  if (!query.trim()) return [];
+  const matches = cardSearch(query);
+  return getCanonicalCards().filter((c) => c.hasBase && matches(c.name, c.cardNumber, c.set));
 }
 
 export interface PrintingReview {
@@ -528,7 +525,7 @@ export function groupCardsBySets(userCards: Card[]): SetGroup[] {
     bySet.set(code, [...(bySet.get(code) ?? []), c]);
   }
   const rarityOf = (c: Card) =>
-    (resolveCatalogCard(c) ?? catalogByNumber.get(c.cardNumber!)?.[0])?.rarity ?? "Other";
+    (resolveCatalogCard(c) ?? findBasePrinting(c.cardNumber) ?? catalogByNumber.get(c.cardNumber!)?.[0])?.rarity ?? "Other";
   return [...bySet.entries()]
     .map(([setCode, cards]) => ({
       setCode,

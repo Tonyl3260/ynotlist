@@ -50,7 +50,7 @@ export function MissingSearch({ onClose }: { onClose: () => void }) {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name or number, e.g. Sabo or OP13-120"
+            placeholder="Name, number or set, e.g. Sabo OP13"
             aria-label="Search cards to add"
             className="field pl-9!"
           />

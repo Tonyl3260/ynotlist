@@ -7,8 +7,7 @@
  *   text, color, cost, power, counter, attribute, subtypes. Its version
  *   names, prices and image IDs are unreliable and never used.
  *
- * Keeps leaders (L), C, UC, R, SR, SEC, promos (PR) and DON!! cards, and
- * drops ST15-20 (isTrackedCard in lib/blocks.ts).
+ * Keeps leaders (L), C, UC, R, SR, SEC, promos (PR) and DON!! cards, and drops ST15-20 (isTrackedCard in lib/blocks.ts).
  *
  * Cards left out of the catalog go to data/extra-cards.json, so the
  * Portfolio can still hold them.
@@ -23,7 +22,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { CARD_RARITIES, DON_RARITY, isPromoOrDonNumber, isTrackedCard, PROMO_RARITY } from "../lib/blocks";
+import { CARD_RARITIES, DON_RARITY, isPromoOrDonNumber, isTrackedCard, PROMO_RARITY, TREASURE_RARITY } from "../lib/blocks";
 import { normalizeSetId } from "../lib/excluded-sets";
 import { buildPrintingKey, hasAltArtTag, isOwnSetRelease, pickBasePrinting } from "../lib/printings";
 import type { CatalogCard, ExtraCard } from "../lib/types";
@@ -138,8 +137,13 @@ async function main() {
     ...(await fetchOrLoadCached(ST_CARDS_URL, RAW_ST_CARDS_PATH)),
   ]);
 
-  const output: CatalogCard[] = tcgSets
-    .flatMap((set) => listPrintings(set, RARITIES))
+  const printings = tcgSets.flatMap((set) => listPrintings(set, [...RARITIES, TREASURE_RARITY]));
+  // A Treasure Rare is an alt art, so it gets its card's own rarity.
+  const ownRarity = new Map(
+    printings.filter((p) => ![TREASURE_RARITY, PROMO_RARITY].includes(p.rarity)).map((p) => [p.cardNumber, p.rarity])
+  );
+  const output: CatalogCard[] = printings
+    .map((p) => (p.rarity === TREASURE_RARITY ? { ...p, rarity: ownRarity.get(p.cardNumber) ?? p.rarity } : p))
     .filter(isTrackedCard)
     .map(({ details: ownDetails, isLeader, ...p }) => ({
       ...p,
