@@ -81,7 +81,7 @@ export function SyncMissing({ children }: { children?: ReactNode }) {
       <div
         role="group"
         aria-label="Import cards"
-        className="flex items-center rounded-lg border border-line-strong bg-surface max-sm:w-full"
+        className="flex items-center rounded-full border border-line bg-surface px-1 max-sm:w-full"
       >
         <span className="border-r border-line px-3 text-sm text-muted max-sm:px-2">Import</span>
         {TRACKED_RARITIES.map((rarity) => (
@@ -125,13 +125,13 @@ function Totals({ cards, copies, cost, unpriced }: { cards: number; copies: numb
   return (
     <p className="flex flex-wrap items-baseline gap-x-4 text-sm text-muted">
       <span>
-        <strong className="font-display text-xl text-text">{cards}</strong> card{cards === 1 ? "" : "s"}
+        <strong className="text-xl text-text">{cards}</strong> card{cards === 1 ? "" : "s"}
       </span>
       <span>
-        <strong className="font-display text-xl text-text">{copies}</strong> cop{copies === 1 ? "y" : "ies"}
+        <strong className="text-xl text-text">{copies}</strong> cop{copies === 1 ? "y" : "ies"}
       </span>
       <span>
-        <strong className="font-display text-xl text-straw">
+        <strong className="text-xl text-text">
           {formatMoney(cost)}
         </strong>{" "}
         estimated

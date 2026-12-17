@@ -98,7 +98,7 @@ const formatDay = (date: Date) =>
 
 function UnreadDot() {
   return (
-    <span className="mr-2 inline-block h-2 w-2 rounded-full bg-straw align-middle">
+    <span className="mr-2 inline-block h-2 w-2 rounded-full bg-text align-middle">
       <span className="sr-only">Unread</span>
     </span>
   );
@@ -107,7 +107,7 @@ function UnreadDot() {
 /** An announcement sent to every user. */
 function NewsRow({ news, onRead, onDelete }: { news: News; onRead: () => void; onDelete: () => void }) {
   return (
-    <li className={`flex items-center gap-1 rounded-lg pr-1 ${news.read ? "bg-surface" : "bg-raised"}`}>
+    <li className={`flex items-center gap-1 rounded-lg border border-line pr-1 ${news.read ? "bg-surface" : "bg-raised"}`}>
       <div className="min-w-0 flex-1 p-3 text-sm">
         <p className={`whitespace-pre-line ${news.read ? "" : "font-semibold"}`}>
           {!news.read && <UnreadDot />}

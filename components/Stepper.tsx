@@ -15,7 +15,7 @@ interface StepperProps {
 export function Stepper({ value, min, onStep, label }: StepperProps) {
   const name = label.toLowerCase();
   return (
-    <div role="group" aria-label={label} className="inline-flex items-center rounded-lg border border-line-strong bg-ink">
+    <div role="group" aria-label={label} className="inline-flex items-center rounded-full border border-line bg-raised">
       <button
         type="button"
         onClick={() => onStep(Math.max(min, value - 1))}

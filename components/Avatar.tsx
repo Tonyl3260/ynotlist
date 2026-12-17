@@ -22,7 +22,7 @@ export function Avatar({ name, photoUrl }: { name: string; photoUrl: string | nu
   return (
     <span
       aria-hidden="true"
-      className="flex h-full w-full items-center justify-center rounded-full bg-straw text-base font-bold leading-none text-ink"
+      className="flex h-full w-full items-center justify-center rounded-full border border-line bg-raised text-base font-bold leading-none"
     >
       {([...name.trim()][0] ?? "?").toUpperCase()}
     </span>

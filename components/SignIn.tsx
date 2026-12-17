@@ -183,10 +183,10 @@ export function SignIn() {
             </div>
           )}
 
-          <p role="alert" className="text-sm text-ribbon empty:hidden">
+          <p role="alert" className="text-sm text-loss empty:hidden">
             {error}
           </p>
-          <p role="status" className="text-sm text-sea empty:hidden">
+          <p role="status" className="text-sm text-gain empty:hidden">
             {sentTo && `If ${sentTo} has an account, a reset link is on its way. Check your spam folder too.`}
           </p>
           <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary min-h-11 w-full">

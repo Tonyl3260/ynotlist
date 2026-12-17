@@ -132,7 +132,7 @@ function SettingsForm({ savedBlocks }: { savedBlocks: BlockSettings }) {
             className="field mt-1 font-normal"
           />
         </label>
-        <p id="username-note" role="status" className={`text-sm ${usernameError ? "text-ribbon" : "text-muted"}`}>
+        <p id="username-note" role="status" className={`text-sm ${usernameError ? "text-loss" : "text-muted"}`}>
           {usernameError ||
             `Usernames are unique and used in your sharing link, so changing yours changes the link. ${USERNAME_HINT}`}
         </p>
@@ -171,10 +171,10 @@ function SettingsForm({ savedBlocks }: { savedBlocks: BlockSettings }) {
         <button type="submit" disabled={saving} aria-busy={saving} className="btn btn-primary">
           {saving ? "Saving…" : "Save"}
         </button>
-        <p role="status" className="text-sm text-sea">
+        <p role="status" className="text-sm text-gain">
           {saved && "Saved"}
         </p>
-        <p role="alert" className="text-sm text-ribbon">
+        <p role="alert" className="text-sm text-loss">
           {error}
         </p>
       </div>

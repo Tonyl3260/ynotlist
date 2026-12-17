@@ -7,9 +7,10 @@ import { formatPrice } from "@/lib/tcgplayer";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
+import { SearchBox } from "../ui/SearchBox";
 
 const STEP =
-  "press flex h-8 flex-1 items-center justify-center rounded-md bg-raised hover:bg-hover disabled:opacity-40 touch:h-11";
+  "press flex h-8 flex-1 items-center justify-center rounded-full bg-raised hover:bg-hover disabled:opacity-40 touch:h-11";
 
 /** Picks the deck's DON!! cards. Any mix of designs, up to 10 in all. */
 export function DonPicker({
@@ -38,20 +39,12 @@ export function DonPicker({
       onClose={onClose}
     >
       <div className="sticky top-0 z-20 bg-surface pb-3 pt-1">
-        <div className="relative">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name or set, e.g. Luffy or PRB02"
-            aria-label="Search DON!! cards"
-            className="field pl-9!"
-          />
-        </div>
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder="Name or set, e.g. Luffy or PRB02"
+          label="Search DON!! cards"
+        />
       </div>
       <div className="min-h-80">
         {shown.length === 0 ? (
@@ -62,7 +55,7 @@ export function DonPicker({
               const count = don[c.cardNumber] ?? 0;
               const have = owned.get(c.cardNumber) ?? 0;
               return (
-                <li key={c.cardNumber} className={`rounded-lg p-1.5 text-xs ${count > 0 ? "ring-2 ring-straw" : ""}`}>
+                <li key={c.cardNumber} className={`rounded-lg border p-1.5 text-xs ${count > 0 ? "border-text" : "border-line"}`}>
                   <button
                     type="button"
                     onClick={() => onCount(c.cardNumber, count + left)}
@@ -79,7 +72,7 @@ export function DonPicker({
                     />
                     <span className="mt-1.5 block truncate font-semibold">{c.name}</span>
                     <span className="block truncate text-muted">
-                      {c.set} · {have > 0 ? <span className="font-semibold text-sea">Own {have}</span> : formatPrice(c)}
+                      {c.set} · {have > 0 ? <span className="font-semibold text-gain">Own {have}</span> : formatPrice(c)}
                     </span>
                   </button>
                   <div className="mt-1.5 flex items-center gap-1">
@@ -94,7 +87,7 @@ export function DonPicker({
                     </button>
                     <span
                       aria-label={`${count} in the deck`}
-                      className={`w-6 text-center font-display text-lg font-bold ${count > 0 ? "text-straw" : "text-muted"}`}
+                      className={`w-6 text-center text-lg font-bold ${count > 0 ? "" : "text-muted"}`}
                     >
                       {count}
                     </span>

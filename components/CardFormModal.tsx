@@ -140,7 +140,7 @@ export function CardFormModal({
       onClose={onClose}
       footer={(close) => (
         <div className="flex items-center justify-end gap-2">
-          <p role="alert" className="mr-auto text-sm text-ribbon">
+          <p role="alert" className="mr-auto text-sm text-loss">
             {error}
           </p>
           <button type="button" onClick={close} className="btn btn-bare">

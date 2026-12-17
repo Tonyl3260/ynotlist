@@ -12,16 +12,26 @@ interface ModalProps {
   footer?: ReactNode | ((close: () => void) => ReactNode);
   /** Tailwind max-width class for desktop. */
   width?: string;
+  /** Opens down the right side on desktop, instead of centered. */
+  side?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
 /**
  * The app's one dialog. Built on <dialog>, which traps focus, makes the page
- * behind it inert, and gives focus back on close. Centered on desktop, a
- * bottom sheet on phones. Closes on Esc, the X, or a click outside.
+ * behind it inert, and gives focus back on close. Centered on desktop
+ * (or down the right side, with `side`), a bottom sheet on phones. Closes on Esc, the X, or a click outside.
  */
-export function Modal({ title, description, footer, width = "sm:max-w-lg", onClose, children }: ModalProps) {
+export function Modal({
+  title,
+  description,
+  footer,
+  width = "sm:max-w-lg",
+  side = false,
+  onClose,
+  children,
+}: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -48,7 +58,7 @@ export function Modal({ title, description, footer, width = "sm:max-w-lg", onClo
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={`dialog ${width}`}
+      className={`dialog ${side ? "dialog-side" : ""} ${width}`}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
@@ -67,7 +77,7 @@ export function Modal({ title, description, footer, width = "sm:max-w-lg", onClo
     >
       <header className="flex items-start gap-3 px-5 pb-3 pt-4">
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="font-display text-2xl font-bold leading-tight">
+          <h2 id={titleId} className="text-xl font-bold leading-tight">
             {title}
           </h2>
           {description && <p className="mt-1 text-sm text-muted">{description}</p>}

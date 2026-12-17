@@ -7,6 +7,7 @@ import { formatPrice } from "@/lib/tcgplayer";
 import { playsetLabel } from "./PlaysetMeter";
 import { Icon } from "./ui/icons";
 import { Modal } from "./ui/Modal";
+import { SearchBox } from "./ui/SearchBox";
 
 const MAX_RESULTS = 50;
 
@@ -40,21 +41,13 @@ export function MissingSearch({ onClose }: { onClose: () => void }) {
       onClose={onClose}
     >
       <div className="sticky top-0 z-10 bg-surface pb-3 pt-1">
-        <div className="relative">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="search"
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, number or set, e.g. Sabo OP13"
-            aria-label="Search cards to add"
-            className="field pl-9!"
-          />
-        </div>
+        <SearchBox
+          autoFocus
+          value={query}
+          onChange={setQuery}
+          placeholder="Name, number or set, e.g. Sabo OP13"
+          label="Search cards to add"
+        />
       </div>
 
       <div className="min-h-64 text-sm">
@@ -75,7 +68,7 @@ export function MissingSearch({ onClose }: { onClose: () => void }) {
                     </span>
                   </span>
                   {inMissing.has(card.cardNumber) ? (
-                    <span className="flex items-center gap-1.5 px-2 font-semibold text-sea">
+                    <span className="flex items-center gap-1.5 px-2 font-semibold text-gain">
                       <Icon name="check" className="h-4 w-4" />
                       In Missing
                     </span>

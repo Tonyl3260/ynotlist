@@ -1,0 +1,75 @@
+/*
+ * Every color, font and corner in Ynotlist. Change the look here.
+ *
+ * Grays do most of the work, so the card art stays the brightest thing:
+ *   ink     the page
+ *   surface panels, cards and dialogs
+ *   raised  controls inside those
+ *   accent  teal: active tabs, add buttons, links and the chart. Nothing else
+ *   link    the same teal, as text
+ *   gain    prices going up, and copies you own
+ *   loss    prices going down, errors, and removing things
+ */
+@theme {
+  --color-ink: #0a0a0a;
+  --color-surface: #171717;
+  --color-raised: #262626;
+  --color-hover: #333333;
+  --color-line: #2e2e2e;
+  --color-line-strong: #737373;
+  --color-slot: #404040;
+
+  --color-text: #fafafa;
+  --color-muted: #a3a3a3;
+  --color-faint: #a3a3a3;
+
+  --color-accent: #14c8b8;
+  --color-accent-bright: #2ddccc;
+  --color-link: #14c8b8;
+  --color-on-accent: #0a0a0a;
+  --color-gain: #22c55e;
+  --color-loss: #f87171;
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+
+  --font-sans: var(--font-lato), system-ui, sans-serif;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  /* Panels and cards. */
+  --radius-lg: 0.75rem;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-pop-in: pop-in 200ms var(--ease-out);
+  --animate-toast-in: toast-in 200ms var(--ease-out);
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+}
+
+@layer base {
+  html[data-theme="light"] {
+    color-scheme: light;
+    --color-ink: #faf9f7;
+    --color-surface: #ffffff;
+    --color-raised: #f3f2f0;
+    --color-hover: #e7e5e4;
+    --color-line: #e7e5e4;
+    --color-line-strong: #8a847e;
+    --color-slot: #d6d3d1;
+
+    --color-text: #1c1917;
+    --color-muted: #57534e;
+    --color-faint: #57534e;
+
+    --color-accent: #0f9f92;
+    --color-accent-bright: #12b3a5;
+    /* #0f9f92 is too light to read as small text on white. */
+    --color-link: #0b756b;
+    --color-gain: #15803d;
+    --color-loss: #b91c1c;
+    --color-danger: #b91c1c;
+    --color-danger-hover: #991b1b;
+
+    --shadow-floating: 0 4px 12px rgb(28 25 23 / 0.08);
+  }
+}

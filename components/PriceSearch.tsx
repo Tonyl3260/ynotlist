@@ -13,7 +13,7 @@ import { CatalogPopout } from "./CatalogPopout";
 import { Loader } from "./Loader";
 import { PeriodSelect } from "./PeriodSelect";
 import { PriceChangeRow } from "./PriceChangeRow";
-import { Icon } from "./ui/icons";
+import { SearchBox } from "./ui/SearchBox";
 
 /** Search any card to see how its price changed over the picked number of days. */
 export function PriceSearch() {
@@ -37,20 +37,13 @@ export function PriceSearch() {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-48 flex-1">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name, number or set, e.g. Nami OP06"
-            aria-label="Search by name, number or set"
-            className="field pl-9!"
-          />
-        </div>
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder="Name, number or set, e.g. Nami OP06"
+          label="Search by name, number or set"
+          className="min-w-48!"
+        />
         <PeriodSelect days={days} onChange={setDays} />
       </div>
       {!file || !book || !end || !start ? (

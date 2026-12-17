@@ -7,8 +7,8 @@ import { cardSearch } from "@/lib/search";
 import type { CatalogCard } from "@/lib/types";
 import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { COLOR_HEX, ColorDot } from "../ColorDot";
-import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
+import { SearchBox } from "../ui/SearchBox";
 import { DeckColors } from "./DeckColors";
 
 export function LeaderPicker({
@@ -31,28 +31,20 @@ export function LeaderPicker({
   return (
     <Modal title={title} description="Its colors decide which cards the deck can have." width="sm:max-w-3xl" onClose={onClose}>
       <div className="sticky top-0 z-20 space-y-2 bg-surface pb-3 pt-1">
-        <div className="relative">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name, number or set, e.g. Luffy OP01"
-            aria-label="Search leaders"
-            className="field pl-9!"
-          />
-        </div>
-        <div role="group" aria-label="Color" className="flex flex-wrap gap-1">
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder="Name, number or set, e.g. Luffy OP01"
+          label="Search leaders"
+        />
+        <div role="group" aria-label="Color" className="flex flex-wrap gap-1.5">
           {Object.keys(COLOR_HEX).map((c) => (
             <button
               key={c}
               type="button"
               aria-pressed={color === c}
               onClick={() => setColor(color === c ? "" : c)}
-              className={`btn px-2.5! ${color === c ? "bg-hover text-straw" : "btn-bare"}`}
+              className={`btn px-3! ${color === c ? "btn-primary" : "btn-quiet"}`}
             >
               <ColorDot color={c} />
               {c}
@@ -85,7 +77,7 @@ export function LeaderPicker({
                     <DeckColors card={c} />
                     {c.cardNumber}
                   </span>
-                  {(owned.get(c.cardNumber) ?? 0) > 0 && <span className="block font-semibold text-sea">Owned</span>}
+                  {(owned.get(c.cardNumber) ?? 0) > 0 && <span className="block font-semibold text-gain">Owned</span>}
                 </button>
               </li>
             ))}

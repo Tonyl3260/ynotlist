@@ -55,7 +55,7 @@ export function SetChecklist({ items, checked, onChange }: SetChecklistProps) {
               <span className="min-w-0 flex-1 py-1.5 sm:flex sm:gap-3">
                 <span
                   className={`block truncate sm:flex-1 ${
-                    s.setCode === PROTECTED_GROUP_CODE ? "font-semibold text-straw" : ""
+                    s.setCode === PROTECTED_GROUP_CODE ? "font-semibold" : ""
                   }`}
                 >
                   {s.setName}

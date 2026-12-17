@@ -69,7 +69,7 @@ export default function DecksPage() {
       <button type="button" onClick={() => setDialog("import")} className="btn btn-quiet">
         Import
       </button>
-      <button type="button" onClick={() => setDialog("new")} className="btn btn-primary">
+      <button type="button" onClick={() => setDialog("new")} className="btn btn-add">
         <Icon name="plus" className="h-4 w-4" />
         New deck
       </button>
@@ -120,12 +120,12 @@ function DeckTile({ deck, owned }: { deck: Deck; owned: Map<string, number> }) {
     <li>
       <Link
         href={`/decks?id=${deck.id}`}
-        className="flex h-full gap-3 rounded-lg bg-surface p-2.5 transition-colors duration-100 hover:bg-raised"
+        className="flex h-full gap-3 rounded-lg border border-line bg-surface p-2.5 transition-colors duration-150 hover:bg-raised"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={leader?.imageUrl} alt="" className="aspect-[5/7] w-20 shrink-0 self-start rounded-md bg-raised object-cover" />
         <span className="min-w-0 flex-1 py-0.5">
-          <span className="line-clamp-2 font-display text-xl font-bold leading-tight">{deck.name}</span>
+          <span className="line-clamp-2 text-lg font-bold leading-tight">{deck.name}</span>
           <span className="mt-1 flex items-center gap-1.5 text-sm text-muted">
             <DeckColors card={leader} />
             {deck.leader}
@@ -133,7 +133,7 @@ function DeckTile({ deck, owned }: { deck: Deck; owned: Map<string, number> }) {
           <span className="mt-2 block text-sm font-semibold">
             {total}/{DECK_SIZE} cards
           </span>
-          {total > 0 && <span className="block text-sm text-sea">You own {have}</span>}
+          {total > 0 && <span className="block text-sm text-gain">You own {have}</span>}
         </span>
       </Link>
     </li>

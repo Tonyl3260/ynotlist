@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { compareBySetRecency, resolveCatalogCard } from "@/lib/catalog";
 import { loadShared, SHARE_LISTS, type SharedCard, type SharedProfile, type ShareList } from "@/lib/share";
 import { formatMoney, getTcgplayerLink } from "@/lib/tcgplayer";
+import { usePriceChanges } from "@/lib/use-price-changes";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { isValidUsername, normalizeUsername } from "@/lib/username";
 import { Wordmark } from "./AppNav";
@@ -13,7 +14,8 @@ import { Avatar } from "./Avatar";
 import { CardArt } from "./CardArt";
 import { CardGrid, EmptyState } from "./CardGrid";
 import { Loader } from "./Loader";
-import { PriceLink } from "./PriceLink";
+import { TileInfo, TilePrice } from "./TileInfo";
+import { PillTabs } from "./ui/PillTabs";
 
 /** Someone else wrote this, so only load pictures from where the app itself gets them. */
 function safePhoto(url: string | null): string | null {
@@ -44,9 +46,9 @@ export default function SharePage() {
   const loaded = result?.id === id ? result : null;
   return (
     <main className="mx-auto flex w-full max-w-[110rem] flex-1 flex-col px-3 pb-12 sm:px-6 lg:px-8">
-      <div className="flex h-14 items-center">
+      <div className="-mx-3 flex h-12 items-center border-b border-line px-3 sm:-mx-6 sm:h-14 sm:px-6 lg:-mx-8 lg:px-8">
         <Link href="/" aria-label="Ynotlist home" className="rounded-sm">
-          <Wordmark className="text-[1.75rem]" />
+          <Wordmark className="text-xl" />
         </Link>
       </div>
       {isValid && !loaded ? (
@@ -76,25 +78,21 @@ function SharedLists({ profile }: { profile: SharedProfile }) {
           <Avatar name={profile.displayName} photoUrl={safePhoto(profile.photoUrl)} />
         </span>
         <div className="min-w-0">
-          <h1 className="truncate font-display text-3xl font-extrabold leading-tight sm:text-4xl">
+          <h1 className="truncate text-2xl font-black leading-tight">
             {profile.displayName}
           </h1>
           <p className="truncate text-sm text-muted">@{profile.username}</p>
         </div>
       </div>
       {lists.length > 1 && (
-        <div role="group" aria-label="Lists" className="flex flex-wrap gap-2 py-2">
-          {lists.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={id === shown}
-              onClick={() => setPicked(id)}
-              className={`btn ${id === shown ? "btn-primary" : "btn-quiet"}`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex py-2">
+          <PillTabs
+            label="Lists"
+            value={shown}
+            options={lists.map(({ id, label }) => ({ value: id, label }))}
+            onChange={setPicked}
+            className="max-sm:w-full"
+          />
         </div>
       )}
       {shown ? (
@@ -109,6 +107,7 @@ function SharedLists({ profile }: { profile: SharedProfile }) {
 function SharedGrid({ list, cards }: { list: ShareList; cards: SharedCard[] }) {
   const sorted = useMemo(() => [...cards].sort(compareBySetRecency), [cards]);
   const count = useProgressiveList(sorted.length, list);
+  const changeOf = usePriceChanges();
   const copies = cards.reduce((sum, c) => sum + c.copies, 0);
   const value = cards.reduce((sum, c) => sum + (resolveCatalogCard(c)?.marketPrice ?? 0) * c.copies, 0);
   const isCompleted = list === "completed";
@@ -124,33 +123,25 @@ function SharedGrid({ list, cards }: { list: ShareList; cards: SharedCard[] }) {
       <CardGrid>
         {sorted.slice(0, count).map((card, i) => {
           const printing = resolveCatalogCard(card);
-          const number = [card.cardNumber || "No number", printing?.rarity].filter(Boolean).join(" ");
           return (
             <article key={i} className="tile">
               <CardArt src={printing?.imageUrl} />
               <span
                 aria-label={`${card.copies} ${isCompleted ? "owned" : "needed"}`}
                 role="img"
-                className={`absolute right-0 top-0 flex h-8 min-w-9 items-center justify-center rounded-bl-xl rounded-tr-[0.625rem] px-1.5 font-display text-xl font-extrabold text-ink ${
-                  isCompleted ? "bg-sea" : "bg-text"
+                className={`absolute right-3.5 top-3.5 flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-sm font-black text-ink touch:right-2.5 touch:top-2.5 ${
+                  isCompleted ? "bg-gain" : "bg-text"
                 }`}
               >
                 {card.copies}
               </span>
-              <div className="p-2 touch:p-1.5">
-                <p title={card.name} className="truncate text-[0.8125rem] font-semibold leading-5">
-                  {card.name}
-                </p>
-                <div className="flex items-center justify-between gap-1 touch:flex-col touch:items-stretch touch:gap-0">
-                  <span className="truncate text-xs text-muted touch:hidden">{number}</span>
-                  <PriceLink
-                    printing={printing}
-                    link={getTcgplayerLink(printing, card)}
-                    cardName={card.name}
-                    cardNumber={number}
-                  />
-                </div>
-              </div>
+              <TileInfo name={card.name} number={card.cardNumber} printing={printing} />
+              <TilePrice
+                price={printing?.marketPrice ?? null}
+                change={changeOf(printing?.productId)}
+                link={getTcgplayerLink(printing, card)}
+                name={card.name}
+              />
             </article>
           );
         })}

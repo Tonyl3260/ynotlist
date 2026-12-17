@@ -11,7 +11,9 @@ import { NO_FILTERS, useCollection, usePageFilters } from "@/lib/collection-cont
 import { sortCards } from "@/lib/sort";
 import type { CatalogCard } from "@/lib/types";
 import { useOwnedCopies } from "@/lib/use-owned-copies";
+import { usePriceChanges } from "@/lib/use-price-changes";
 import { useProgressiveList } from "@/lib/use-progressive-list";
+import { DISCOVER_SEARCH_ID } from "./AppNav";
 import { CardGrid, EmptyState } from "./CardGrid";
 import { CatalogCardTile } from "./CatalogCardTile";
 import { CatalogPopout } from "./CatalogPopout";
@@ -24,6 +26,7 @@ const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeComp
 export default function CatalogPageContent() {
   const { actions, sort, setSort } = useCollection();
   const [filters, setFilters] = usePageFilters("catalog");
+  const changeOf = usePriceChanges();
   const [detailCard, setDetailCard] = useState<CatalogCard | null>(null);
 
   const filtered = useMemo(
@@ -60,6 +63,7 @@ export default function CatalogPageContent() {
         sort={sort}
         onSortChange={setSort}
         resultCount={filtered.length}
+        searchId={DISCOVER_SEARCH_ID}
       />
 
       {filtered.length === 0 ? (
@@ -81,6 +85,7 @@ export default function CatalogPageContent() {
               card={card}
               owned={ownedByVersion.get(catalogCardId(card)) ?? 0}
               wishlisted={wishlisted.has(catalogCardId(card))}
+              change={changeOf(card.productId)}
               onAdd={actions.addToWishlist}
               onRemove={actions.removeFromWishlist}
               onOpen={setDetailCard}

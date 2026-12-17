@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { deleteWatch, type WatchedCard } from "@/lib/market-watch";
 import { useMarketWatch } from "@/lib/market-watch-context";
+import type { Direction } from "@/lib/movers";
 import { formatMoney } from "@/lib/tcgplayer";
 import { useLatestPrices } from "@/lib/use-prices";
 import { EmptyState } from "./CardGrid";
@@ -11,19 +12,21 @@ import { Loader } from "./Loader";
 import { PageHeader } from "./PageHeader";
 import { PriceMovers } from "./PriceMovers";
 import { PriceSearch } from "./PriceSearch";
+import { PillTabs, type PillTab } from "./ui/PillTabs";
 import { LoadError, useSaveWarning, WatchedCardPopout, WatchedCardRow } from "./WatchedCards";
 
-const VIEWS = [
-  { id: "watching", label: "Watching" },
-  { id: "rising", label: "Rising" },
-  { id: "dropping", label: "Dropping" },
-  { id: "search", label: "Search" },
-] as const;
+type View = "watching" | Direction | "search";
+const VIEWS: PillTab<View>[] = [
+  { value: "watching", label: "Watching" },
+  { value: "rising", label: "Rising" },
+  { value: "dropping", label: "Dropping" },
+  { value: "search", label: "Search" },
+];
 
 /** The user's watched cards, the cards whose prices are jumping or falling, and any card's price change. */
 export default function MarketWatchPage() {
   const { watches } = useMarketWatch();
-  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("watching");
+  const [view, setView] = useState<View>("watching");
 
   return (
     <>
@@ -32,19 +35,7 @@ export default function MarketWatchPage() {
         stats={watches?.length ? [{ value: String(watches.length), label: "watched" }] : []}
       />
       <div className="mx-auto w-full max-w-3xl">
-        <div role="group" aria-label="View" className="mb-3 mt-1 flex gap-1 rounded-lg bg-surface p-1 sm:w-fit">
-          {VIEWS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              aria-pressed={view === v.id}
-              onClick={() => setView(v.id)}
-              className={`btn flex-1 px-2! sm:px-4! ${view === v.id ? "bg-hover text-straw" : "btn-bare"}`}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <PillTabs label="View" value={view} options={VIEWS} onChange={setView} className="mb-3 mt-1 sm:w-fit" />
         {view === "watching" ? (
           <WatchedList />
         ) : view === "search" ? (
@@ -103,7 +94,7 @@ function WatchedList() {
                       <>
                         {" "}
                         · Now{" "}
-                        <span className={price < w.below ? "font-semibold text-sea" : ""}>{formatMoney(price)}</span>
+                        <span className={price < w.below ? "font-semibold text-gain" : ""}>{formatMoney(price)}</span>
                       </>
                     )}
                   </span>

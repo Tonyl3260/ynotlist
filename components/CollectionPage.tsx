@@ -18,6 +18,7 @@ import { sortCards } from "@/lib/sort";
 import { formatMoney } from "@/lib/tcgplayer";
 import { useToast } from "@/lib/toast-context";
 import { remainingCopies, type Card } from "@/lib/types";
+import { usePriceChanges } from "@/lib/use-price-changes";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { CardDetailPopout } from "./CardDetailPopout";
 import { useCardForm } from "./CardFormProvider";
@@ -60,7 +61,6 @@ function statsFor(tab: Tab, tabCards: Card[]): Stat[] {
     {
       value: formatMoney(total),
       label: `${isCompleted ? "total value" : "to finish"}${suffix}`,
-      tone: isCompleted ? "sea" : "straw",
     },
   ];
 }
@@ -87,6 +87,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
   const [filters, setFilters] = usePageFilters(tab);
   const { openEdit, pickImage } = useCardForm();
   const { showToast } = useToast();
+  const changeOf = usePriceChanges();
   const [openId, setOpenId] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewDismissed, setReviewDismissed] = useState(false);
@@ -178,7 +179,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
   }
 
   const addButton = (
-    <button type="button" onClick={pickImage} className="btn btn-primary">
+    <button type="button" onClick={pickImage} className="btn btn-add">
       <Icon name="plus" className="h-4 w-4" />
       Add card
     </button>
@@ -209,6 +210,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
               key={card.id}
               card={card}
               ownedCopies={ownedCopies(card)}
+              change={changeOf(resolveCatalogCard(card)?.productId)}
               actions={actions}
               onOpen={handleOpen}
               onDelete={handleDelete}
@@ -233,7 +235,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
   } else if (tab === "aa_wishlist") {
     content = (
       <EmptyState title="Your wishlist is empty" action={addButton}>
-        Tap the heart on any card in Discover, or paste, drop or choose a picture of one.
+        Tap + on any card in Discover, or paste, drop or choose a picture of one.
       </EmptyState>
     );
   } else if (tab === "playables") {
@@ -254,9 +256,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
       <PageHeader
         {...TITLES[tab]}
         stats={loading || error ? [] : stats}
-        actions={
-          tab === "aa_wishlist" && addButton
-        }
+        actions={tab === "aa_wishlist" && addButton}
       />
 
       {tab === "playables" && !loading && !error && (
@@ -266,7 +266,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
       {legacyRebuyCards.length > 0 && (
         <Notice
           actions={
-            <button type="button" onClick={() => actions.moveToWishlist(legacyRebuyCards)} className="btn text-straw">
+            <button type="button" onClick={() => actions.moveToWishlist(legacyRebuyCards)} className="btn text-link">
               Move to Wishlist
             </button>
           }
@@ -290,7 +290,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
                   setMovingGot(false);
                 }
               }}
-              className="btn text-straw"
+              className="btn text-link"
             >
               Move to Completed
             </button>
@@ -307,7 +307,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
               <button type="button" onClick={() => setReviewDismissed(true)} className="btn btn-bare">
                 Later
               </button>
-              <button type="button" onClick={() => setReviewOpen(true)} className="btn text-straw">
+              <button type="button" onClick={() => setReviewOpen(true)} className="btn text-link">
                 Review printings
               </button>
             </>
@@ -320,7 +320,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
       {tab === "playables" && basePlanCount > 0 && (
         <Notice
           actions={
-            <button type="button" onClick={() => setMergeOpen(true)} className="btn text-straw">
+            <button type="button" onClick={() => setMergeOpen(true)} className="btn text-link">
               Review list
             </button>
           }
@@ -339,20 +339,12 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
         sort={sort}
         onSortChange={setSort}
         resultCount={visibleCards.length}
+        altsLabel={tab === "completed" ? "Alt art, SP and manga only" : undefined}
         extra={
-          tab === "playables" ? (
-            <ExcludeAltsSwitch />
-          ) : (
-            tab === "completed" && (
-              <button
-                type="button"
-                aria-pressed={filters.altsOnly}
-                onClick={() => setFilters({ ...filters, altsOnly: !filters.altsOnly })}
-                className={`btn ${filters.altsOnly ? "btn-primary" : "btn-quiet"}`}
-              >
-                Alt art, SP and manga only
-              </button>
-            )
+          tab === "playables" && (
+            <div className="-mx-2">
+              <ExcludeAltsSwitch />
+            </div>
           )
         }
       />

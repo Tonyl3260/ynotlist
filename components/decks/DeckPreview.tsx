@@ -26,7 +26,7 @@ export function DeckPreview({
             <img
               src={leader.imageUrl}
               alt={`Leader: ${leader.name}`}
-              className="aspect-[5/7] w-full rounded-lg bg-raised object-cover ring-2 ring-straw"
+              className="aspect-[5/7] w-full rounded-lg bg-raised object-cover"
             />
           </li>
         )}
@@ -39,7 +39,7 @@ export function DeckPreview({
               title={version.name}
               className="aspect-[5/7] w-full rounded-md bg-raised object-cover"
             />
-            <span className="absolute bottom-1 right-1 rounded-md bg-ink/90 px-1.5 font-display text-lg font-extrabold leading-snug">
+            <span className="absolute bottom-1 right-1 rounded-full bg-ink/90 px-2 text-base text-text font-black leading-snug">
               ×{count}
             </span>
           </li>

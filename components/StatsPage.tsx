@@ -84,14 +84,14 @@ export default function StatsPage() {
           label="Playsets completed"
           value={format(playsets)}
           detail={`of ${format(numbers)} cards, not counting leaders`}
-          tone="text-sea"
+          tone="text-gain"
         />
-        <Figure label="Copies owned" value={format(ownedCopies)} detail="every version" tone="text-sea" />
+        <Figure label="Copies owned" value={format(ownedCopies)} detail="every version" tone="text-gain" />
         <Figure
           label="Completed value"
           value={completed ? formatMoney(completed.value) : "…"}
           detail={completed ? priceNote(completed.unpriced) : "loading prices"}
-          tone="text-sea"
+          tone="text-gain"
         />
         <Figure
           label="Copies needed"
@@ -102,11 +102,10 @@ export default function StatsPage() {
           label="Estimated cost to finish"
           value={formatMoney(needed.cost)}
           detail={priceNote(needed.unpriced)}
-          tone="text-straw"
         />
       </dl>
 
-      <h2 className="mt-8 font-display text-2xl font-bold">Progress by set</h2>
+      <h2 className="mt-8 text-xl font-bold">Progress by set</h2>
       <p className="text-sm text-muted">
         Playsets of {TARGET_OWNED_COPIES} finished in each set. The bar counts copies, so partial playsets show too.
       </p>
@@ -118,7 +117,7 @@ export default function StatsPage() {
               <div className="mb-1.5 flex items-baseline gap-2 text-sm">
                 <span className="shrink-0 font-semibold">{s.setCode}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{s.setName}</span>
-                <span className={`shrink-0 ${s.playsets === s.cards ? "font-semibold text-sea" : ""}`}>
+                <span className={`shrink-0 ${s.playsets === s.cards ? "font-semibold text-gain" : ""}`}>
                   {s.playsets}/{s.cards}
                 </span>
               </div>

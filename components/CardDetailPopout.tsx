@@ -93,8 +93,8 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
 
   return (
     <Modal title={name} description={subtitle || undefined} width="sm:max-w-4xl" onClose={onClose}>
-      <div className="grid grid-cols-[2fr_3fr] gap-x-4 gap-y-5 sm:grid-cols-[19rem_1fr] sm:grid-rows-[auto_auto_1fr] sm:gap-x-7">
-        <div className="self-start sm:sticky sm:top-0 sm:row-span-3">
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-[19rem_1fr] sm:grid-rows-[auto_auto_1fr] sm:gap-x-7">
+        <div className="self-start max-sm:mx-auto max-sm:w-52 sm:sticky sm:top-0 sm:row-span-3">
           <TiltArt src={imageSrc} alt={name} />
         </div>
 
@@ -102,7 +102,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {printing && (
               <div>
-                <p className="font-display text-3xl font-bold leading-none text-straw">{formatPrice(printing)}</p>
+                <p className="text-3xl font-black leading-none">{formatPrice(printing)}</p>
                 {printing.marketPrice !== null && (
                   <p className="mt-1 text-xs text-muted">
                     {printing.lowPrice !== null && `Low ${formatMoney(printing.lowPrice)} · `}as of {printing.priceDate}
@@ -158,7 +158,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
           )}
         </div>
 
-        <div className="col-span-2 sm:col-span-1 sm:col-start-2">
+        <div className="sm:col-start-2">
           {saved && otherVersion && (
             <OtherVersionControls
               key={catalogCardId(otherVersion)}
@@ -182,7 +182,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
           )}
         </div>
 
-        <div className="col-span-2 space-y-5 sm:col-span-1 sm:col-start-2">
+        <div className="space-y-5 sm:col-start-2">
           {hasOtherVersions && (
             <section>
               <h3 className="mb-2 text-sm font-semibold">Versions ({versions.length})</h3>
@@ -268,7 +268,7 @@ function SavedMeter({
       <p className="mb-1.5 text-sm font-semibold">{meter.label}</p>
       <PlaysetMeter {...meter} className="h-2!" />
       {otherOwned.length > 0 && (
-        <p className="mt-1.5 text-sm text-sea">
+        <p className="mt-1.5 text-sm text-gain">
           Other versions in Completed:{" "}
           {otherOwned.map((c) => `${c.copiesAcquired} × ${c.name || "Untitled card"}`).join(", ")}
         </p>
@@ -326,7 +326,7 @@ function SavedControls({
               <p className="mb-1 text-sm text-muted">Copies you got</p>
               <div className="flex gap-2">
                 <Stepper label="Copies to add" value={amount} min={1} onStep={setAmount} />
-                <button type="button" onClick={addCopies} disabled={pending} aria-busy={pending} className="btn bg-sea text-ink">
+                <button type="button" onClick={addCopies} disabled={pending} aria-busy={pending} className="btn btn-add">
                   Add
                 </button>
               </div>
@@ -407,7 +407,7 @@ function AddCopies({
       <div className="flex flex-wrap gap-2">
         <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
         {children?.(copies)}
-        <button type="button" onClick={add} disabled={pending} aria-busy={pending} className="btn bg-sea text-ink">
+        <button type="button" onClick={add} disabled={pending} aria-busy={pending} className="btn btn-add-outline">
           Add {copies} to Completed
         </button>
       </div>
@@ -453,7 +453,7 @@ function OtherVersionControls({
             Use this version in Missing
           </button>
         )}
-        <button type="button" onClick={onBack} className="btn btn-bare text-straw! first:-ml-3.5">
+        <button type="button" onClick={onBack} className="btn btn-bare text-link! first:-ml-3.5">
           Back to my card
         </button>
       </div>
@@ -468,7 +468,7 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
     <div className="space-y-3">
       {wishlisted && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="flex items-center gap-2 text-sm font-semibold text-straw">
+          <p className="flex items-center gap-2 text-sm font-semibold">
             <Icon name="heart" className="h-4 w-4" filled />
             On your Wishlist
           </p>
@@ -480,7 +480,7 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
       <AddCopies version={version} entries={catalog.completedOf(version)} actions={catalog.actions}>
         {(copies) =>
           !wishlisted && (
-            <button type="button" onClick={() => catalog.onAdd(version, copies)} className="btn btn-primary">
+            <button type="button" onClick={() => catalog.onAdd(version, copies)} className="btn btn-add">
               <Icon name="heart" className="h-4 w-4" />
               Add to Wishlist
             </button>
@@ -494,8 +494,8 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
 function VersionTile({ version: v, isShown, onPick }: { version: CatalogCard; isShown: boolean; onPick: () => void }) {
   return (
     <li
-      className={`rounded-lg p-1.5 ${
-        isShown ? "bg-raised outline-2 -outline-offset-2 outline-straw" : "bg-ink hover:bg-raised"
+      className={`rounded-lg border p-1.5 transition-colors duration-150 ${
+        isShown ? "border-text bg-raised" : "border-line hover:bg-raised"
       }`}
     >
       <button

@@ -30,14 +30,16 @@ import { Products } from "./portfolio/Products";
 import { RangePicker } from "./portfolio/RangePicker";
 import { Icon } from "./ui/icons";
 import { Menu } from "./ui/Menu";
+import { PillTabs, type PillTab } from "./ui/PillTabs";
 import { Select } from "./ui/Select";
 
-const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "products", label: "Products" },
-  { id: "performance", label: "Performance" },
-] as const;
-type Tab = (typeof TABS)[number]["id"];
+type Tab = "overview" | "products" | "performance";
+const TABS: PillTab<Tab>[] = [
+  { value: "overview", label: "Overview" },
+  { value: "products", label: "Products" },
+  { value: "performance", label: "Performance" },
+];
+const PANEL_ID = "portfolio-panel";
 
 const NO_CHANGES = new Map<string, number>();
 const SELECTED_KEY = "ynotlist:portfolio";
@@ -136,81 +138,60 @@ export default function PortfolioPage() {
   const openRow = dialog && "key" in dialog ? shown.find((h) => h.key === dialog.key) : undefined;
   const others = portfolios.filter((p) => p.id !== portfolio.id);
 
+  const switcher = (
+    <div className="flex min-w-0 items-center gap-1">
+      <Select
+        label="Portfolio"
+        value={portfolio.id}
+        options={portfolios.map((p) => ({ value: p.id, label: p.name }))}
+        onChange={select}
+        className="-ml-4 w-auto! max-w-full border-transparent! bg-transparent! font-bold text-link! hover:bg-raised!"
+      />
+      <Menu
+        label="Manage portfolios"
+        className="btn btn-bare btn-icon"
+        items={[
+          { label: "New portfolio", icon: "plus", onSelect: () => setDialog({ type: "create" }) },
+          ...(isPersonal
+            ? []
+            : [
+                { label: "Rename", icon: "edit" as const, onSelect: () => setDialog({ type: "rename" }) },
+                {
+                  label: "Delete",
+                  icon: "trash" as const,
+                  danger: true,
+                  onSelect: () => setDialog({ type: "delete" }),
+                },
+              ]),
+        ]}
+      >
+        <Icon name="more" className="h-4 w-4" />
+      </Menu>
+    </div>
+  );
+
   return (
     <>
       <PageHeader
         title="Portfolio"
         stats={[]}
         actions={
-          <button type="button" onClick={() => setDialog({ type: "add" })} className="btn btn-primary">
+          <button type="button" onClick={() => setDialog({ type: "add" })} className="btn btn-add">
             <Icon name="plus" className="h-4 w-4" />
             Add card
           </button>
         }
       />
 
-      <div className="flex items-center gap-1">
-        <Select
-          label="Portfolio"
-          value={portfolio.id}
-          options={portfolios.map((p) => ({ value: p.id, label: p.name }))}
-          onChange={select}
-          className="w-60! font-semibold"
+      <div className="mb-3 mt-1 flex">
+        <PillTabs
+          label="Portfolio views"
+          value={tab}
+          options={TABS}
+          onChange={setTab}
+          panelId={PANEL_ID}
+          className="max-sm:w-full"
         />
-        <Menu
-          label="Manage portfolios"
-          className="btn btn-bare btn-icon"
-          items={[
-            { label: "New portfolio", icon: "plus", onSelect: () => setDialog({ type: "create" }) },
-            ...(isPersonal
-              ? []
-              : [
-                  { label: "Rename", icon: "edit" as const, onSelect: () => setDialog({ type: "rename" }) },
-                  {
-                    label: "Delete",
-                    icon: "trash" as const,
-                    danger: true,
-                    onSelect: () => setDialog({ type: "delete" }),
-                  },
-                ]),
-          ]}
-        >
-          <Icon name="more" className="h-4 w-4" />
-        </Menu>
-      </div>
-
-      <div
-        role="tablist"
-        aria-label="Portfolio views"
-        onKeyDown={(e) => {
-          const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-          if (by === 0) return;
-          e.preventDefault();
-          const next = (TABS.findIndex((t) => t.id === tab) + by + TABS.length) % TABS.length;
-          setTab(TABS[next].id);
-          (e.currentTarget.children[next] as HTMLElement).focus();
-        }}
-        className="mb-5 mt-3 flex border-b border-line"
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            id={`tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls="portfolio-panel"
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
-            className={`relative min-h-11 px-3 text-sm font-semibold sm:px-4 ${
-              tab === t.id
-                ? "text-straw after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-straw"
-                : "text-muted hover:text-text"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
       </div>
 
       {isPersonal && notMovedCopies > 0 && (
@@ -220,16 +201,17 @@ export default function PortfolioPage() {
               ? "1 copy you own is still on a Wishlist card, so it isn't counted here."
               : `${notMovedCopies} copies you own are still on Wishlist cards, so they aren't counted here.`}
           </p>
-          <button type="button" onClick={() => orWarn(cardActions.moveGotCopies(notMoved))} className="btn text-straw">
+          <button type="button" onClick={() => orWarn(cardActions.moveGotCopies(notMoved))} className="btn text-link">
             Move to Completed
           </button>
         </div>
       )}
 
-      <div id="portfolio-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-${tab}`}>
         {tab === "overview" ? (
           <>
             <Overview
+              switcher={switcher}
               total={total}
               combined={combined}
               view={view}
@@ -245,14 +227,18 @@ export default function PortfolioPage() {
             )}
           </>
         ) : shown.length === 0 ? (
-          <EmptyState title={`${portfolio.name} is empty`}>
-            {isPersonal
-              ? "Cards in Completed show up here. You can also add one with Add card."
-              : "Add a card, or move one here from another portfolio."}
-          </EmptyState>
+          <>
+            {switcher}
+            <EmptyState title={`${portfolio.name} is empty`}>
+              {isPersonal
+                ? "Cards in Completed show up here. You can also add one with Add card."
+                : "Add a card, or move one here from another portfolio."}
+            </EmptyState>
+          </>
         ) : (
           <>
-            <div className="mb-4 flex">{rangePicker}</div>
+            <div className="mb-3">{switcher}</div>
+            <div className="mb-4 flex justify-center sm:justify-start">{rangePicker}</div>
             {tab === "products" ? (
               <Products
                 key={portfolio.id}
