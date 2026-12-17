@@ -4,6 +4,7 @@ import { memo, useDeferredValue, useMemo, useState } from "react";
 import { DON_RARITY } from "@/lib/blocks";
 import { catalogRarities, catalogSets, colorsOf } from "@/lib/catalog";
 import { cardsForLeader, maxCopies } from "@/lib/decks";
+import { cardSearch } from "@/lib/search";
 import { formatPrice } from "@/lib/tcgplayer";
 import type { CatalogCard } from "@/lib/types";
 import { useProgressiveList } from "@/lib/use-progressive-list";
@@ -59,15 +60,13 @@ export function CardPool({
     ];
   }, [pool]);
   const shown = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = cardSearch(query);
     return pool.filter((c) => {
       if (color && !colorsOf(c).includes(color)) return false;
       if (set && c.set !== set) return false;
       if (rarity && c.rarity !== rarity) return false;
       if (ownedOnly && !owned.get(c.cardNumber)) return false;
-      if (words.length === 0) return true;
-      const text = `${c.name} ${c.cardNumber} ${c.subTypes ?? ""} ${c.cardText ?? ""}`.toLowerCase();
-      return words.every((w) => text.includes(w));
+      return matches(c.name, c.cardNumber, c.set, c.subTypes, c.cardText);
     });
   }, [pool, query, color, set, rarity, ownedOnly, owned]);
   const limit = useProgressiveList(shown.length, JSON.stringify([query, color, set, rarity, ownedOnly]));
@@ -84,7 +83,7 @@ export function CardPool({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name, number, type or text"
+            placeholder="Name, number, set, type or text"
             aria-label="Search by name, number, type or card text"
             className="field pl-9!"
           />

@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { catalogCards, catalogSets } from "@/lib/catalog";
 import { addDays } from "@/lib/price-history";
 import { DEFAULT_PERIOD, isOddPrice } from "@/lib/movers";
+import { cardSearch } from "@/lib/search";
 import type { CatalogCard } from "@/lib/types";
 import { formatDate } from "@/lib/use-amounts";
 import { useLatestFile, usePriceBook } from "@/lib/use-prices";
@@ -21,16 +22,13 @@ export function PriceSearch() {
   const { book, failed } = usePriceBook(catalogSets);
   const [days, setDays] = useState(DEFAULT_PERIOD);
   const [search, setSearch] = useState("");
-  const query = useDeferredValue(search).trim().toLowerCase();
+  const query = useDeferredValue(search).trim();
   const [openCard, setOpenCard] = useState<CatalogCard | null>(null);
 
   const found = useMemo(() => {
-    const words = query.split(/\s+/).filter(Boolean);
-    if (words.length === 0) return [];
-    return catalogCards.filter((c) => {
-      const text = `${c.name} ${c.cardNumber} ${c.set}`.toLowerCase();
-      return words.every((w) => text.includes(w));
-    });
+    if (!query) return [];
+    const matches = cardSearch(query);
+    return catalogCards.filter((c) => matches(c.name, c.cardNumber, c.set));
   }, [query]);
   const limit = useProgressiveList(found.length, query);
 
@@ -48,8 +46,8 @@ export function PriceSearch() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Card name or number"
-            aria-label="Search by card name or number"
+            placeholder="Name, number or set, e.g. Nami OP06"
+            aria-label="Search by name, number or set"
             className="field pl-9!"
           />
         </div>

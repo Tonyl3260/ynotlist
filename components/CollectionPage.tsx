@@ -13,6 +13,7 @@ import {
   resolveCatalogCard,
 } from "@/lib/catalog";
 import { NO_FILTERS, useCollection, usePageFilters } from "@/lib/collection-context";
+import { cardSearch } from "@/lib/search";
 import { sortCards } from "@/lib/sort";
 import { formatMoney } from "@/lib/tcgplayer";
 import { useToast } from "@/lib/toast-context";
@@ -104,10 +105,10 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
   );
 
   const visibleCards = useMemo(() => {
-    const q = filters.search.trim().toLowerCase();
+    const matches = cardSearch(filters.search);
     const hasCatalogFilter = !!(filters.rarity || filters.set || filters.color);
     const filtered = tabCards.filter((c) => {
-      if (q && !c.name?.toLowerCase().includes(q) && !c.cardNumber?.toLowerCase().includes(q)) return false;
+      if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set)) return false;
       if (filters.altsOnly && !isAltVersion(c)) return false;
       if (!hasCatalogFilter) return true;
       // Rarity, set and color come from the catalog, so a card with no

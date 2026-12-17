@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { colorsOf } from "@/lib/catalog";
 import { deckLeaders } from "@/lib/decks";
+import { cardSearch } from "@/lib/search";
 import type { CatalogCard } from "@/lib/types";
 import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { COLOR_HEX, ColorDot } from "../ColorDot";
@@ -22,11 +23,9 @@ export function LeaderPicker({
   const { owned } = useOwnedCopies();
   const [search, setSearch] = useState("");
   const [color, setColor] = useState("");
-  const q = search.trim().toLowerCase();
+  const matches = cardSearch(search);
   const leaders = deckLeaders.filter(
-    (c) =>
-      (!color || colorsOf(c).includes(color)) &&
-      (!q || c.name.toLowerCase().includes(q) || c.cardNumber.toLowerCase().includes(q))
+    (c) => (!color || colorsOf(c).includes(color)) && matches(c.name, c.cardNumber, c.set)
   );
 
   return (
@@ -41,7 +40,7 @@ export function LeaderPicker({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name or number, e.g. Luffy or OP01-001"
+            placeholder="Name, number or set, e.g. Luffy OP01"
             aria-label="Search leaders"
             className="field pl-9!"
           />

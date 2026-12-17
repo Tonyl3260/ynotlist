@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DON_SIZE, donCards } from "@/lib/decks";
+import { cardSearch } from "@/lib/search";
 import { formatPrice } from "@/lib/tcgplayer";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { Icon } from "../ui/icons";
@@ -24,11 +25,8 @@ export function DonPicker({
   onClose: () => void;
 }) {
   const [search, setSearch] = useState("");
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = donCards.filter((c) => {
-    const text = `${c.name} ${c.set}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  const matches = cardSearch(search);
+  const shown = donCards.filter((c) => matches(c.name, c.set));
   const limit = useProgressiveList(shown.length, search);
   const left = DON_SIZE - Object.values(don).reduce((sum, n) => sum + n, 0);
 
