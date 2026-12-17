@@ -34,7 +34,8 @@ import { isPromoOrDonNumber } from "./blocks";
 import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
-import { remainingCopies, type Card, type CatalogCard, type Lot, type NewCardInput } from "./types";
+import { remainingCopies, type Card, type CatalogCard, type Lot } from "./types";
+import type { ArtVersion } from "./printings";
 import { useCards } from "./use-cards";
 
 export interface ListFilters {
@@ -42,22 +43,22 @@ export interface ListFilters {
   rarity: string;
   set: string;
   color: string;
-  /** Completed only: just alt art, SP, manga and other special versions. */
-  altsOnly: boolean;
+  /** Collection only: one kind of special version. */
+  version: ArtVersion | "";
 }
 
-export const NO_FILTERS: ListFilters = { search: "", rarity: "", set: "", color: "", altsOnly: false };
+export const NO_FILTERS: ListFilters = { search: "", rarity: "", set: "", color: "", version: "" };
 
 /** Each page has its own search and filters. */
 export type FilterPage = "aa_wishlist" | "playables" | "completed" | "catalog";
 
 export interface CardActions {
-  /** Marks copies as owned (moves them to Completed). */
+  /** Marks copies as owned (moves them to Collection). */
   addCopies: (card: Card, amount: number) => Promise<void>;
-  /** Moves copies recorded on Wishlist cards by an older version of the app to Completed. */
+  /** Moves copies recorded on Wishlist cards by an older version of the app to Collection. */
   moveGotCopies: (cards: Card[]) => Promise<void>;
   /**
-   * Adds owned copies of any version to Completed. `excludeIfNew` applies if
+   * Adds owned copies of any version to Collection. `excludeIfNew` applies if
    * none are there yet. `lot` and `from` are for the Portfolio: the copies'
    * details, and the holding they came out of.
    */
@@ -68,24 +69,26 @@ export interface CardActions {
     lot?: Lot,
     from?: { id: string; left: NewHolding | null }
   ) => Promise<void>;
-  /** Saves a Completed card's copies with their Portfolio details. `moveTo` puts copies in another portfolio. */
+  /** Saves a Collection card's copies with their Portfolio details. `moveTo` puts copies in another portfolio. */
   saveOwned: (card: Card, copies: number, lots: Lot[], moveTo?: NewHolding) => Promise<void>;
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
   setNeeded: (card: Card, needed: number) => Promise<void>;
   setCompletedCount: (card: Card, count: number) => Promise<void>;
-  /** Whether a Completed alt's copies count toward the playset. Takes every entry of that version. */
+  /** Whether a Collection alt's copies count toward the playset. Takes every entry of that version. */
   setExcluded: (entries: Card[], excluded: boolean) => Promise<void>;
-  /** Tracks another version in Missing Playables. */
+  /** Tracks another version in Playset. */
   chooseVersion: (card: Card, to: CatalogCard) => Promise<void>;
   remove: (card: Card) => Promise<void>;
   removeMany: (cards: Card[]) => Promise<void>;
   moveToWishlist: (cards: Card[]) => Promise<void>;
-  /** Applies approved Missing Playables merges. */
+  /** Applies approved Playset merges. */
   mergeMissing: (merges: BaseMerge[]) => Promise<void>;
-  create: (input: NewCardInput) => Promise<void>;
   edit: (card: Card, patch: CardEditInput) => Promise<void>;
   addToMissing: (card: CatalogCard, copies: number) => Promise<void>;
+  /** Does nothing if this version is already there. */
   addToWishlist: (card: CatalogCard, copies: number) => Promise<void>;
+  /** Wants this many more copies, whether or not it's there yet. */
+  addMoreToWishlist: (card: CatalogCard, copies: number) => Promise<void>;
   removeFromWishlist: (card: CatalogCard) => Promise<void>;
 }
 
@@ -104,9 +107,6 @@ interface CollectionContextValue {
   sort: SortOption;
   setSort: (sort: SortOption) => void;
 }
-
-/** Thrown when the add form would put a version on the Wishlist twice. */
-export class AlreadyOnWishlistError extends Error {}
 
 const EXCLUDE_ALTS_KEY = "ynotlist:exclude-alts";
 
@@ -156,7 +156,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       );
     const isOnWishlist = (version: CatalogCard) => wishlistEntries(version).length > 0;
 
-    /** Completed cards that count toward this number's playset, same version first. */
+    /** Collection cards that count toward this number's playset, same version first. */
     const countedOf = (card: Card) =>
       card.cardNumber
         ? latest.current.cards
@@ -172,7 +172,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       null;
 
     /**
-     * Where copies of one version go: always a single Completed entry. If it's
+     * Where copies of one version go: always a single Collection entry. If it's
      * already there, its own "Exclude from playset" setting is used.
      */
     function completedTarget(
@@ -205,7 +205,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         amount,
         isWish && latest.current.excludeAlts && isAltVersion(card)
       );
-      // A Missing Playables card lowers its own need.
+      // A Playset card lowers its own need.
       const missing = isWish ? target.missing : null;
       await moveToCompleted(uid, card, amount, { ...target, missing });
     }
@@ -240,7 +240,38 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       await addVersionToCompleted(uid, version, amount, target, lot, from);
     };
 
-    /** `owned` is every Completed copy that counts toward the playset. */
+    const addToWishlist: CardActions["addToWishlist"] = async (card, copies) => {
+      // The second check stops a double click from adding it twice.
+      if (isOnWishlist(card) || addingToWishlist.has(card)) return;
+      addingToWishlist.add(card);
+      try {
+        await addCard(uid, {
+          section: "aa_wishlist",
+          imageUrl: card.imageUrl,
+          copiesWanted: copies,
+          name: card.name,
+          cardNumber: card.cardNumber,
+          productId: card.productId ?? undefined,
+          printingKey: card.printingKey,
+        });
+      } finally {
+        addingToWishlist.delete(card);
+      }
+    };
+
+    const addToMissing: CardActions["addToMissing"] = async (card, copies) => {
+      await addCard(uid, {
+        section: "playables",
+        imageUrl: card.imageUrl,
+        copiesWanted: copies,
+        name: card.name,
+        cardNumber: card.cardNumber,
+        productId: card.productId ?? undefined,
+        printingKey: card.printingKey,
+      });
+    };
+
+    /** `owned` is every Collection copy that counts toward the playset. */
     async function reconcileMissing(
       card: Card,
       newCount: number,
@@ -248,14 +279,14 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
     ): Promise<void> {
       if (!card.cardNumber) return;
       const existingMissing = findMissing(card.cardNumber);
-      // A deck has one leader, and promos and DON!! cards have no base version, so they only go on Missing Playables if the user adds them.
+      // A deck has one leader, and promos and DON!! cards have no base version, so they only go on Playset if the user adds them.
       const isLeftOut = isLeaderNumber(card.cardNumber) || isPromoOrDonNumber(card.cardNumber);
       if (!existingMissing && (!canCreate || isLeftOut)) return;
       // New entries start on the base printing, whichever version is owned.
       const base = findBasePrinting(card.cardNumber);
       if (!base && !existingMissing && isCatalogNumber(card.cardNumber)) {
         if (newCount < targetCopies(card.cardNumber)) {
-          showToast({ message: `${card.cardNumber} has no base version, so it wasn't added to Missing Playables.` });
+          showToast({ message: `${card.cardNumber} has no base version, so it wasn't added to your Playset list.` });
         }
         return;
       }
@@ -286,7 +317,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
           await setCopiesWanted(uid, card, card.copiesAcquired + needed);
           return;
         }
-        // Older entries can have owned copies recorded on them; those go to Completed.
+        // Older entries can have owned copies recorded on them; those go to Collection.
         if (card.copiesAcquired > 0) {
           await moveToCompleted(uid, { ...card, copiesWanted: card.copiesAcquired }, 0, {
             existing: [],
@@ -296,16 +327,16 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
           });
         } else await deleteCard(uid, card.id);
       },
-      async addToMissing(card, copies) {
-        await addCard(uid, {
-          section: "playables",
-          imageUrl: card.imageUrl,
-          copiesWanted: copies,
-          name: card.name,
-          cardNumber: card.cardNumber,
-          productId: card.productId ?? undefined,
-          printingKey: card.printingKey,
+      addToMissing,
+      async addMoreToWishlist(card, copies) {
+        const [entry] = wishlistEntries(card);
+        const needed = (entry ? remainingCopies(entry) : 0) + copies;
+        // Before saving, which doesn't finish while offline.
+        showToast({
+          message: `Added ${copies} ${copies === 1 ? "copy" : "copies"} of ${card.name} to your Wishlist. You want ${needed} now.`,
         });
+        if (entry) await setCopiesWanted(uid, entry, entry.copiesAcquired + needed);
+        else await addToWishlist(card, copies);
       },
       async setCompletedCount(card, rawCount) {
         const count = Math.max(0, rawCount);
@@ -324,7 +355,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       async remove(card) {
         const others = countedOf(card).filter((c) => c.id !== card.id);
         await deleteCard(uid, card.id);
-        // Those copies aren't owned anymore, so Missing Playables needs them again.
+        // Those copies aren't owned anymore, so Playset needs them again.
         if (card.status === "completed" && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others));
       },
       async setExcluded(entries, excluded) {
@@ -353,11 +384,6 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         const failed = merges.length - saved.length;
         if (failed > 0) showToast({ message: `${plural(failed, "card")} didn't save and stayed as they were.` });
       },
-      async create(input) {
-        const version = input.section === "aa_wishlist" ? resolveCatalogCard(input) : null;
-        if (version && isOnWishlist(version)) throw new AlreadyOnWishlistError();
-        await addCard(uid, input);
-      },
       edit: (card, patch) => editCard(uid, card, patch),
       async removeFromWishlist(card) {
         const entries = wishlistEntries(card);
@@ -370,24 +396,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
           showToast({ message: `Couldn't remove ${card.name}. Please try again.` });
         }
       },
-      async addToWishlist(card, copies) {
-        // The second check stops a double click from adding it twice.
-        if (isOnWishlist(card) || addingToWishlist.has(card)) return;
-        addingToWishlist.add(card);
-        try {
-          await addCard(uid, {
-            section: "aa_wishlist",
-            imageUrl: card.imageUrl,
-            copiesWanted: copies,
-            name: card.name,
-            cardNumber: card.cardNumber,
-            productId: card.productId ?? undefined,
-            printingKey: card.printingKey,
-          });
-        } finally {
-          addingToWishlist.delete(card);
-        }
-      },
+      addToWishlist,
     };
   }, [uid, showToast]);
 

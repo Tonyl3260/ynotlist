@@ -19,15 +19,15 @@ import { Switch } from "./ui/Switch";
 
 interface SavedCardControls {
   card: Card;
-  /** Copies owned: of this version, or on Missing Playables of any version that counts. */
+  /** Copies owned: of this version, or on Playset of any version that counts. */
   ownedCopies: number;
   /** Copies of this card number in any version that counts. */
   playsetOwned: number;
-  /** Copies of exactly this version in Completed. */
+  /** Copies of exactly this version in Collection. */
   versionOwned: number;
-  /** On the Wishlist: Completed cards with this number in another version. */
+  /** On the Wishlist: Collection cards with this number in another version. */
   otherOwned: Card[];
-  /** Completed entries of one exact version. Normally one at most. */
+  /** Collection entries of one exact version. Normally one at most. */
   completedOf: (version: CatalogCard) => Card[];
   actions: CardActions;
   onEdit: () => void;
@@ -37,13 +37,13 @@ interface SavedCardControls {
 interface CatalogControls {
   /** Copies of this card number in any version that counts. */
   owned: number;
-  /** Copies of one exact version in Completed. */
+  /** Copies of one exact version in Collection. */
   versionOwned: (version: CatalogCard) => number;
   /** catalogCardIds already on the wishlist. */
   wishlisted: Set<string>;
   onAdd: (printing: CatalogCard, copies: number) => void;
   onRemove: (printing: CatalogCard) => void;
-  /** Completed entries of one exact version. Normally one at most. */
+  /** Collection entries of one exact version. Normally one at most. */
   completedOf: (version: CatalogCard) => Card[];
   actions: CardActions;
 }
@@ -51,7 +51,7 @@ interface CatalogControls {
 interface CardDetailPopoutProps {
   /** The catalog printing it opens on, or null for a saved card with no match. */
   printing: CatalogCard | null;
-  /** Set when opened from Wishlist, Missing Playables or Completed. */
+  /** Set when opened from Wishlist, Playset or Collection. */
   saved?: SavedCardControls;
   /** Set when opened from the Catalog. */
   catalog?: CatalogControls;
@@ -165,6 +165,11 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
               version={otherVersion}
               entries={saved.completedOf(otherVersion)}
               actions={saved.actions}
+              onWant={
+                saved.card.section === "aa_wishlist" && saved.card.status === "active"
+                  ? (copies) => void saved.actions.addMoreToWishlist(otherVersion, copies)
+                  : undefined
+              }
               onUse={
                 saved.card.section === "playables" && saved.card.status === "active"
                   ? () => {
@@ -269,7 +274,7 @@ function SavedMeter({
       <PlaysetMeter {...meter} className="h-2!" />
       {otherOwned.length > 0 && (
         <p className="mt-1.5 text-sm text-gain">
-          Other versions in Completed:{" "}
+          Other versions in Collection:{" "}
           {otherOwned.map((c) => `${c.copiesAcquired} × ${c.name || "Untitled card"}`).join(", ")}
         </p>
       )}
@@ -286,6 +291,7 @@ function SavedControls({
   const [amount, setAmount] = useState(1);
   const [pending, setPending] = useState(false);
   const isCompleted = card.status === "completed";
+  const isWishlist = !isCompleted && card.section === "aa_wishlist";
 
   async function addCopies() {
     if (pending) return;
@@ -323,11 +329,29 @@ function SavedControls({
               />
             </div>
             <div>
-              <p className="mb-1 text-sm text-muted">Copies you got</p>
-              <div className="flex gap-2">
+              <p className="mb-1 text-sm text-muted">{isWishlist ? "Copies to add" : "Copies you got"}</p>
+              <div className="flex flex-wrap gap-2">
                 <Stepper label="Copies to add" value={amount} min={1} onStep={setAmount} />
-                <button type="button" onClick={addCopies} disabled={pending} aria-busy={pending} className="btn btn-add">
-                  Add
+                {isWishlist && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void actions.setNeeded(card, remainingCopies(card) + amount);
+                      setAmount(1);
+                    }}
+                    className="btn btn-add"
+                  >
+                    Add {amount} to Buylist
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={addCopies}
+                  disabled={pending}
+                  aria-busy={pending}
+                  className={`btn ${isWishlist ? "btn-add-outline" : "btn-add"}`}
+                >
+                  {isWishlist ? `Add ${amount} to Collection` : "Add"}
                 </button>
               </div>
             </div>
@@ -372,7 +396,7 @@ function SavedControls({
   );
 }
 
-/** How many copies, and the button that puts them in Completed. `children` can add another button for the same amount. */
+/** How many copies, and the button that puts them in Collection. `children` can add another button for the same amount. */
 function AddCopies({
   version,
   entries,
@@ -380,7 +404,7 @@ function AddCopies({
   children,
 }: {
   version: CatalogCard;
-  /** This version's entries in Completed. */
+  /** This version's entries in Collection. */
   entries: Card[];
   actions: CardActions;
   children?: (copies: number) => ReactNode;
@@ -388,7 +412,7 @@ function AddCopies({
   const { excludeAlts } = useCollection();
   const [copies, setCopies] = useState(1);
   const [pending, setPending] = useState(false);
-  // Used for the first copies added; after that the Completed entry has its own setting.
+  // Used for the first copies added; after that the Collection entry has its own setting.
   const [excludeIfNew, setExcludeIfNew] = useState(excludeAlts && version.isAltArt);
   const excluded = entries.length > 0 ? !!entries[0].excludeFromPlayset : excludeIfNew;
 
@@ -408,7 +432,7 @@ function AddCopies({
         <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
         {children?.(copies)}
         <button type="button" onClick={add} disabled={pending} aria-busy={pending} className="btn btn-add-outline">
-          Add {copies} to Completed
+          Add {copies} to Collection
         </button>
       </div>
       {version.isAltArt && (
@@ -432,25 +456,35 @@ function OtherVersionControls({
   version,
   entries,
   actions,
+  onWant,
   onUse,
   onBack,
 }: {
   version: CatalogCard;
-  /** This version's entries in Completed. */
+  /** This version's entries in Collection. */
   entries: Card[];
   actions: CardActions;
-  /** Tracks this version in Missing Playables instead. */
+  /** Adds this version to the Wishlist too. */
+  onWant?: (copies: number) => void;
+  /** Tracks this version in Playset instead. */
   onUse?: () => void;
   onBack: () => void;
 }) {
   return (
     <div>
       <VersionOwned count={entries.reduce((sum, c) => sum + c.copiesAcquired, 0)} />
-      <AddCopies version={version} entries={entries} actions={actions} />
+      <AddCopies version={version} entries={entries} actions={actions}>
+        {onWant &&
+          ((copies) => (
+            <button type="button" onClick={() => onWant(copies)} className="btn btn-add">
+              Add {copies} to Buylist
+            </button>
+          ))}
+      </AddCopies>
       <div className="mt-2 flex flex-wrap gap-2">
         {onUse && (
           <button type="button" onClick={onUse} className="btn btn-quiet">
-            Use this version in Missing
+            Use this version in Playset
           </button>
         )}
         <button type="button" onClick={onBack} className="btn btn-bare text-link! first:-ml-3.5">
@@ -461,7 +495,7 @@ function OtherVersionControls({
   );
 }
 
-/** Adds the version being looked at to the Wishlist or Completed. */
+/** Adds the version being looked at to the Wishlist or Collection. */
 function CatalogCardControls({ version, catalog }: { version: CatalogCard; catalog: CatalogControls }) {
   const wishlisted = catalog.wishlisted.has(catalogCardId(version));
   return (

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import { YCard } from "./Logo";
 
 // --cols and --gap are also used by .tile to estimate its height offscreen.
 const GRID =
-  "card-grid [--cols:3] [--gap:0.375rem] sm:[--cols:4] sm:[--gap:0.75rem] md:[--cols:5] lg:[--cols:6] xl:[--cols:7] min-[85rem]:[--cols:8] min-[100rem]:[--cols:9] min-[112rem]:[--cols:10]";
+  "card-grid [--cols:3] [--gap:0.375rem] sm:[--gap:0.75rem] md:[--cols:4] lg:[--cols:5] xl:[--cols:6] min-[90rem]:[--cols:7] min-[112rem]:[--cols:8]";
 
 export function CardGrid({ children }: { children: ReactNode }) {
   return <div className={GRID}>{children}</div>;
@@ -24,12 +25,7 @@ export function CardGridSkeleton() {
 export function EmptyState({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-      {/* An empty playset: four open slots. */}
-      <div aria-hidden="true" className="mb-6 flex gap-2">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="aspect-[5/7] w-12 rounded-md border border-dashed border-line-strong" />
-        ))}
-      </div>
+      <YCard className="mb-5 h-24" />
       <h2 className="text-xl font-bold">{title}</h2>
       <p className="mt-2 text-muted">{children}</p>
       {action && <div className="mt-5">{action}</div>}

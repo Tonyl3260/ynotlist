@@ -4,21 +4,31 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { AccountMenu } from "./AccountMenu";
+import { CardFan } from "./Logo";
 import { Icon, type IconName } from "./ui/icons";
 
-const PAGES: { href: string; label: string; shortLabel: string; icon: IconName }[] = [
-  { href: "/catalog", label: "Discover", shortLabel: "Discover", icon: "catalog" },
-  { href: "/portfolio", label: "Portfolio", shortLabel: "Portfolio", icon: "portfolio" },
-  { href: "/", label: "Wishlist", shortLabel: "Wishlist", icon: "heart" },
-  { href: "/missing", label: "Missing Playables", shortLabel: "Missing", icon: "target" },
-  { href: "/completed", label: "Completed", shortLabel: "Completed", icon: "done" },
-  { href: "/decks", label: "Deck Building", shortLabel: "Decks", icon: "deck" },
+/** `shortLabel` is for phones and narrow windows. */
+const PAGES: { href: string; label: string; shortLabel?: string; icon: IconName; alsoAt?: string }[] = [
+  { href: "/catalog", label: "Discover", icon: "catalog" },
+  { href: "/completed", label: "Collection", icon: "completed", alsoAt: "/portfolio" },
+  { href: "/", label: "Buylist", icon: "wishlist", alsoAt: "/missing" },
+  { href: "/decks", label: "Decks", icon: "deck" },
   { href: "/watch", label: "Market Watch", shortLabel: "Watch", icon: "eye" },
 ];
 
 /** Discover's search box, which the search icon goes to. */
 export const DISCOVER_SEARCH_ID = "discover-search";
 const focusSearch = () => document.getElementById(DISCOVER_SEARCH_ID)?.focus({ preventScroll: true });
+
+/** The logo with the name beside it. */
+export function Brand() {
+  return (
+    <span className="flex items-center gap-2">
+      <CardFan className="h-6 w-auto" />
+      <Wordmark className="text-xl" />
+    </span>
+  );
+}
 
 export function Wordmark({ className = "" }: { className?: string }) {
   return (
@@ -45,22 +55,23 @@ export function AppNav() {
         <div className="mx-auto flex h-12 max-w-[110rem] items-center gap-4 px-3 sm:h-14 sm:px-6 lg:px-8">
           <div className="flex-1 sm:max-md:hidden">
             <Link href="/" aria-label="Ynotlist home" className="inline-flex min-h-11 items-center rounded-sm">
-              <Wordmark className="text-xl" />
+              <Brand />
             </Link>
           </div>
           <nav aria-label="Pages" className="flex h-full gap-1 max-sm:hidden lg:gap-2">
             {PAGES.map((p) => {
-              const isCurrent = pathname === p.href;
+              const isCurrent = pathname === p.href || pathname === p.alsoAt;
               return (
                 <Link
                   key={p.href}
                   href={p.href}
                   aria-current={isCurrent ? "page" : undefined}
-                  className={`flex items-center whitespace-nowrap px-1.5 text-sm font-semibold transition-colors duration-150 lg:px-2 ${
+                  className={`flex items-center gap-1.5 whitespace-nowrap px-1.5 text-sm font-semibold transition-colors duration-150 lg:px-2 ${
                     isCurrent ? "text-link" : "text-muted hover:text-text"
                   }`}
                 >
-                  <span className="lg:hidden">{p.shortLabel}</span>
+                  <Icon name={p.icon} className="h-5 w-5 max-xl:hidden" />
+                  <span className="lg:hidden">{p.shortLabel ?? p.label}</span>
                   <span className="hidden lg:inline">{p.label}</span>
                 </Link>
               );
@@ -86,10 +97,10 @@ export function AppNav() {
 
       <nav
         aria-label="Pages"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {PAGES.map((p) => {
-          const isCurrent = pathname === p.href;
+          const isCurrent = pathname === p.href || pathname === p.alsoAt;
           return (
             <Link
               key={p.href}
@@ -100,7 +111,7 @@ export function AppNav() {
               }`}
             >
               <Icon name={p.icon} className="h-6 w-6" />
-              {p.shortLabel}
+              {p.shortLabel ?? p.label}
             </Link>
           );
         })}

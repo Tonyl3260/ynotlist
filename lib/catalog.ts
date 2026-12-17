@@ -5,6 +5,7 @@ import {
   classifyCardNumberForBlocks,
   isDonNumber,
   isPromoOrDonNumber,
+  isProtectedCardNumber,
   PROTECTED_GROUP_CODE,
   PROTECTED_GROUP_LABEL,
   PROMO_RARITY,
@@ -12,7 +13,16 @@ import {
   type BlockSettings,
 } from "./blocks";
 import { setPrefixFromCardNumber } from "./excluded-sets";
-import { hasAltArtTag, isOwnSetRelease, pickBasePrinting, plainName, stripVersionTags, versionKey } from "./printings";
+import {
+  artVersion,
+  hasAltArtTag,
+  isOwnSetRelease,
+  pickBasePrinting,
+  plainName,
+  stripVersionTags,
+  versionKey,
+  type ArtVersion,
+} from "./printings";
 import { cardSearch } from "./search";
 import { remainingCopies, type Card, type CatalogCard } from "./types";
 
@@ -180,6 +190,11 @@ export function isAltVersion(card: SavedPrinting): boolean {
   return resolveCatalogCard(card)?.isAltArt ?? hasAltArtTag(card.name ?? "");
 }
 
+/** Whether a card is AA, SP or Manga. Null for a regular card or a plain reprint. */
+export function artVersionOf(card: SavedPrinting): ArtVersion | null {
+  return isAltVersion(card) ? artVersion(resolveCatalogCard(card)?.name ?? card.name ?? "") : null;
+}
+
 /** hasBase is false when the number has no base printing — sync never adds those. */
 export type CanonicalCard = CatalogCard & { hasBase: boolean };
 export type PlayableCard = CanonicalCard & { owned: number; copiesWanted: number };
@@ -235,6 +250,12 @@ export function searchBaseCards(query: string): CanonicalCard[] {
   return getCanonicalCards().filter((c) => c.hasBase && matches(c.name, c.cardNumber, c.set));
 }
 
+/** Every version that matches the search, newest sets first. Finds the same cards as Discover. */
+export const searchAllVersions = (query: string): CatalogCard[] =>
+  filterCatalog(catalogCards, { ...EMPTY_CATALOG_FILTERS, query }).sort(
+    (a, b) => compareBySetRecency(a, b) || a.cardNumber.localeCompare(b.cardNumber)
+  );
+
 export interface PrintingReview {
   /** Printing is already right; only its ID gets saved. */
   confirmed: { card: Card; to: CatalogCard }[];
@@ -248,7 +269,7 @@ const isActivePlayable = (card: Pick<Card, "section" | "status">) =>
 /**
  * Plans which saved cards get a printing ID, matched by name and set.
  * Writes nothing — the Review printings dialog applies it. Cards without a
- * number are skipped, and so are Missing Playables that planBaseMerges moves
+ * number are skipped, and so are Playset cards that planBaseMerges moves
  * to the base printing anyway.
  */
 export function planPrintingReview(userCards: Card[]): PrintingReview {
@@ -269,7 +290,7 @@ export function planPrintingReview(userCards: Card[]): PrintingReview {
 export interface BaseMerge {
   /** The base printing, or the version the user chose instead. */
   base: CatalogCard;
-  /** Every Missing Playables entry for this number, including `keep`. */
+  /** Every Playset entry for this number, including `keep`. */
   cards: Card[];
   /** The entry that becomes the base. Null if enough copies are already owned, so none is needed. */
   keep: Card | null;
@@ -285,9 +306,9 @@ export interface BaseMergePlan {
 }
 
 /**
- * Plans how Missing Playables gets down to one entry per card number, always
+ * Plans how Playset gets down to one entry per card number, always
  * the base printing. Writes nothing — the user approves the list first. Only
- * looks at active Missing Playables; numbers outside the catalog are skipped.
+ * looks at active Playset; numbers outside the catalog are skipped.
  *
  * A single entry keeps its counts. Duplicates each counted the same need, so
  * theirs is worked out again the way sync does it: the target minus every
@@ -380,9 +401,9 @@ export function summarizeSetProgress(userCards: Card[]): SetProgress[] {
 }
 
 /**
- * Canonical cards eligible to add to Missing Playables: owned fewer
+ * Canonical cards eligible to add to Playset: owned fewer
  * than targetCopies (including 0 owned), and not already tracked by
- * an existing active Missing Playables entry (so re-running this is a
+ * an existing active Playset entry (so re-running this is a
  * no-op for cards it already added, and it never duplicates or touches a
  * card you added by hand in any other section).
  */
@@ -455,11 +476,11 @@ export function compareBySetAge(a: Pick<Card, "cardNumber">, b: Pick<Card, "card
  * (setPrefixFromCardNumber) — not its release set — so a card is counted
  * under exactly one set bucket even if its canonical printing happens to
  * come from a differently-set row. Sorted OP, EB, PRB, ST, newest first
- * within each group, with the "Protected older cards" pseudo-group last.
+ * within each group, with the PROTECTED_GROUP_CODE pseudo-group last.
  *
  * A block set to excludeBlock=true drops its cards from this summary
  * entirely, except protected numbers, which get pulled into the
- * "Protected older cards" group instead of disappearing.
+ * PROTECTED_GROUP_CODE group instead of disappearing.
  */
 export function summarizeMissingPlayablesBySets(
   missing: PlayableCard[],
@@ -523,13 +544,24 @@ export interface SetGroup {
  * Groups saved cards by the set in their card number, then by rarity (same
  * set order as summarizeMissingPlayablesBySets), for "Remove sets". All
  * starter decks are one "ST" group. Cards with no number are left out — they can be removed from their own tile.
+ *
+ * Block 1 and 2 sets with nothing but protected cards (the manga rares, which
+ * don't rotate) share one group, last, instead of a nearly empty one each.
+ * That goes by `allCards`, so filtering doesn't move a card to another group.
  */
-export function groupCardsBySets(userCards: Card[]): SetGroup[] {
+export function groupCardsBySets(userCards: Card[], allCards = userCards): SetGroup[] {
+  const codeOf = (cardNumber: string) => {
+    const prefix = setPrefixFromCardNumber(cardNumber);
+    return prefix.startsWith("ST") ? "ST" : prefix;
+  };
+  const hasOtherCards = new Set(
+    allCards.flatMap((c) => (c.cardNumber && !isProtectedCardNumber(c.cardNumber) ? codeOf(c.cardNumber) : []))
+  );
   const bySet = new Map<string, Card[]>();
   for (const c of userCards) {
     if (!c.cardNumber) continue;
-    const prefix = setPrefixFromCardNumber(c.cardNumber);
-    const code = prefix.startsWith("ST") ? "ST" : prefix;
+    const setCode = codeOf(c.cardNumber);
+    const code = isProtectedCardNumber(c.cardNumber) && !hasOtherCards.has(setCode) ? PROTECTED_GROUP_CODE : setCode;
     bySet.set(code, [...(bySet.get(code) ?? []), c]);
   }
   const rarityOf = (c: Card) =>
@@ -539,10 +571,12 @@ export function groupCardsBySets(userCards: Card[]): SetGroup[] {
       setCode,
       // A reprint carries another set's name, so prefer a card released in this set.
       setName:
-        setCode === "ST"
-          ? "Starter decks"
-          : ((catalogCards.find((c) => setPrefixFromCardNumber(c.cardNumber) === setCode && isOwnSetRelease(c)) ??
-              resolveCatalogCard(cards[0]))?.setName ?? setCode),
+        setCode === PROTECTED_GROUP_CODE
+          ? PROTECTED_GROUP_LABEL
+          : setCode === "ST"
+            ? "Starter decks"
+            : ((catalogCards.find((c) => setPrefixFromCardNumber(c.cardNumber) === setCode && isOwnSetRelease(c)) ??
+                resolveCatalogCard(cards[0]))?.setName ?? setCode),
       cards,
       rarities: [...CARD_RARITIES, "Other"].map((rarity) => ({ rarity, cards: cards.filter((c) => rarityOf(c) === rarity) })).filter(
         (g) => g.cards.length > 0
@@ -550,6 +584,8 @@ export function groupCardsBySets(userCards: Card[]): SetGroup[] {
     }))
     .sort(
       (a, b) =>
-        setGroupRank(a.setCode) - setGroupRank(b.setCode) || setCodeNumber(b.setCode) - setCodeNumber(a.setCode)
+        Number(a.setCode === PROTECTED_GROUP_CODE) - Number(b.setCode === PROTECTED_GROUP_CODE) ||
+        setGroupRank(a.setCode) - setGroupRank(b.setCode) ||
+        setCodeNumber(b.setCode) - setCodeNumber(a.setCode)
     );
 }

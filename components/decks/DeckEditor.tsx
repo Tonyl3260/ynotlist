@@ -16,11 +16,9 @@ import {
   deckProblems,
   deckRows,
   deckVersion,
-  deleteDeck,
   leaderRule,
   maxCopies,
   missingChanges,
-  renameDeck,
   setDeckCards,
   setDeckCopies,
   setDeckDon,
@@ -38,11 +36,11 @@ import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { CatalogPopout } from "../CatalogPopout";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { PageHeader } from "../PageHeader";
-import { PortfolioName } from "../portfolio/HoldingDialogs";
 import { Icon, type IconName } from "../ui/icons";
 import { PillTabs } from "../ui/PillTabs";
 import { CardPool } from "./CardPool";
 import { DeckColors } from "./DeckColors";
+import { DeleteDeck, RenameDeck } from "./DeckDialogs";
 import { DeckPreview } from "./DeckPreview";
 import { DonPicker } from "./DonPicker";
 import { ImportDeck } from "./ImportDeck";
@@ -168,16 +166,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
       {dialog === "don" && (
         <DonPicker don={deck.don} owned={owned} onCount={setDon} onClose={() => setDialog(null)} />
       )}
-      {dialog === "rename" && (
-        <PortfolioName
-          title="Rename deck"
-          initial={deck.name}
-          placeholder="Red Aggro"
-          taken={[]}
-          onSave={(name) => renameDeck(uid, deck.id, name)}
-          onClose={() => setDialog(null)}
-        />
-      )}
+      {dialog === "rename" && <RenameDeck deck={deck} onClose={() => setDialog(null)} />}
       {dialog === "leader" && (
         <LeaderPicker
           title="Change leader"
@@ -211,15 +200,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
         />
       )}
       {dialog === "delete" && (
-        <ConfirmDialog
-          title={`Delete ${deck.name}?`}
-          message="Only the deck is deleted. Cards on your other pages stay as they are. This can't be undone."
-          onConfirm={() => {
-            router.replace("/decks");
-            orWarn(deleteDeck(uid, deck.id));
-          }}
-          onCancel={() => setDialog(null)}
-        />
+        <DeleteDeck deck={deck} onDelete={() => router.replace("/decks")} onClose={() => setDialog(null)} />
       )}
     </>
   );
@@ -620,11 +601,11 @@ function DeckActions({
           aria-busy={adding}
           className="btn btn-add w-full"
         >
-          {adding || changes.length > 0 ? "Add to Missing Playables" : "On Missing Playables"}
+          {adding || changes.length > 0 ? "Add to Playset" : "On your Playset list"}
         </button>
       )}
       {don.some((r) => r.count > r.owned) && (
-        <p className="text-sm text-muted">DON!! cards don&apos;t go on Missing Playables. Add them to your Wishlist instead.</p>
+        <p className="text-sm text-muted">DON!! cards don&apos;t go on your Playset list. Add them to your Wishlist instead.</p>
       )}
       {noBase.length > 0 && (
         <p className="text-sm text-muted">

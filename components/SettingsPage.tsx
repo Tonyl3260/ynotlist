@@ -141,7 +141,7 @@ function SettingsForm({ savedBlocks }: { savedBlocks: BlockSettings }) {
       <fieldset>
         <legend className="text-sm font-semibold">Older sets</legend>
         <p className="mt-1 text-sm text-muted">
-          What importing to Missing Playables starts with. You can still switch blocks while importing. Other pages always show every set.
+          What importing to Playset starts with. You can still switch blocks while importing. Other pages always show every set.
         </p>
         <div className="-mx-2 mt-1 flex flex-col items-start">
           <div className="flex items-center">

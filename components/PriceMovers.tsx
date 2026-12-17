@@ -5,6 +5,8 @@ import { catalogCards, catalogSets } from "@/lib/catalog";
 import { addDays, priceAt } from "@/lib/price-history";
 import {
   DEFAULT_PERIOD,
+  EXPENSIVE,
+  EXPENSIVE_MIN_CHANGES,
   isBigMove,
   minimumsFor,
   movingCards,
@@ -73,6 +75,7 @@ function MoversList({ days, direction }: { days: number; direction: Direction })
         {direction === "rising" ? "Up" : "Down"} at least {percent}% and {formatMoney(dollars)} from{" "}
         {formatDate(addDays(end, -days))} to {formatDate(end)}.
         {direction === "dropping" && ` Only sets that were out for ${SET_DAYS_BEFORE_DROP} days before that.`}
+        {` Cards worth $${EXPENSIVE} or more also need ${EXPENSIVE_MIN_CHANGES} price changes in that time, so one odd sale doesn't count.`}
       </p>
       {movers.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted">

@@ -15,6 +15,14 @@ const DAYS_BEFORE = 7;
 /** Days a set needs to have been out, up to the start, for its drops to count. New sets nearly always fall from launch. */
 export const SET_DAYS_BEFORE_DROP = 30;
 
+/**
+ * Expensive cards rarely sell, so one odd sale can move the price a lot and
+ * leave it there for weeks, e.g. $5,625 for 40 days and then $7,000. There are
+ * no sales numbers, so the price itself has to have changed more than once.
+ */
+export const EXPENSIVE = 250;
+export const EXPENSIVE_MIN_CHANGES = 2;
+
 export type Direction = "rising" | "dropping";
 
 /** The periods to pick from. */
@@ -64,6 +72,12 @@ function releasedSets(priceAt: PriceLookup, end: string) {
   };
 }
 
+/** On how many of the days up to `end` the price was different from the day before. */
+function priceChanges(priceAt: PriceLookup, card: CatalogCard, end: string, days: number): number {
+  const prices = Array.from({ length: days + 1 }, (_, i) => priceAt(card, addDays(end, -i)));
+  return prices.filter((price, i) => i > 0 && price !== prices[i - 1]).length;
+}
+
 /**
  * Cards whose price jumped or fell in the days up to `end`, biggest percentage first.
  *
@@ -79,6 +93,8 @@ export function movingCards(priceAt: PriceLookup, end: string, days: number, dir
       const from = priceAt(card, start);
       const to = priceAt(card, end);
       if (!from || !to || !isBigMove(from, to, days, direction)) return [];
+      const isExpensive = Math.max(from, to) >= EXPENSIVE;
+      if (isExpensive && priceChanges(priceAt, card, end, days) < EXPENSIVE_MIN_CHANGES) return [];
       if (priceAt(card, addDays(end, 1 - MIN_PRICED_DAYS)) === null) return [];
       if (direction === "dropping" && !wasOut(card, addDays(start, -SET_DAYS_BEFORE_DROP))) return [];
       const before = Array.from({ length: DAYS_BEFORE }, (_, i) => priceAt(card, addDays(start, -i)));

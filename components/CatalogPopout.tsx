@@ -7,7 +7,7 @@ import type { CatalogCard } from "@/lib/types";
 import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { CardDetailPopout } from "./CardDetailPopout";
 
-/** The card popout for a catalog card, on Discover and in Deck Building. */
+/** The card popout for a catalog card, on Discover and in Decks. */
 export function CatalogPopout({
   card,
   note,

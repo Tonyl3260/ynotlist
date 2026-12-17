@@ -28,7 +28,7 @@ import { Modal } from "./ui/Modal";
 const cardsLabel = (rarity: Rarity) => (rarity === "L" ? "leaders" : `${rarity} cards`);
 
 /**
- * Missing Playables' toolbar. Imports cards of one rarity you own fewer than
+ * Playset's toolbar. Imports cards of one rarity you own fewer than
  * four of (or leaders you don't own): pick sets, preview the cards, then add. `children` go at the end.
  */
 export function SyncMissing({ children }: { children?: ReactNode }) {

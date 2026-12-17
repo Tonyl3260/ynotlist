@@ -4,9 +4,9 @@ import { useCollection } from "@/lib/collection-context";
 import { Switch } from "./ui/Switch";
 
 export const EXCLUDE_ALTS_HINT =
-  "When on, alt art and SP copies you get from your Wishlist don't lower how many copies Missing Playables needs.";
+  "When on, alt art and SP copies you get from your Wishlist don't lower how many copies your Playset list needs.";
 
-/** The shared setting, shown on Missing Playables and in its popouts. */
+/** The shared setting, shown on Playset and in its popouts. */
 export function ExcludeAltsSwitch() {
   const { excludeAlts, setExcludeAlts } = useCollection();
   return (

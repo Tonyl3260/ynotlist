@@ -7,10 +7,10 @@ export type Section = "aa_wishlist" | "playables" | "rebuy_dip";
 export type CardStatus = "active" | "completed";
 
 // Labels are UI-only; stored section values are unchanged ("aa_wishlist"
-// still means Wishlist, "playables" still means Missing Playables).
+// still means Wishlist, "playables" still means Playset).
 export const SECTIONS: { id: Section; label: string }[] = [
   { id: "aa_wishlist", label: "Wishlist" },
-  { id: "playables", label: "Missing Playables" },
+  { id: "playables", label: "Playset" },
 ];
 
 export type Condition = "NM" | "LP" | "MP" | "HP" | "DMG";
@@ -24,7 +24,7 @@ export interface HoldingDetails {
   notes?: string;
 }
 
-/** Some of a Completed card's copies, with their own details. */
+/** Some of a Collection card's copies, with their own details. */
 export interface Lot extends HoldingDetails {
   id: string;
   quantity: number;
@@ -35,10 +35,9 @@ export interface Card {
   section: Section;
   status: CardStatus;
 
-  // A card's image is EITHER an embedded, compressed copy (paste/drop/
-  // upload/Search cards) OR a reference to a catalog image URL (cards
-  // added by the Playables sync, which doesn't fetch/compress hundreds of
-  // images). Exactly one of these pairs is set. See cardImageSrc().
+  // A card's image is EITHER an embedded, compressed copy (older cards added
+  // from a picture, which the app no longer does) OR a catalog image URL.
+  // Exactly one of these pairs is set. See cardImageSrc().
   imageBase64?: string;
   imageMimeType?: "image/webp" | "image/jpeg";
   imageUrl?: string;
@@ -64,12 +63,12 @@ export interface Card {
   copiesWanted: number;
   copiesAcquired: number;
 
-  /** On a Completed alt art or SP: its copies don't count toward the playset. */
+  /** On a Collection alt art or SP: its copies don't count toward the playset. */
   excludeFromPlayset?: boolean;
-  /** On a Completed card: details entered in the Portfolio. Can cover fewer
+  /** On a Collection card: details entered in the Portfolio. Can cover fewer
    * copies than copiesAcquired, which stays the real count (see lib/lots.ts). */
   lots?: Lot[];
-  /** On a Missing Playables card: the user picked this version over the base one. */
+  /** On a Playset card: the user picked this version over the base one. */
   chosenVersion?: boolean;
 
   // Legacy Rebuy on Dip fields — read-only now, no UI writes them anymore.
@@ -99,7 +98,7 @@ export interface NewCardInput {
   printingKey?: string;
   notes?: string;
   source?: "sync";
-  /** Create directly as completed/owned (copiesAcquired = copiesWanted), e.g. "Add to Completed" from Browse Catalog. */
+  /** Create directly as completed/owned (copiesAcquired = copiesWanted), e.g. "Add to Collection" from Browse Catalog. */
   addAsCompleted?: boolean;
 }
 

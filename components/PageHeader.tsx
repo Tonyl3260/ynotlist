@@ -7,19 +7,16 @@ export interface Stat {
 
 interface PageHeaderProps {
   title: string;
-  /** Used on phones when the full title is too long. */
-  shortTitle?: string;
   stats: Stat[];
   actions?: ReactNode;
 }
 
 /** Title, totals and the page's actions on one line (two on phones). */
-export function PageHeader({ title, shortTitle = title, stats, actions }: PageHeaderProps) {
+export function PageHeader({ title, stats, actions }: PageHeaderProps) {
   return (
     <div className="flex min-h-13 flex-wrap items-center gap-x-5 gap-y-1 pb-1 pt-3">
       <h1 className="min-w-0 text-2xl font-black leading-tight [overflow-wrap:anywhere]">
-        <span className="sm:hidden">{shortTitle}</span>
-        <span className="hidden sm:inline">{title}</span>
+        {title}
       </h1>
       {actions && <div className="ml-auto flex items-center gap-2 sm:order-last">{actions}</div>}
       {stats.length > 0 && (

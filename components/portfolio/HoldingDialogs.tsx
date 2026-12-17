@@ -341,7 +341,7 @@ export function MoveHolding({
       title="Move to another portfolio"
       description={
         holding.source.type === "card"
-          ? "Copies you move leave Completed and stop counting toward your playset."
+          ? "Copies you move leave your Personal Collection and stop counting toward your playset."
           : undefined
       }
       onClose={onClose}

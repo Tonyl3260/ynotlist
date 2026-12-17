@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BLOCK_1_TEXT, BLOCK_2_TEXT, blockForSetCode, CARD_RARITIES } from "@/lib/blocks";
+import { BLOCK_1_TEXT, BLOCK_2_TEXT, blockForSetCode, CARD_RARITIES, PROTECTED_GROUP_CODE } from "@/lib/blocks";
 import { groupCardsBySets, type SetGroup } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection-context";
 import { setPrefixFromCardNumber } from "@/lib/excluded-sets";
@@ -14,6 +14,7 @@ import { Select } from "./ui/Select";
 
 const countLabel = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
 const FAN_SIZE = 3;
+const nameOf = (set: SetGroup) => (set.setCode === PROTECTED_GROUP_CODE ? "Manga rares" : set.setCode);
 
 const RARITY_NAMES: Record<string, string> = {
   L: "Leaders",
@@ -25,13 +26,13 @@ const RARITY_NAMES: Record<string, string> = {
   PR: "Promos",
 };
 
-/** Takes sets, or some rarities of a set, off Missing Playables: pick, then confirm. */
+/** Takes sets, or some rarities of a set, off Playset: pick, then confirm. */
 export function RemoveSets({ cards }: { cards: Card[] }) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-danger-quiet">
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-danger-outline">
         <Icon name="trash" className="h-4 w-4" />
         Remove sets
       </button>
@@ -61,7 +62,7 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
       <button
         type="button"
         aria-pressed={all ? true : count > 0 ? "mixed" : false}
-        aria-label={`All of ${set.setCode} ${set.setName}, ${countLabel(set.cards.length)}`}
+        aria-label={`All of ${nameOf(set)}, ${set.setName}, ${countLabel(set.cards.length)}`}
         onClick={() => onPick(set.cards, !all)}
         className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left hover:bg-hover"
       >
@@ -80,7 +81,7 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
           ))}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xl font-bold leading-tight">{set.setCode}</span>
+          <span className="block text-xl font-bold leading-tight">{nameOf(set)}</span>
           <span className="block truncate text-xs text-muted">{set.setName}</span>
           <span className={`block text-sm font-semibold ${count > 0 ? "text-loss" : ""}`}>
             {count > 0 ? `Removing ${count} of ${set.cards.length}` : countLabel(set.cards.length)}
@@ -88,7 +89,7 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
         </span>
       </button>
       {set.rarities.length > 1 && (
-        <div role="group" aria-label={`Rarities in ${set.setCode}`} className="flex flex-wrap gap-1.5 px-2.5 pb-2.5">
+        <div role="group" aria-label={`Rarities in ${nameOf(set)}`} className="flex flex-wrap gap-1.5 px-2.5 pb-2.5">
           {set.rarities.map(({ rarity, cards }) => {
             const on = countIn(cards) === cards.length;
             return (
@@ -96,7 +97,7 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
                 key={rarity}
                 type="button"
                 aria-pressed={on}
-                aria-label={`${RARITY_NAMES[rarity] ?? rarity} in ${set.setCode}, ${countLabel(cards.length)}`}
+                aria-label={`${RARITY_NAMES[rarity] ?? rarity} in ${nameOf(set)}, ${countLabel(cards.length)}`}
                 title={RARITY_NAMES[rarity]}
                 onClick={() => onPick(cards, !on)}
                 className={`press min-h-8 rounded-full px-3 text-xs font-semibold touch:min-h-11 ${
@@ -129,8 +130,8 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
         .flatMap((r) => r.cards)
         .filter((c) => matches(s.setCode, s.setName, c.cardNumber, c.name))
     );
-    return groupCardsBySets(matching);
-  }, [allSets, search, rarity]);
+    return groupCardsBySets(matching, cards);
+  }, [cards, allSets, search, rarity]);
   const shown = sets.flatMap((s) => s.cards);
   const inAnySet = new Set(allSets.flatMap((s) => s.rarities.map((r) => r.rarity)));
   const rarities = [...CARD_RARITIES, "Other"].filter((r) => inAnySet.has(r) || r === rarity);
@@ -157,7 +158,7 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
   return (
     <Modal
       title="Remove sets"
-      description="Click a set to take all of it off Missing Playables, or only some of its rarities. Filters limit what gets picked."
+      description="Click a set to take all of it off your Playset list, or only some of its rarities. Filters limit what gets picked."
       width="sm:max-w-3xl"
       onClose={onClose}
       footer={(close) => (
@@ -168,12 +169,12 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
             ) : confirming ? (
               <>
                 <span className="font-semibold">Remove {count}?</span>{" "}
-                <span className="text-muted">Wishlist and Completed stay as they are.</span>
+                <span className="text-muted">Wishlist and Collection stay as they are.</span>
               </>
             ) : (
               <>
                 <span className="font-semibold">{count}</span>{" "}
-                <span className="text-muted">from {pickedSets.map((s) => s.setCode).join(", ")}</span>
+                <span className="text-muted">from {pickedSets.map(nameOf).join(", ")}</span>
               </>
             )}
             {hidden > 0 && (

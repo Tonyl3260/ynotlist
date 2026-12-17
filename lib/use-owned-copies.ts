@@ -10,7 +10,7 @@ export function useOwnedCopies() {
 
   /** By card number: every version that counts toward the playset. */
   const owned = useMemo(() => computeOwnedByCardNumber(cards), [cards]);
-  /** By catalogCardId: copies of one exact version in Completed. */
+  /** By catalogCardId: copies of one exact version in Collection. */
   const ownedByVersion = useMemo(() => {
     const result = new Map<string, number>();
     for (const c of cards) {

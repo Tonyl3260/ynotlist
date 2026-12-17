@@ -178,7 +178,7 @@ export async function updatePrintingsBatch(uid: string, updates: PrintingUpdate[
 }
 
 /**
- * Applies approved Missing Playables merges (planBaseMerges): one entry per
+ * Applies approved Playset merges (planBaseMerges): one entry per
  * number becomes the base printing and the rest are deleted. Each number is
  * one all-or-nothing write. Returns the merges that were saved.
  */
@@ -276,7 +276,7 @@ export async function setCopiesWanted(
   });
 }
 
-/** Lowers what a Missing Playables entry still needs (or raises it, if negative), removing it at 0. */
+/** Lowers what a Playset entry still needs (or raises it, if negative), removing it at 0. */
 function needFewer(batch: WriteBatch, uid: string, missing: Card, amount: number) {
   const stillNeeded = Math.max(0, remainingCopies(missing) - amount);
   if (stillNeeded === 0 && missing.copiesAcquired === 0) {
@@ -291,13 +291,13 @@ function needFewer(batch: WriteBatch, uid: string, missing: Card, amount: number
 }
 
 export interface CompletedTarget {
-  /** Entries of the same version already in Completed. They end up as one. */
+  /** Entries of the same version already in Collection. They end up as one. */
   existing: Card[];
-  /** The number's Missing Playables entry, if its need should change. */
+  /** The number's Playset entry, if its need should change. */
   missing: Card | null;
   /** How many more copies count toward the playset afterwards. */
   playsetChange: number;
-  /** Used for a new Completed entry; an existing one keeps its own setting. */
+  /** Used for a new Collection entry; an existing one keeps its own setting. */
   excludeFromPlayset: boolean;
 }
 
@@ -325,7 +325,7 @@ function addToExisting(
   for (const card of duplicates) batch.delete(cardDoc(uid, card.id));
 }
 
-/** Copies a card's art and identity into a new Completed card. */
+/** Copies a card's art and identity into a new Collection card. */
 function completedCopyOf(card: Omit<NewCardInput, "copiesWanted">, copies: number, excludeFromPlayset: boolean) {
   const { section, imageBase64, imageMimeType, imageUrl, name, cardNumber, productId, printingKey, source } = card;
   return {
@@ -347,8 +347,8 @@ function completedCopyOf(card: Omit<NewCardInput, "copiesWanted">, copies: numbe
 }
 
 /**
- * Moves `amount` copies of a Wishlist or Missing Playables card to
- * Completed, in one write. What's left stays on the list; a card with
+ * Moves `amount` copies of a Wishlist or Playset card to
+ * Collection, in one write. What's left stays on the list; a card with
  * nothing left leaves it.
  */
 export async function moveToCompleted(
@@ -389,7 +389,7 @@ export async function moveToCompleted(
 }
 
 /**
- * Adds owned copies of a catalog version straight to Completed, with their
+ * Adds owned copies of a catalog version straight to Collection, with their
  * Portfolio details if there are any. `from` is the holding they came out
  * of, changed in the same write.
  */
@@ -425,7 +425,7 @@ export async function addVersionToCompleted(
   await batch.commit();
 }
 
-/** Switches a Missing Playables card to another version of the same number. Counts stay the same. */
+/** Switches a Playset card to another version of the same number. Counts stay the same. */
 export async function chooseVersion(uid: string, card: Card, to: CatalogCard, isBase: boolean): Promise<void> {
   await updateDoc(cardDoc(uid, card.id), {
     name: to.name,
@@ -441,7 +441,7 @@ export async function chooseVersion(uid: string, card: Card, to: CatalogCard, is
   });
 }
 
-/** Sets whether a Completed card's copies count toward the playset. */
+/** Sets whether a Collection card's copies count toward the playset. */
 export async function setExcludedFromPlayset(uid: string, card: Card, excluded: boolean): Promise<void> {
   await updateDoc(cardDoc(uid, card.id), {
     excludeFromPlayset: excluded ? true : deleteField(),
@@ -450,7 +450,7 @@ export async function setExcludedFromPlayset(uid: string, card: Card, excluded: 
 }
 
 /**
- * Sets a Completed card's owned count directly (uncapped — can exceed 4),
+ * Sets a Collection card's owned count directly (uncapped — can exceed 4),
  * or deletes it if set to 0. Used by both the +/- buttons and direct
  * keyboard entry on the owned-count badge.
  */
@@ -468,7 +468,7 @@ export async function setCompletedCount(uid: string, card: Card, newCount: numbe
   });
 }
 
-/** Saves a Completed card's copies and their details. `moveTo` adds copies to another portfolio in the same write. */
+/** Saves a Collection card's copies and their details. `moveTo` adds copies to another portfolio in the same write. */
 export async function saveOwned(
   uid: string,
   card: Card,
@@ -491,11 +491,11 @@ export async function saveOwned(
 }
 
 /**
- * Keeps a Missing Playables entry in sync with how many copies of a card
- * are owned in Completed: wants max(0, target - ownedInCompleted), never
- * more — so it's absent entirely once Completed reaches the target, and
- * never overshoots from repeated +/- clicks. Called after every Completed
- * owned-count change. Returns a function that puts Missing Playables back.
+ * Keeps a Playset entry in sync with how many copies of a card
+ * are owned in Collection: wants max(0, target - ownedInCompleted), never
+ * more — so it's absent entirely once Collection reaches the target, and
+ * never overshoots from repeated +/- clicks. Called after every Collection
+ * owned-count change. Returns a function that puts Playset back.
  */
 export async function reconcileMissingForCompletedCount(
   uid: string,

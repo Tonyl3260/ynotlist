@@ -7,21 +7,21 @@ want, how many copies you still need, and what it would cost to finish.
 
 ## Features
 
-- **Wishlist, Missing Playables and Completed** lists, with a copy counter on
+- **Buylist** (Wishlist and Playset) and **Collection** lists, with a copy counter on
   each card. The playset goal is 4 copies, or 1 for leaders and DON!!.
 - **Discover**: a catalog of leaders, commons, uncommons, rares, super rares, secret
   rares, promos and DON!! cards, including alternate arts, with filters, sorting and TCGplayer prices
   and links.
 - **Import** every card you're missing by rarity, with older sets hidden if you
   like.
-- **Add your own cards** by pasting, dropping or uploading a picture.
+- **Search** any card, in any version, and add it to your Wishlist.
 - **Stats**: playsets completed, collection value, cost to finish and progress
   by set.
-- **Portfolio**: what your cards are worth over time, with price charts, what
+- **Collection value**, in tabs on the Collection page: what your cards are worth over time, with price charts, what
   you paid, and separate portfolios such as "For Sale". Single, ungraded cards
   only.
-- **Deck Building**: pick a leader, 50 cards in its colors and 10 DON!!, see what you own and
-  what the rest costs, and send missing cards to Missing Playables. Deck lists can
+- **Decks**: pick a leader, 50 cards in its colors and 10 DON!!, see what you own and
+  what the rest costs, and send the cards you need to Playset. Deck lists can
   be imported and copied.
 - **Market Watch**: set a price on any card and get a notification, and an email,
   when it drops below it. **Rising** and **Dropping** list cards whose price

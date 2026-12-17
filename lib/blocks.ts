@@ -55,14 +55,17 @@ export const PROTECTED_CARD_NUMBERS = new Set([
   "OP08-118",
 ]);
 
-/** Pseudo-group used in the sync set picker for protected cards whose real set is hidden by a block toggle. */
+/**
+ * Pseudo-group for protected cards: in the import's set picker when a block toggle hides their
+ * real set, and in Remove sets when they're all that's left of it.
+ */
 export const PROTECTED_GROUP_CODE = "PROTECTED";
-export const PROTECTED_GROUP_LABEL = "Protected older cards";
+export const PROTECTED_GROUP_LABEL = "Manga rares from Block 1 and 2";
 
 /** What "Only special sets" keeps when importing rares, by card number. */
 export const SPECIAL_SETS = ["PRB02", "EB01", "EB02", "EB03", "EB05"];
 
-/** The rarities Missing Playables imports, in the order every page lists them. L is a leader. */
+/** The rarities Playset imports, in the order every page lists them. L is a leader. */
 export const TRACKED_RARITIES = ["L", "C", "UC", "R", "SR", "SEC"] as const;
 export type Rarity = (typeof TRACKED_RARITIES)[number];
 
@@ -70,7 +73,7 @@ export type Rarity = (typeof TRACKED_RARITIES)[number];
 export const TREASURE_RARITY = "TR";
 export const PROMO_RARITY = "PR";
 export const DON_RARITY = "DON!!";
-/** The set of promotion cards: P-001 and the like, plus special, event and demo deck versions of cards from other sets. */
+/** The set of promotion cards: P-001 and the like, plus special and demo deck versions of cards from other sets. */
 export const PROMO_SET = "PROMO";
 
 /** Every rarity in data/cards.json. */
@@ -81,7 +84,7 @@ export const donNumber = (productId: number): string => `DON-${productId}`;
 
 export const isDonNumber = (cardNumber: string): boolean => setPrefixFromCardNumber(cardNumber) === "DON";
 
-/** Promos (P-001) and DON!! cards, which aren't part of a set's playsets or Missing Playables imports. */
+/** Promos (P-001) and DON!! cards, which aren't part of a set's playsets or Playset imports. */
 export const isPromoOrDonNumber = (cardNumber: string): boolean =>
   isDonNumber(cardNumber) || setPrefixFromCardNumber(cardNumber) === "P";
 

@@ -160,6 +160,15 @@
   .btn-danger-quiet:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-loss) 14%, transparent);
   }
+  /* Removing things from a toolbar, where btn-danger-quiet would blend in. */
+  .btn-danger-outline {
+    border-color: color-mix(in srgb, var(--color-loss) 45%, transparent);
+    background: color-mix(in srgb, var(--color-loss) 12%, var(--color-surface));
+    color: var(--color-loss);
+  }
+  .btn-danger-outline:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-loss) 24%, var(--color-surface));
+  }
   .btn-icon {
     padding-inline: 0;
     width: 2.25rem;

@@ -14,7 +14,7 @@ import { PlaysetMeter } from "./PlaysetMeter";
 
 const format = (n: number) => n.toLocaleString("en-US");
 
-/** Copies and cost left on the Wishlist and Missing Playables, counted as those pages do. */
+/** Copies and cost left on the Wishlist and Playset, counted as those pages do. */
 function summarizeNeeded(cards: Card[]) {
   const needed = { wishlist: 0, missing: 0, cost: 0, unpriced: 0 };
   for (const card of cards) {
@@ -29,7 +29,7 @@ function summarizeNeeded(cards: Card[]) {
   return needed;
 }
 
-/** What Completed is worth, at the Portfolio's prices so the two agree. */
+/** What Collection is worth, at the Portfolio's prices so the two agree. */
 function summarizeCompleted(cards: Card[], priceOf: (productId: number | null) => number | null) {
   const completed = { value: 0, unpriced: 0 };
   for (const card of cards) {
@@ -88,7 +88,7 @@ export default function StatsPage() {
         />
         <Figure label="Copies owned" value={format(ownedCopies)} detail="every version" tone="text-gain" />
         <Figure
-          label="Completed value"
+          label="Collection value"
           value={completed ? formatMoney(completed.value) : "…"}
           detail={completed ? priceNote(completed.unpriced) : "loading prices"}
           tone="text-gain"
@@ -96,7 +96,7 @@ export default function StatsPage() {
         <Figure
           label="Copies needed"
           value={format(needed.wishlist + needed.missing)}
-          detail={`${format(needed.wishlist)} Wishlist, ${format(needed.missing)} Missing`}
+          detail={`${format(needed.wishlist)} Wishlist, ${format(needed.missing)} Playset`}
         />
         <Figure
           label="Estimated cost to finish"
