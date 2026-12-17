@@ -344,21 +344,6 @@
     }
   }
 
-  /* Filters: a panel down the right side on desktop, the usual sheet on phones. */
-  @media (width >= 40rem) {
-    .dialog-side {
-      margin: 0 0 0 auto;
-      height: 100dvh;
-      max-height: 100dvh;
-      border-width: 0 0 0 1px;
-      border-radius: 0.75rem 0 0 0.75rem;
-      animation: side-in 200ms var(--ease-out);
-    }
-    .dialog-side[data-closing] {
-      animation: side-out 150ms ease-in forwards;
-    }
-  }
-
   /* ---- Pill tabs: the highlight slides to the picked one ---- */
   .pill-tabs {
     position: relative;
@@ -444,16 +429,6 @@
 @keyframes sheet-out {
   to {
     transform: translateY(100%);
-  }
-}
-@keyframes side-in {
-  from {
-    transform: translateX(100%);
-  }
-}
-@keyframes side-out {
-  to {
-    transform: translateX(100%);
   }
 }
 @keyframes fade-in {
