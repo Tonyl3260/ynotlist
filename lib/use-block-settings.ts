@@ -4,19 +4,14 @@ import { useState } from "react";
 import { DEFAULT_BLOCK_SETTINGS, type BlockSettings } from "./blocks";
 import { useProfile } from "./profile-context";
 
-type Place = "catalog" | "import";
-
-/** A page's own choice, and the default from Settings it was made against. */
+/** The choice made when importing, and the default from Settings it was made against. */
 type StoredSettings = BlockSettings & { basis?: BlockSettings };
 
-const STORAGE_KEYS: Record<Place, string> = {
-  catalog: "ynotlist:catalog-blocks",
-  import: "ynotlist:import-blocks",
-};
+const STORAGE_KEY = "ynotlist:import-blocks";
 
-function readStoredSettings(place: Place): StoredSettings | null {
+function readStoredSettings(): StoredSettings | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS[place]);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return { ...DEFAULT_BLOCK_SETTINGS, ...JSON.parse(raw) };
   } catch {
     // Ignore malformed/unavailable storage — fall back to defaults.
@@ -24,10 +19,10 @@ function readStoredSettings(place: Place): StoredSettings | null {
   return null;
 }
 
-/** Makes every page start from the default again, after it's changed in Settings. */
+/** Makes importing start from the default again, after it's changed in Settings. */
 export function clearStoredBlockSettings() {
   try {
-    for (const key of Object.values(STORAGE_KEYS)) localStorage.removeItem(key);
+    localStorage.removeItem(STORAGE_KEY);
   } catch {
     // Storage unavailable, so there was nothing stored.
   }
@@ -37,15 +32,14 @@ export const isSameBlocks = (a: BlockSettings, b: BlockSettings) =>
   a.excludeBlock1 === b.excludeBlock1 && a.excludeBlock2 === b.excludeBlock2;
 
 /**
- * Exclude Block 1/2 setting. Starts from the default in Settings; switching
- * it on a page is remembered in localStorage, separately for Discover
- * and for importing to Missing Playables, until that default changes (on any
- * device). Call this once per page (not inside the toggle button itself) so
- * every consumer on that page re-renders from the same state.
+ * Which blocks importing to Missing Playables leaves out. Starts from the
+ * default in Settings; switching it while importing is remembered in
+ * localStorage until that default changes (on any device). Call this once,
+ * not inside the switches, so everything re-renders from the same state.
  */
-export function useBlockSettings(place: Place) {
+export function useBlockSettings() {
   const { blockDefaults } = useProfile();
-  const [stored, setStored] = useState(() => readStoredSettings(place));
+  const [stored, setStored] = useState(readStoredSettings);
 
   const basis = stored?.basis ?? DEFAULT_BLOCK_SETTINGS;
   const usesStored = stored !== null && (blockDefaults === null || isSameBlocks(basis, blockDefaults));
@@ -55,7 +49,7 @@ export function useBlockSettings(place: Place) {
     const merged = { excludeBlock1, excludeBlock2, ...next, basis: blockDefaults ?? basis };
     setStored(merged);
     try {
-      localStorage.setItem(STORAGE_KEYS[place], JSON.stringify(merged));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
     } catch {
       // Ignore storage write failures (e.g. private browsing) — state
       // still updates for this session.

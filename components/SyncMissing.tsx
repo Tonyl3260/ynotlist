@@ -152,7 +152,7 @@ function SyncDialog({
   onClose: () => void;
   onConfirm: (cards: PlayableCard[]) => void;
 }) {
-  const { excludeBlock1, excludeBlock2, toggleBlock1, toggleBlock2 } = useBlockSettings("import");
+  const { excludeBlock1, excludeBlock2, toggleBlock1, toggleBlock2 } = useBlockSettings();
   const [onlySpecial, setOnlySpecial] = useState(false);
   const available = useMemo(
     () =>

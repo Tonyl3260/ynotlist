@@ -10,7 +10,6 @@ import {
   catalogCards,
   computeOwnedByCardNumber,
   filterCatalog,
-  filterCatalogCardsByBlocks,
   getCanonicalCards,
   getMissingPlayables,
   isAltVersion,
@@ -244,7 +243,7 @@ assert.equal(merge(playable("a", { ...savedSp, id: "a" }))[0][0], lawBase.produc
 console.log("PASS: planBaseMerges leaves one base entry per number and keeps owned copies");
 
 // ============================================================
-// lib/blocks.ts — classifyCardNumberForBlocks / filterCatalogCardsByBlocks
+// lib/blocks.ts — classifyCardNumberForBlocks
 // ============================================================
 
 const BOTH_OFF = { excludeBlock1: false, excludeBlock2: false };
@@ -279,17 +278,6 @@ assert.equal(
 );
 console.log("PASS: classifyCardNumberForBlocks hides/regroups by block + protected status correctly");
 
-// filterCatalogCardsByBlocks: a protected card stays visible in the
-// catalog even with both blocks on; a non-protected one from the same
-// block does not.
-const blockFixtures = [
-  { cardNumber: "OP01-016", name: "Protected", rarity: "SEC" },
-  { cardNumber: "OP01-050", name: "Not protected", rarity: "R" },
-  { cardNumber: "OP09-004", name: "Outside any block", rarity: "R" },
-];
-const visibleWithBothOn = filterCatalogCardsByBlocks(blockFixtures, BOTH_ON).map((c) => c.cardNumber);
-assert.deepEqual(visibleWithBothOn, ["OP01-016", "OP09-004"], "only the protected Block 1 card and the non-block card stay visible");
-console.log("PASS: filterCatalogCardsByBlocks hides non-protected block cards, keeps protected + non-block ones");
 
 // ============================================================
 // lib/catalog.ts — computeOwnedByCardNumber
