@@ -1,0 +1,517 @@
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+  type Unsubscribe,
+  type WriteBatch,
+} from "firebase/firestore";
+import { db } from "./firebase";
+import type { BaseMerge } from "./catalog";
+import { remainingCopies, type Card, type CatalogCard, type NewCardInput, type Section } from "./types";
+
+function cardsCollection(uid: string) {
+  return collection(db, "users", uid, "cards");
+}
+
+function cardDoc(uid: string, cardId: string) {
+  return doc(db, "users", uid, "cards", cardId);
+}
+
+/** Firestore rejects undefined field values, so drop any key set to undefined. */
+function pruneUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const result: Partial<T> = {};
+  for (const key of Object.keys(obj) as (keyof T)[]) {
+    if (obj[key] !== undefined) result[key] = obj[key];
+  }
+  return result;
+}
+
+function buildCardData(input: NewCardInput) {
+  return pruneUndefined({
+    section: input.section,
+    status: input.addAsCompleted ? ("completed" as const) : ("active" as const),
+    imageBase64: input.imageBase64,
+    imageMimeType: input.imageMimeType,
+    imageUrl: input.imageUrl,
+    name: input.name,
+    cardNumber: input.cardNumber,
+    productId: input.productId,
+    printingKey: input.printingKey,
+    notes: input.notes,
+    copiesWanted: input.copiesWanted,
+    copiesAcquired: input.addAsCompleted ? input.copiesWanted : 0,
+    source: input.source,
+    completedAt: input.addAsCompleted ? serverTimestamp() : undefined,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+// Firestore caps a single batch at 500 operations.
+const FIRESTORE_BATCH_LIMIT = 500;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+export function subscribeToCards(
+  uid: string,
+  onChange: (cards: Card[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  const q = query(cardsCollection(uid), orderBy("createdAt", "desc"));
+  // Unchanged cards keep the same object between updates, so memoized tiles
+  // only re-render for the cards that actually changed.
+  const byId = new Map<string, Card>();
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      for (const { type, doc: d } of snapshot.docChanges()) {
+        if (type === "removed") byId.delete(d.id);
+        else byId.set(d.id, { id: d.id, ...d.data() } as Card);
+      }
+      onChange(snapshot.docs.map((d) => byId.get(d.id)!));
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function addCard(uid: string, input: NewCardInput): Promise<string> {
+  const ref = await addDoc(cardsCollection(uid), buildCardData(input));
+  return ref.id;
+}
+
+/**
+ * Adds many cards in Firestore write batches (one round trip per 500,
+ * instead of one per card) — used by Sync's final write step. Batches run
+ * in parallel and are independent: a failed batch doesn't block the
+ * others, so `onProgress` (cumulative cards added so far) can still move
+ * even if one chunk fails.
+ */
+export async function addCardsBatch(
+  uid: string,
+  inputs: NewCardInput[],
+  onProgress?: (addedSoFar: number) => void
+): Promise<number> {
+  let added = 0;
+  await Promise.all(
+    chunk(inputs, FIRESTORE_BATCH_LIMIT).map(async (group) => {
+      const batch = writeBatch(db);
+      for (const input of group) {
+        batch.set(doc(cardsCollection(uid)), buildCardData(input));
+      }
+      try {
+        await batch.commit();
+        added += group.length;
+        onProgress?.(added);
+      } catch {
+        // Skip this chunk and keep going — one bad batch shouldn't block the rest.
+      }
+    })
+  );
+  return added;
+}
+
+/**
+ * Deletes many cards in Firestore write batches (one round trip per 500,
+ * instead of one per card) — used by "Clear sets".
+ */
+export async function deleteCardsBatch(uid: string, cardIds: string[]): Promise<number> {
+  let deleted = 0;
+  await Promise.all(
+    chunk(cardIds, FIRESTORE_BATCH_LIMIT).map(async (group) => {
+      const batch = writeBatch(db);
+      for (const id of group) batch.delete(cardDoc(uid, id));
+      try {
+        await batch.commit();
+        deleted += group.length;
+      } catch {
+        // Skip this chunk and keep going — one bad batch shouldn't block the rest.
+      }
+    })
+  );
+  return deleted;
+}
+
+/** Puts deleted cards back exactly as they were. */
+export async function restoreCardsBatch(uid: string, cards: Card[]): Promise<void> {
+  await Promise.all(
+    chunk(cards, FIRESTORE_BATCH_LIMIT).map((group) => {
+      const batch = writeBatch(db);
+      for (const { id, ...data } of group) batch.set(cardDoc(uid, id), data);
+      return batch.commit();
+    })
+  );
+}
+
+export interface PrintingUpdate {
+  cardId: string;
+  productId?: number;
+  printingKey: string;
+  /** Set only when the card moves to a different printing. */
+  name?: string;
+  imageUrl?: string;
+}
+
+/**
+ * Saves the printings approved in "Review printings". Only touches printing
+ * fields: owned/wanted counts, notes, section and status are left alone.
+ */
+export async function updatePrintingsBatch(uid: string, updates: PrintingUpdate[]): Promise<number> {
+  let updated = 0;
+  await Promise.all(
+    chunk(updates, FIRESTORE_BATCH_LIMIT).map(async (group) => {
+      const batch = writeBatch(db);
+      for (const { cardId, ...fields } of group) {
+        batch.update(cardDoc(uid, cardId), pruneUndefined({ ...fields, updatedAt: serverTimestamp() }));
+      }
+      try {
+        await batch.commit();
+        updated += group.length;
+      } catch {
+        // Skip this chunk and keep going — the caller reports the shortfall.
+      }
+    })
+  );
+  return updated;
+}
+
+/**
+ * Applies approved Missing Playables merges (planBaseMerges): one entry per
+ * number becomes the base printing and the rest are deleted. Each number is
+ * one all-or-nothing write. Returns the merges that were saved.
+ */
+export async function mergeIntoBase(uid: string, merges: BaseMerge[]): Promise<BaseMerge[]> {
+  const results = await Promise.all(
+    merges.map(async (merge) => {
+      const { base, cards, keep, copiesWanted, copiesAcquired, notes } = merge;
+      const batch = writeBatch(db);
+      for (const card of cards) {
+        if (card.id !== keep?.id) batch.delete(cardDoc(uid, card.id));
+      }
+      if (keep) {
+        const isDone = copiesAcquired >= copiesWanted;
+        batch.update(cardDoc(uid, keep.id), {
+          name: base.name,
+          imageUrl: base.imageUrl,
+          imageBase64: deleteField(),
+          imageMimeType: deleteField(),
+          cardImageId: deleteField(),
+          productId: base.productId ?? deleteField(),
+          printingKey: base.printingKey,
+          copiesWanted,
+          copiesAcquired,
+          notes: notes || deleteField(),
+          updatedAt: serverTimestamp(),
+          ...(isDone ? { status: "completed", completedAt: serverTimestamp() } : {}),
+        });
+      }
+      try {
+        await batch.commit();
+        return merge;
+      } catch {
+        // Leave this number as it was — the caller reports the shortfall.
+        return null;
+      }
+    })
+  );
+  return results.filter((m): m is BaseMerge => m !== null);
+}
+
+export interface CardEditInput {
+  section?: Section;
+  name?: string;
+  cardNumber?: string;
+  notes?: string;
+  copiesWanted?: number;
+}
+
+/**
+ * Edits a card's fields. If copiesWanted is part of the patch, it's clamped
+ * so remaining (copiesWanted - copiesAcquired) never drops below 1 — only
+ * "Got one" is allowed to bring remaining to 0.
+ */
+export async function editCard(
+  uid: string,
+  card: Card,
+  patch: CardEditInput
+): Promise<void> {
+  const copiesWanted =
+    patch.copiesWanted !== undefined
+      ? Math.max(card.copiesAcquired + 1, patch.copiesWanted)
+      : undefined;
+  await updateDoc(
+    cardDoc(uid, card.id),
+    pruneUndefined({
+      ...patch,
+      copiesWanted,
+      // A new number means a different card, so its old printing no longer applies.
+      ...(patch.cardNumber !== undefined && patch.cardNumber !== (card.cardNumber ?? "")
+        ? { productId: deleteField(), printingKey: deleteField(), cardImageId: deleteField(), chosenVersion: deleteField() }
+        : {}),
+      updatedAt: serverTimestamp(),
+    })
+  );
+}
+
+export async function deleteCard(uid: string, cardId: string): Promise<void> {
+  await deleteDoc(cardDoc(uid, cardId));
+}
+
+export async function moveCard(uid: string, cardId: string, section: Section): Promise<void> {
+  await updateDoc(cardDoc(uid, cardId), { section, updatedAt: serverTimestamp() });
+}
+
+/** Changes copiesWanted directly; remaining can never drop below 1 via this path. */
+export async function setCopiesWanted(
+  uid: string,
+  card: Card,
+  copiesWanted: number
+): Promise<void> {
+  const next = Math.max(card.copiesAcquired + 1, copiesWanted);
+  await updateDoc(cardDoc(uid, card.id), {
+    copiesWanted: next,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** Puts changed or deleted cards back, and removes one that was created. */
+async function revert(uid: string, changed: Card[], createdId: string | null): Promise<void> {
+  const batch = writeBatch(db);
+  for (const { id, ...data } of changed) batch.set(cardDoc(uid, id), data);
+  if (createdId) batch.delete(cardDoc(uid, createdId));
+  await batch.commit();
+}
+
+/** Lowers what a Missing Playables entry still needs (or raises it, if negative), removing it at 0. */
+function needFewer(batch: WriteBatch, uid: string, missing: Card, amount: number) {
+  const stillNeeded = Math.max(0, remainingCopies(missing) - amount);
+  if (stillNeeded === 0 && missing.copiesAcquired === 0) {
+    batch.delete(cardDoc(uid, missing.id));
+    return;
+  }
+  batch.update(cardDoc(uid, missing.id), {
+    copiesWanted: missing.copiesAcquired + stillNeeded,
+    ...(stillNeeded === 0 ? { status: "completed", completedAt: serverTimestamp() } : {}),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export interface CompletedTarget {
+  /** Entries of the same version already in Completed. They end up as one. */
+  existing: Card[];
+  /** The number's Missing Playables entry, if its need should change. */
+  missing: Card | null;
+  /** How many more copies count toward the playset afterwards. */
+  playsetChange: number;
+  /** Used for a new Completed entry; an existing one keeps its own setting. */
+  excludeFromPlayset: boolean;
+}
+
+/** Adds copies to the first of `existing` and folds any duplicates into it. */
+function addToExisting(batch: WriteBatch, uid: string, existing: Card[], amount: number, notes?: string) {
+  const [keep, ...duplicates] = existing;
+  const copies = existing.reduce((sum, c) => sum + c.copiesAcquired, amount);
+  batch.update(
+    cardDoc(uid, keep.id),
+    pruneUndefined({
+      copiesWanted: copies,
+      copiesAcquired: copies,
+      notes: existing.find((c) => c.notes)?.notes || notes,
+      updatedAt: serverTimestamp(),
+    })
+  );
+  for (const card of duplicates) batch.delete(cardDoc(uid, card.id));
+}
+
+/** Copies a card's art and identity into a new Completed card. */
+function completedCopyOf(card: Omit<NewCardInput, "copiesWanted">, copies: number, excludeFromPlayset: boolean) {
+  const { section, imageBase64, imageMimeType, imageUrl, name, cardNumber, productId, printingKey, source } = card;
+  return {
+    ...buildCardData({
+      section,
+      imageBase64,
+      imageMimeType,
+      imageUrl,
+      name,
+      cardNumber,
+      productId,
+      printingKey,
+      source,
+      copiesWanted: copies,
+      addAsCompleted: true,
+    }),
+    ...(excludeFromPlayset ? { excludeFromPlayset } : {}),
+  };
+}
+
+/**
+ * Moves `amount` copies of a Wishlist or Missing Playables card to
+ * Completed, in one write. What's left stays on the list; a card with
+ * nothing left leaves it. Returns a function that puts everything back.
+ */
+export async function moveToCompleted(
+  uid: string,
+  card: Card,
+  amount: number,
+  { existing, missing, playsetChange, excludeFromPlayset }: CompletedTarget
+): Promise<() => Promise<void>> {
+  const left = Math.max(0, remainingCopies(card) - amount);
+  // Older cards can have copies recorded on the list entry itself.
+  const moved = card.copiesAcquired + amount;
+  const batch = writeBatch(db);
+  const changed: Card[] = [card];
+  let createdId: string | null = null;
+
+  if (existing.length > 0) {
+    changed.push(...existing);
+    addToExisting(batch, uid, existing, moved, card.notes);
+  } else if (left > 0) {
+    const ref = doc(cardsCollection(uid));
+    createdId = ref.id;
+    batch.set(ref, completedCopyOf(card, moved, excludeFromPlayset));
+  }
+
+  if (left > 0) {
+    batch.update(cardDoc(uid, card.id), { copiesWanted: left, copiesAcquired: 0, updatedAt: serverTimestamp() });
+  } else if (existing.length > 0) {
+    batch.delete(cardDoc(uid, card.id));
+  } else {
+    batch.update(cardDoc(uid, card.id), {
+      status: "completed",
+      copiesWanted: moved,
+      copiesAcquired: moved,
+      chosenVersion: deleteField(),
+      ...(excludeFromPlayset ? { excludeFromPlayset } : {}),
+      completedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  if (missing && playsetChange !== 0) {
+    changed.push(missing);
+    needFewer(batch, uid, missing, playsetChange);
+  }
+  await batch.commit();
+  return () => revert(uid, changed, createdId);
+}
+
+/** Adds owned copies of a catalog version straight to Completed. */
+export async function addVersionToCompleted(
+  uid: string,
+  version: CatalogCard,
+  amount: number,
+  { existing, missing, playsetChange, excludeFromPlayset }: CompletedTarget
+): Promise<void> {
+  const batch = writeBatch(db);
+  if (existing.length > 0) {
+    addToExisting(batch, uid, existing, amount);
+  } else {
+    const { name, cardNumber, imageUrl, printingKey } = version;
+    const card = {
+      section: "aa_wishlist" as const,
+      name,
+      cardNumber,
+      imageUrl,
+      printingKey,
+      productId: version.productId ?? undefined,
+    };
+    batch.set(doc(cardsCollection(uid)), completedCopyOf(card, amount, excludeFromPlayset));
+  }
+  if (missing && playsetChange !== 0) needFewer(batch, uid, missing, playsetChange);
+  await batch.commit();
+}
+
+/** Switches a Missing Playables card to another version of the same number. Counts stay the same. */
+export async function chooseVersion(uid: string, card: Card, to: CatalogCard, isBase: boolean): Promise<void> {
+  await updateDoc(cardDoc(uid, card.id), {
+    name: to.name,
+    imageUrl: to.imageUrl,
+    imageBase64: deleteField(),
+    imageMimeType: deleteField(),
+    cardImageId: deleteField(),
+    productId: to.productId ?? deleteField(),
+    printingKey: to.printingKey,
+    // Stops "Review list" from offering to turn it back into the base.
+    chosenVersion: isBase ? deleteField() : true,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** Sets whether a Completed card's copies count toward the playset. */
+export async function setExcludedFromPlayset(uid: string, card: Card, excluded: boolean): Promise<void> {
+  await updateDoc(cardDoc(uid, card.id), {
+    excludeFromPlayset: excluded ? true : deleteField(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Sets a Completed card's owned count directly (uncapped — can exceed 4),
+ * or deletes it if set to 0. Used by both the +/- buttons and direct
+ * keyboard entry on the owned-count badge.
+ */
+export async function setCompletedCount(uid: string, card: Card, newCount: number): Promise<void> {
+  if (newCount <= 0) {
+    await deleteCard(uid, card.id);
+    return;
+  }
+  await updateDoc(cardDoc(uid, card.id), {
+    copiesWanted: newCount,
+    copiesAcquired: newCount,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Keeps a Missing Playables entry in sync with how many copies of a card
+ * are owned in Completed: wants max(0, target - ownedInCompleted), never
+ * more — so it's absent entirely once Completed reaches the target, and
+ * never overshoots from repeated +/- clicks. Called after every Completed
+ * owned-count change. Returns a function that puts Missing Playables back.
+ */
+export async function reconcileMissingForCompletedCount(
+  uid: string,
+  source: Pick<Card, "imageBase64" | "imageMimeType" | "imageUrl" | "name" | "cardNumber" | "productId" | "printingKey">,
+  ownedInCompleted: number,
+  existingMissing: Card | null,
+  target: number
+): Promise<() => Promise<void>> {
+  const desired = Math.max(0, target - ownedInCompleted);
+  if (desired === 0) {
+    if (!existingMissing) return async () => {};
+    await deleteCard(uid, existingMissing.id);
+    return () => restoreCardsBatch(uid, [existingMissing]);
+  }
+  if (existingMissing) {
+    if (existingMissing.copiesWanted === desired) return async () => {};
+    await updateDoc(cardDoc(uid, existingMissing.id), {
+      copiesWanted: desired,
+      updatedAt: serverTimestamp(),
+    });
+    return () => restoreCardsBatch(uid, [existingMissing]);
+  }
+  const createdId = await addCard(uid, {
+    section: "playables",
+    imageBase64: source.imageBase64,
+    imageMimeType: source.imageMimeType,
+    imageUrl: source.imageUrl,
+    name: source.name,
+    cardNumber: source.cardNumber,
+    productId: source.productId,
+    printingKey: source.printingKey,
+    copiesWanted: desired,
+  });
+  return () => deleteCard(uid, createdId);
+}
+

@@ -1,0 +1,57 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { CollectionProvider } from "@/lib/collection-context";
+import { ProfileProvider } from "@/lib/profile-context";
+import { watchTheme } from "@/lib/theme";
+import { ToastProvider } from "@/lib/toast-context";
+import { AppNav } from "./AppNav";
+import { CardFormProvider } from "./CardFormProvider";
+import { Loader } from "./Loader";
+import { SharePublisher } from "./SharePublisher";
+import { SignIn } from "./SignIn";
+
+/** Auth, data and navigation shared by every page, so moving between them keeps it all in place. */
+function Gate({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return <Loader />;
+  if (!user) return <SignIn />;
+  return (
+    <ProfileProvider key={user.uid} uid={user.uid}>
+      <CollectionProvider uid={user.uid}>
+        <SharePublisher />
+        <CardFormProvider>
+          <a
+            href="#main"
+            className="btn btn-primary fixed left-3 top-2 z-50 -translate-y-16 focus:translate-y-0"
+          >
+            Skip to cards
+          </a>
+          <AppNav />
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[110rem] flex-1 px-3 pb-24 outline-none sm:px-6 sm:pb-12 lg:px-8"
+          >
+            {children}
+          </main>
+        </CardFormProvider>
+      </CollectionProvider>
+    </ProfileProvider>
+  );
+}
+
+export default function AppFrame({ children }: { children: ReactNode }) {
+  useEffect(watchTheme, []);
+  // Sharing links work without signing in.
+  const isPublic = usePathname() === "/share";
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        {isPublic ? children : <Gate>{children}</Gate>}
+      </ToastProvider>
+    </AuthProvider>
+  );
+}

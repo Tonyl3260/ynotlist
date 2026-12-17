@@ -1,0 +1,150 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Floating } from "./Floating";
+import { Icon } from "./icons";
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  /** Shown before the label, e.g. a color dot. */
+  mark?: ReactNode;
+}
+
+interface SelectProps {
+  label: string;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  /** Highlights the button when a filter is narrowing the list. */
+  active?: boolean;
+  align?: "start" | "end";
+  className?: string;
+}
+
+/** Dropdown with the usual listbox keys: arrows, Home/End, type to jump, Enter, Esc. */
+export function Select({ label, value, options, onChange, active = false, align, className = "" }: SelectProps) {
+  const id = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const selected = options.find((o) => o.value === value) ?? options[0];
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label}: ${selected?.label}`}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className={`field flex items-center gap-2 text-left hover:bg-raised ${
+          active ? "border-straw! text-straw" : ""
+        } ${className}`}
+      >
+        {selected?.mark}
+        <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
+        <Icon name="chevron" className="h-4 w-4 text-muted" />
+      </button>
+      {open && (
+        <Floating anchorRef={buttonRef} onClose={close} align={align}>
+          <Listbox
+            id={id}
+            label={label}
+            value={value}
+            options={options}
+            onPick={(next) => {
+              setOpen(false);
+              buttonRef.current?.focus();
+              if (next !== null && next !== value) onChange(next);
+            }}
+          />
+        </Floating>
+      )}
+    </>
+  );
+}
+
+function Listbox({
+  id,
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: SelectOption[];
+  /** null = closed without choosing. */
+  onPick: (value: string | null) => void;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      options.findIndex((o) => o.value === value)
+    )
+  );
+  const typed = useRef({ text: "", at: 0 });
+
+  useEffect(() => listRef.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    listRef.current?.children[index]?.scrollIntoView({ block: "nearest" });
+  }, [index]);
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    const last = options.length - 1;
+    if (e.key === "ArrowDown") setIndex((i) => Math.min(last, i + 1));
+    else if (e.key === "ArrowUp") setIndex((i) => Math.max(0, i - 1));
+    else if (e.key === "Home") setIndex(0);
+    else if (e.key === "End") setIndex(last);
+    else if (e.key === "Enter" || e.key === " ") onPick(options[index].value);
+    else if (e.key === "Escape" || e.key === "Tab") onPick(null);
+    else if (e.key.length === 1) {
+      const text = e.timeStamp - typed.current.at < 600 ? typed.current.text + e.key : e.key;
+      typed.current = { text, at: e.timeStamp };
+      const match = options.findIndex((o) => o.label.toLowerCase().startsWith(text.toLowerCase()));
+      if (match >= 0) setIndex(match);
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  return (
+    <ul
+      ref={listRef}
+      role="listbox"
+      tabIndex={-1}
+      aria-label={label}
+      aria-activedescendant={`${id}-${index}`}
+      onKeyDown={handleKeyDown}
+      className="outline-none"
+    >
+      {options.map((o, i) => (
+        <li
+          key={o.value}
+          id={`${id}-${i}`}
+          role="option"
+          aria-selected={o.value === value}
+          onPointerMove={() => setIndex(i)}
+          onClick={() => onPick(o.value)}
+          className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2.5 text-sm touch:min-h-11 ${
+            i === index ? "bg-hover" : ""
+          }`}
+        >
+          {o.mark}
+          <span className="flex-1 whitespace-nowrap">{o.label}</span>
+          <Icon name="check" className={`h-4 w-4 text-straw ${o.value === value ? "" : "invisible"}`} />
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -1,0 +1,35 @@
+{
+  "name": "ynotlist",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "emulators": "firebase emulators:start --project demo-pulllist",
+    "deploy-rules": "firebase deploy --only firestore:rules --project ynotlist",
+    "fetch-cards": "tsx scripts/fetch-cards.ts",
+    "test-catalog": "tsx scripts/test-catalog.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.2",
+    "firebase-tools": "^15.40.0",
+    "playwright": "^1.66.0",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  }
+}
