@@ -11,6 +11,8 @@
  *   hasn't rebuilt since.
  * - Custom User-Agent and at least 100ms between requests, one at a time.
  * - Only request the sets that are needed.
+ * - Asking too fast gets an IP slowed down for 10 minutes, so a refusal stops
+ *   the run (RefusedError) instead of being retried.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { normalizeSetId } from "../lib/excluded-sets";
@@ -20,8 +22,11 @@ const ONE_PIECE = "tcgplayer/68";
 const CACHE_DIR = "data/tcgcsv";
 const USER_AGENT = "OnePieceCardCatalog/1.0.0";
 const REQUEST_GAP_MS = 250;
-/** Archives are a few MB each, so they're spaced further apart. */
-const ARCHIVE_GAP_MS = 2000;
+/**
+ * Archives are a few MB each, so they're spaced much further apart. At 2
+ * seconds, TCGCSV refused more after about 70 of them. This is 50 in 10 minutes.
+ */
+const ARCHIVE_GAP_MS = 12_000;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 interface Group {
@@ -63,9 +68,21 @@ export interface TcgSet {
   priceDate: string;
 }
 
+/** TCGCSV is limiting or blocking requests. Asking again right away only makes it worse. */
+export class RefusedError extends Error {}
+
+function checkRefused(res: Response, what: string) {
+  if (res.status !== 429 && res.status !== 403) return;
+  const wait = res.headers.get("retry-after");
+  throw new RefusedError(
+    `TCGCSV refused ${what}: ${res.status} ${res.statusText}${wait ? ` (retry after: ${wait.slice(0, 40)})` : ""}`
+  );
+}
+
 async function request(path: string): Promise<string> {
   await new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS));
   const res = await fetch(`${BASE_URL}/${path}`, { headers: { "User-Agent": USER_AGENT } });
+  checkRefused(res, path);
   if (!res.ok) throw new Error(`TCGCSV ${path}: ${res.status} ${res.statusText}`);
   return res.text();
 }
@@ -79,6 +96,7 @@ export async function downloadPriceArchive(date: string, path: string): Promise<
   const url = `${BASE_URL}/archive/tcgplayer/prices-${date}.ppmd.7z`;
   const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
   if (res.status === 404) return false;
+  checkRefused(res, `the archive for ${date}`);
   if (!res.ok) throw new Error(`TCGCSV archive ${date}: ${res.status} ${res.statusText}`);
   writeFileSync(path, Buffer.from(await res.arrayBuffer()));
   return true;
@@ -113,6 +131,7 @@ export async function waitForPrices(): Promise<string> {
       }
       problem = `the newest are from ${date}`;
     } catch (err) {
+      if (err instanceof RefusedError) throw err;
       problem = err instanceof Error ? err.message : String(err);
     }
     console.log(`Check ${attempt} of ${WAIT_TRIES}: prices for ${expected} aren't out (${problem})`);

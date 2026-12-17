@@ -118,11 +118,16 @@ from there, so the repository has to be public. The branch only ever holds card
 prices. Daily prices are kept for 90 days, then one per week. Days it missed are
 filled in on the next run.
 
-To fill in past prices, open **Actions > Update prices >
-Run workflow** on GitHub and
-tick the backfill box. It downloads up to 900 MB from TCGCSV's archive, which
-their rules allow once, so only do this one time. If it stops partway, run it
-again and it continues where it left off.
+To fill in past prices, open **Actions > Update prices > Run workflow** on
+GitHub and tick the backfill box. It downloads up to 900 MB from TCGCSV's
+archive, with a pause between files, so it can take half an hour. Their rules
+allow downloading each file once, so days that are saved are never downloaded
+again.
+
+Days whose archive is missing or bad are skipped and listed in
+`prices/skipped-days.json` on the `price-data` branch. If TCGCSV refuses more
+downloads, the run stops and keeps what it has. Wait at least an hour, then run
+it again to continue. The run's page on GitHub shows a summary.
 
 A fork needs its own address in `PRICES_URL` in `lib/use-prices.ts`.
 
