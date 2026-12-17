@@ -16,7 +16,7 @@ const RARITY_NAMES: Record<string, string> = {
   R: "Rare (R)",
 };
 
-/** Takes sets, or one rarity of a set, off Missing Playables: pick, then confirm, then Undo in the toast. */
+/** Takes sets, or one rarity of a set, off Missing Playables: pick, then confirm. */
 export function RemoveSets({ cards }: { cards: Card[] }) {
   const [open, setOpen] = useState(false);
 
@@ -191,7 +191,7 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
     <Modal
       key="confirm"
       title={`Remove ${count}?`}
-      description="They leave Missing Playables only. You can undo right after, or import them again later."
+      description="They leave Missing Playables only. You can import them again later."
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-2">

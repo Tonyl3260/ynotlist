@@ -6,8 +6,8 @@
  * Deep sea-ink surfaces keep the card art the brightest thing on screen.
  * Each signal color has one job:
  *   straw  — actions, the current page, money
- *   sea    — copies you own
- *   ribbon — removing things, and nothing else
+ *   sea    — copies you own, and prices going up
+ *   ribbon — removing things, and prices going down
  */
 @theme {
   --color-ink: #0b1517;
@@ -475,14 +475,6 @@
     opacity: 0.45;
   }
 }
-/* A finished playset: its four pips land one after another. */
-@keyframes pip-land {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

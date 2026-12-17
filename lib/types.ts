@@ -13,6 +13,23 @@ export const SECTIONS: { id: Section; label: string }[] = [
   { id: "playables", label: "Missing Playables" },
 ];
 
+export type Condition = "NM" | "LP" | "MP" | "HP" | "DMG";
+
+export interface HoldingDetails {
+  /** Per copy, in dollars. Absent if not entered; 0 means it was free. */
+  pricePaid?: number;
+  condition?: Condition;
+  /** YYYY-MM-DD */
+  addedOn: string;
+  notes?: string;
+}
+
+/** Some of a Completed card's copies, with their own details. */
+export interface Lot extends HoldingDetails {
+  id: string;
+  quantity: number;
+}
+
 export interface Card {
   id: string;
   section: Section;
@@ -49,6 +66,9 @@ export interface Card {
 
   /** On a Completed alt art or SP: its copies don't count toward the playset. */
   excludeFromPlayset?: boolean;
+  /** On a Completed card: details entered in the Portfolio. Can cover fewer
+   * copies than copiesAcquired, which stays the real count (see lib/lots.ts). */
+  lots?: Lot[];
   /** On a Missing Playables card: the user picked this version over the base one. */
   chosenVersion?: boolean;
 
@@ -126,3 +146,6 @@ export interface CatalogCard {
   printingKey: string;
   isAltArt: boolean;
 }
+
+/** A card the catalog leaves out (e.g. ST15-20), from data/extra-cards.json. Only the Portfolio uses these. */
+export type ExtraCard = Pick<CatalogCard, "cardNumber" | "name" | "set" | "rarity" | "imageUrl"> & { productId: number };

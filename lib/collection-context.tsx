@@ -12,7 +12,7 @@ import {
   moveCard,
   moveToCompleted,
   reconcileMissingForCompletedCount,
-  restoreCardsBatch,
+  saveOwned,
   setCompletedCount,
   setCopiesWanted,
   setExcludedFromPlayset,
@@ -30,9 +30,10 @@ import {
   targetCopies,
   type BaseMerge,
 } from "./catalog";
+import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
-import { remainingCopies, type Card, type CatalogCard, type NewCardInput } from "./types";
+import { remainingCopies, type Card, type CatalogCard, type Lot, type NewCardInput } from "./types";
 import { useCards } from "./use-cards";
 
 export interface ListFilters {
@@ -54,8 +55,20 @@ export interface CardActions {
   addCopies: (card: Card, amount: number) => Promise<void>;
   /** Moves copies recorded on Wishlist cards by an older version of the app to Completed. */
   moveGotCopies: (cards: Card[]) => Promise<void>;
-  /** Adds owned copies of any version to Completed. `excludeIfNew` applies if none are there yet. */
-  addVersion: (version: CatalogCard, amount: number, excludeIfNew: boolean) => Promise<void>;
+  /**
+   * Adds owned copies of any version to Completed. `excludeIfNew` applies if
+   * none are there yet. `lot` and `from` are for the Portfolio: the copies'
+   * details, and the holding they came out of.
+   */
+  addVersion: (
+    version: CatalogCard,
+    amount: number,
+    excludeIfNew: boolean,
+    lot?: Lot,
+    from?: { id: string; left: NewHolding | null }
+  ) => Promise<void>;
+  /** Saves a Completed card's copies with their Portfolio details. `moveTo` puts copies in another portfolio. */
+  saveOwned: (card: Card, copies: number, lots: Lot[], moveTo?: NewHolding) => Promise<void>;
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
   setNeeded: (card: Card, needed: number) => Promise<void>;
   setCompletedCount: (card: Card, count: number) => Promise<void>;
@@ -64,8 +77,6 @@ export interface CardActions {
   /** Tracks another version in Missing Playables. */
   chooseVersion: (card: Card, to: CatalogCard) => Promise<void>;
   remove: (card: Card) => Promise<void>;
-  /** Clears a Completed card's copies right away, with Undo. */
-  removeAllCopies: (card: Card) => Promise<void>;
   removeMany: (cards: Card[]) => Promise<void>;
   moveToWishlist: (cards: Card[]) => Promise<void>;
   /** Applies approved Missing Playables merges. */
@@ -109,7 +120,6 @@ function readExcludeAlts(): boolean {
 const CollectionContext = createContext<CollectionContextValue | undefined>(undefined);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const nameOf = (card: Card) => card.name || "Card";
 
 export function CollectionProvider({ uid, children }: { uid: string; children: ReactNode }) {
   const { cards, loading, error } = useCards(uid);
@@ -196,28 +206,10 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       );
       // A Missing Playables card lowers its own need.
       const missing = isWish ? target.missing : null;
-      const undo = await moveToCompleted(uid, card, amount, { ...target, missing });
-
-      const finished = amount >= remainingCopies(card);
-      const stillNeeded = missing ? Math.max(0, remainingCopies(missing) - target.playsetChange) : 0;
-      showToast({
-        message:
-          (finished ? `${nameOf(card)} moved to Completed.` : `Added ${plural(amount, "copy", "copies")} to Completed.`) +
-          (missing && target.playsetChange > 0
-            ? stillNeeded > 0
-              ? ` Playset needs ${stillNeeded} more.`
-              : " Playset complete."
-            : "") +
-          (isWish && target.excludeFromPlayset ? " Not counted toward the playset." : ""),
-        celebrate: finished,
-        actionLabel: "Undo",
-        onAction: undo,
-      });
+      await moveToCompleted(uid, card, amount, { ...target, missing });
     }
 
     async function moveGotCopies(toMove: Card[]) {
-      const undos: (() => Promise<void>)[] = [];
-      let copies = 0;
       // One at a time, so two cards of the same version end up in one entry.
       for (const card of toMove) {
         const target = completedTarget(
@@ -233,35 +225,26 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
           const shouldNeed = Math.max(0, targetCopies(card.cardNumber) - owned);
           target.playsetChange = Math.max(0, remainingCopies(target.missing) - shouldNeed);
         }
-        undos.push(await moveToCompleted(uid, card, 0, target));
-        copies += card.copiesAcquired;
+        await moveToCompleted(uid, card, 0, target);
       }
-      showToast({
-        message: `Moved ${plural(copies, "copy", "copies")} to Completed.`,
-        actionLabel: "Undo",
-        onAction: async () => {
-          for (const undo of undos.reverse()) await undo();
-        },
-      });
     }
 
-    async function addVersion(version: CatalogCard, amount: number, excludeIfNew: boolean) {
+    const addVersion: CardActions["addVersion"] = async (version, amount, excludeIfNew, lot, from) => {
       const target = completedTarget(
         version.cardNumber,
         (c) => resolveCatalogCard(c) === version,
         amount,
         excludeIfNew
       );
-      // No toast: the popout shows the new count.
-      await addVersionToCompleted(uid, version, amount, target);
-    }
+      await addVersionToCompleted(uid, version, amount, target, lot, from);
+    };
 
     /** `owned` is every Completed copy that counts toward the playset. */
     async function reconcileMissing(
       card: Card,
       newCount: number,
       canCreate = true
-    ): Promise<(() => Promise<void>) | undefined> {
+    ): Promise<void> {
       if (!card.cardNumber) return;
       const existingMissing = findMissing(card.cardNumber);
       // A deck has one leader, so they only go on Missing Playables if the user adds them.
@@ -283,28 +266,13 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
             printingKey: base.printingKey,
           }
         : card;
-      return reconcileMissingForCompletedCount(
+      await reconcileMissingForCompletedCount(
         uid,
         source,
         newCount,
         existingMissing,
         targetCopies(card.cardNumber)
       );
-    }
-
-    /** Deletes a card. Returns a function that puts it and Missing Playables back. */
-    async function remove(card: Card): Promise<() => Promise<void>> {
-      const others = countedOf(card).filter((c) => c.id !== card.id);
-      await deleteCard(uid, card.id);
-      // Those copies aren't owned anymore, so Missing Playables needs them again.
-      const undoMissing =
-        card.status === "completed" && !card.excludeFromPlayset
-          ? await reconcileMissing(card, sumOwned(others))
-          : undefined;
-      return async () => {
-        await restoreCardsBatch(uid, [card]);
-        await undoMissing?.();
-      };
     }
 
     return {
@@ -325,11 +293,6 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
             excludeFromPlayset: false,
           });
         } else await deleteCard(uid, card.id);
-        showToast({
-          message: `${nameOf(card)} removed from ${card.section === "playables" ? "Missing Playables" : "Wishlist"}.`,
-          actionLabel: "Undo",
-          onAction: () => restoreCardsBatch(uid, [card]),
-        });
       },
       async addToMissing(card, copies) {
         await addCard(uid, {
@@ -349,16 +312,18 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         await setCompletedCount(uid, card, count);
         if (!card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others) + count);
       },
-      async remove(card) {
-        await remove(card);
+      async saveOwned(card, copies, lots, moveTo) {
+        const others = countedOf(card).filter((c) => c.id !== card.id);
+        await saveOwned(uid, card, copies, lots, moveTo);
+        if (copies !== card.copiesAcquired && !card.excludeFromPlayset) {
+          await reconcileMissing(card, sumOwned(others) + copies);
+        }
       },
-      async removeAllCopies(card) {
-        const undo = await remove(card);
-        showToast({
-          message: `Removed ${plural(card.copiesAcquired, "copy", "copies")} of ${nameOf(card)}.`,
-          actionLabel: "Undo",
-          onAction: undo,
-        });
+      async remove(card) {
+        const others = countedOf(card).filter((c) => c.id !== card.id);
+        await deleteCard(uid, card.id);
+        // Those copies aren't owned anymore, so Missing Playables needs them again.
+        if (card.status === "completed" && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others));
       },
       async setExcluded(entries, excluded) {
         const [card] = entries;
@@ -369,22 +334,14 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       },
       async chooseVersion(card, to) {
         await chooseVersion(uid, card, to, to === findBasePrinting(card.cardNumber));
-        showToast({
-          message: `Missing Playables now tracks ${to.name}.`,
-          actionLabel: "Undo",
-          onAction: () => restoreCardsBatch(uid, [card]),
-        });
       },
       async removeMany(toRemove) {
         const deleted = await deleteCardsBatch(
           uid,
           toRemove.map((c) => c.id)
         );
-        showToast({
-          message: `Removed ${plural(deleted, "card")} from Missing Playables.`,
-          actionLabel: "Undo",
-          onAction: () => restoreCardsBatch(uid, toRemove),
-        });
+        const failed = toRemove.length - deleted;
+        if (failed > 0) showToast({ message: `${plural(failed, "card")} couldn't be removed. Please try again.` });
       },
       async moveToWishlist(toMove) {
         await Promise.all(toMove.map((c) => moveCard(uid, c.id, "aa_wishlist")));
@@ -392,19 +349,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       async mergeMissing(merges) {
         const saved = await mergeIntoBase(uid, merges);
         const failed = merges.length - saved.length;
-        showToast({
-          message:
-            `Updated ${plural(saved.length, "card")} to the base version.` +
-            (failed > 0 ? ` ${failed} didn't save and stayed as they were.` : ""),
-          ...(saved.length > 0 && {
-            actionLabel: "Undo",
-            onAction: () =>
-              restoreCardsBatch(
-                uid,
-                saved.flatMap((m) => m.cards)
-              ),
-          }),
-        });
+        if (failed > 0) showToast({ message: `${plural(failed, "card")} didn't save and stayed as they were.` });
       },
       async create(input) {
         const version = input.section === "aa_wishlist" ? resolveCatalogCard(input) : null;
@@ -421,13 +366,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         );
         if (deleted === 0) {
           showToast({ message: `Couldn't remove ${card.name}. Please try again.` });
-          return;
         }
-        showToast({
-          message: `Removed ${card.name} from Wishlist.`,
-          actionLabel: "Undo",
-          onAction: () => restoreCardsBatch(uid, entries),
-        });
       },
       async addToWishlist(card, copies) {
         // The second check stops a double click from adding it twice.

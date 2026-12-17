@@ -31,5 +31,11 @@ service cloud.firestore {
     match /users/{uid}/cards/{cardId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    match /users/{uid}/portfolios/{portfolioId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/holdings/{holdingId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
   }
 }

@@ -380,9 +380,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
             },
             onDelete: () => {
               setOpenId(null);
-              // Same as the tile's "Remove all": right away, with Undo.
-              if (openCard.status === "completed") void actions.removeAllCopies(openCard);
-              else setDeleting(openCard);
+              setDeleting(openCard);
             },
           }}
           onClose={() => setOpenId(null)}
@@ -390,8 +388,13 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
       )}
       {deleting && (
         <ConfirmDialog
-          title="Delete this card?"
-          message={`${deleting.name || "This card"} will be deleted from ${TITLES[tab].title}. This can't be undone.`}
+          title={deleting.status === "completed" ? "Remove all copies?" : "Delete this card?"}
+          message={
+            deleting.status === "completed"
+              ? `Every copy of ${deleting.name || "this card"} will be removed from Completed. This can't be undone.`
+              : `${deleting.name || "This card"} will be deleted from ${TITLES[tab].title}. This can't be undone.`
+          }
+          confirmLabel={deleting.status === "completed" ? "Remove all" : "Delete"}
           onConfirm={() => {
             setDeleting(null);
             void actions.remove(deleting);
