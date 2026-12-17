@@ -15,6 +15,10 @@
  * weekly back to February 8, 2024. Their rules allow downloading each
  * archive once, so dates that are already saved are skipped, and progress is
  * saved after each one. Needs 7-Zip (`7z`).
+ *
+ * An archive day that's missing or bad is skipped, and remembered in
+ * skipped-days.json so it isn't downloaded again. If TCGCSV refuses requests,
+ * the run stops and keeps what it saved. Every run ends with a summary.
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -37,6 +41,7 @@ import {
   isSingleCard,
   loadTcgSets,
   lowestMarketPrice,
+  RefusedError,
   waitForPrices,
   type Price,
   type TcgSet,
@@ -47,6 +52,12 @@ const ONE_PIECE_CATEGORY = "68";
 const EMPTY: SetPrices = { dates: [], prices: {} };
 /** How far back each run looks for missed days. A longer outage is filled from where it began. */
 const MISSED_DAYS = 14;
+/** Dates and reasons only. Delete a line from it to try that day again. */
+const SKIPPED_FILE = "skipped-days.json";
+/** A newer archive may just not be out yet, so it isn't remembered as missing. */
+const ARCHIVE_DELAY_DAYS = 3;
+/** Failed downloads in a row before the run stops: then it's the site or the network, not one day. */
+const MAX_FAILURES = 3;
 
 const folder = process.argv[2];
 if (!folder || folder.startsWith("--")) throw new Error("Usage: tsx scripts/update-prices.ts <folder> [--backfill]");
@@ -55,12 +66,26 @@ const backfill = process.argv.includes("--backfill");
 const files = new Map<string, SetPrices>();
 mkdirSync(folder, { recursive: true });
 for (const name of readdirSync(folder)) {
-  if (name.endsWith(".json") && name !== "latest.json") {
+  if (name.endsWith(".json") && name !== "latest.json" && name !== SKIPPED_FILE) {
     files.set(name.slice(0, -".json".length), JSON.parse(readFileSync(join(folder, name), "utf8")));
   }
 }
 
+/** Date -> why its archive can't be used. Archives never change, so there's no point in trying again. */
+const skippedPath = join(folder, SKIPPED_FILE);
+const skipped: Record<string, string> = existsSync(skippedPath) ? JSON.parse(readFileSync(skippedPath, "utf8")) : {};
+
+/** For the summary at the end. */
+const savedNow: string[] = [];
+const skippedNow: { date: string; reason: string }[] = [];
+let stopReason = "";
+
 const savedDates = () => new Set([...files.values()].flatMap((f) => f.dates));
+
+/** One archive didn't download, e.g. a server error. */
+class DownloadError extends Error {}
+/** There's no point in trying more archives in this run. */
+class StopError extends Error {}
 
 type DayPrices = Map<string, Map<number, number>>;
 
@@ -96,14 +121,17 @@ function savedOn(date: string): { count: number; sets: string[] } {
   return { count, sets };
 }
 
+/** A day whose prices can't be used. Nothing from it is saved. */
+class BadDayError extends Error {}
+
 /**
- * Stops before anything is saved if a day looks incomplete, judged by the
+ * Throws before anything is saved if a day looks incomplete, judged by the
  * closest day that's already there. Old archives (`isOld`) can hold far
  * fewer cards, since most sets weren't out yet.
  */
 function checkComplete(date: string, day: DayPrices, isOld = false) {
   const fail = (reason: string) => {
-    throw new Error(`The prices for ${date} look incomplete: ${reason}. They weren't saved, and the old data was kept.`);
+    throw new BadDayError(`its prices look incomplete: ${reason}`);
   };
   const count = countPrices(day);
   if (count === 0) fail("no card has one");
@@ -120,10 +148,17 @@ function checkComplete(date: string, day: DayPrices, isOld = false) {
 function store(date: string, day: DayPrices) {
   for (const [code, cents] of day) files.set(code, withDate(files.get(code) ?? EMPTY, date, cents));
   save();
+  savedNow.push(date);
   console.log(`${date}: saved ${countPrices(day)} prices in ${day.size} sets`);
 }
 
 let reported = false;
+
+/** Tells the workflow there's something to publish, even if a later step fails. */
+function reportChange() {
+  if (!reported && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "changed=true\n");
+  reported = true;
+}
 
 function save() {
   const all = [...savedDates()].sort();
@@ -137,9 +172,18 @@ function save() {
     writeFileSync(join(folder, `${code}.json`), JSON.stringify(thinned));
   }
   writeFileSync(join(folder, "latest.json"), JSON.stringify(combined));
-  // Tells the workflow there's something to publish, even if a later step fails.
-  if (!reported && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "changed=true\n");
-  reported = true;
+  reportChange();
+}
+
+/** Null if the file isn't a list of prices. */
+function readRows(path: string): Price[] | null {
+  try {
+    const body = JSON.parse(readFileSync(path, "utf8"));
+    const rows = Array.isArray(body) ? body : body.results;
+    return Array.isArray(rows) ? rows : null;
+  } catch {
+    return null;
+  }
 }
 
 /** One Piece prices from one day's archive, by TCGplayer group. Null if there's no archive for that day. */
@@ -147,7 +191,11 @@ async function readArchive(date: string): Promise<Map<string, Price[]> | null> {
   const temp = mkdtempSync(join(tmpdir(), "ynotlist-prices-"));
   try {
     const archive = join(temp, "prices.7z");
-    if (!(await downloadPriceArchive(date, archive))) return null;
+    const isFound = await downloadPriceArchive(date, archive).catch((err) => {
+      if (err instanceof RefusedError) throw err;
+      throw new DownloadError(`its download failed: ${err instanceof Error ? err.message : err}`);
+    });
+    if (!isFound) return null;
     const out = join(temp, "out");
     const { status, error, stderr } = spawnSync(
       "7z",
@@ -155,14 +203,13 @@ async function readArchive(date: string): Promise<Map<string, Price[]> | null> {
       { encoding: "utf8" }
     );
     if (error) throw new Error(`7-Zip didn't start. Is 7z installed? ${error.message}`);
-    if (status !== 0) throw new Error(`7-Zip failed on ${date}: ${stderr}`);
+    if (status !== 0) throw new BadDayError(`its archive can't be opened: ${stderr.trim().split("\n")[0].slice(0, 120)}`);
     const category = join(out, date, ONE_PIECE_CATEGORY);
-    if (!existsSync(category)) throw new Error(`The archive for ${date} has no One Piece folder`);
+    if (!existsSync(category)) throw new BadDayError("its archive has no One Piece prices");
     const byGroup = new Map<string, Price[]>();
     for (const group of readdirSync(category)) {
-      const body = JSON.parse(readFileSync(join(category, group, "prices"), "utf8"));
-      const rows = Array.isArray(body) ? body : body.results;
-      if (!Array.isArray(rows)) throw new Error(`The archive for ${date} isn't in the expected format`);
+      const rows = readRows(join(category, group, "prices"));
+      if (!rows) throw new BadDayError("its archive isn't in the expected format");
       byGroup.set(group, rows);
     }
     return byGroup;
@@ -171,17 +218,59 @@ async function readArchive(date: string): Promise<Map<string, Price[]> | null> {
   }
 }
 
-/** Saves one past day. False if TCGCSV has no archive for it. */
+function skip(date: string, reason: string, remember: boolean) {
+  console.log(`${date}: skipped, ${reason}`);
+  skippedNow.push({ date, reason });
+  if (!remember) return;
+  skipped[date] = reason;
+  const sorted = Object.fromEntries(Object.entries(skipped).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(skippedPath, JSON.stringify(sorted, null, 2));
+  reportChange();
+}
+
+let failuresInARow = 0;
+
+/**
+ * Saves one past day, or skips it if its archive is missing or bad. Throws
+ * only if the rest can't be downloaded either. True if it was saved.
+ */
 async function addFromArchive(sets: TcgSet[], date: string, isOld: boolean): Promise<boolean> {
-  const byGroup = await readArchive(date);
-  if (!byGroup) {
-    console.log(`${date}: TCGCSV has no archive for this day`);
+  if (skipped[date]) return false;
+  let byGroup: Map<string, Price[]> | null;
+  try {
+    byGroup = await readArchive(date);
+    failuresInARow = 0;
+    if (!byGroup) {
+      const isFinal = date <= addDays(new Date().toISOString().slice(0, 10), -ARCHIVE_DELAY_DAYS);
+      skip(date, "TCGCSV has no archive for it", isFinal);
+      return false;
+    }
+    const day = collect(sets, (set) => byGroup!.get(String(set.groupId)) ?? []);
+    checkComplete(date, day, isOld);
+    store(date, day);
+    return true;
+  } catch (err) {
+    if (err instanceof BadDayError) {
+      failuresInARow = 0;
+      skip(date, err.message, true);
+      return false;
+    }
+    if (!(err instanceof DownloadError)) throw err;
+    // Could work next time, so it isn't remembered.
+    skip(date, err.message, false);
+    if (++failuresInARow >= MAX_FAILURES) throw new StopError(`${MAX_FAILURES} downloads in a row failed`);
     return false;
   }
-  const day = collect(sets, (set) => byGroup.get(String(set.groupId)) ?? []);
-  checkComplete(date, day, isOld);
-  store(date, day);
-  return true;
+}
+
+/** Everything from the archive, until it's done or TCGCSV can't be reached. What's saved by then is kept. */
+async function addPastDays(work: () => Promise<void>) {
+  try {
+    await work();
+  } catch (err) {
+    if (!(err instanceof RefusedError || err instanceof StopError)) throw err;
+    stopReason = err.message;
+  }
 }
 
 async function backfillFrom(sets: TcgSet[], latest: string) {
@@ -195,7 +284,7 @@ async function backfillFrom(sets: TcgSet[], latest: string) {
   const savedWeeks = new Set([...saved].map(weekOf));
   for (let week = weekOf(dailyFrom); week >= weekOf(FIRST_ARCHIVE); week--) {
     if (savedWeeks.has(week)) continue;
-    // The first day of the week, or the next one if that archive doesn't exist.
+    // The first day of the week, or the next one if that archive is missing or bad.
     for (let day = week * 7; day < week * 7 + 3; day++) {
       const date = dateOfDay(day);
       if (date < FIRST_ARCHIVE) continue;
@@ -215,7 +304,7 @@ async function main() {
     const lookBack = newest < addDays(latest, -MISSED_DAYS) ? newest : addDays(latest, -MISSED_DAYS);
     // Not before the first saved day, or past what's kept daily.
     const start = [before[0], addDays(latest, 1 - DAILY_DAYS), lookBack].sort().at(-1)!;
-    for (let date = start; date < latest; date = addDays(date, 1)) if (!before.includes(date)) missed.push(date);
+    for (let date = start; date < latest; date = addDays(date, 1)) if (!before.includes(date) && !skipped[date]) missed.push(date);
   }
   if (before.includes(latest) && missed.length === 0 && !backfill) {
     console.log(`Prices for ${latest} are already saved: ${summary(latest)}. Nothing to do.`);
@@ -229,9 +318,39 @@ async function main() {
     store(latest, day);
   }
   // Today's are safe by now, so a bad archive can't hold them up.
-  for (const date of missed) await addFromArchive(sets, date, false);
-  if (backfill) await backfillFrom(sets, latest);
-  console.log(`Done. ${latest} has ${summary(latest)}; ${savedDates().size} dates are saved in all.`);
+  await addPastDays(async () => {
+    for (const date of missed) await addFromArchive(sets, date, false);
+    if (backfill) await backfillFrom(sets, latest);
+  });
+}
+
+/** Days saved, days skipped and why, and the oldest date. In the log, and on the run's page on GitHub. */
+function printSummary() {
+  const all = [...savedDates()].sort();
+  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  const known = Object.keys(skipped).length - skippedNow.filter((s) => skipped[s.date]).length;
+  const lines = [
+    `Saved in this run: ${days(savedNow.length)}`,
+    `Skipped in this run: ${days(skippedNow.length)}`,
+    ...skippedNow.map(({ date, reason }) => `  - ${date}: ${reason}${skipped[date] ? "" : " (will be tried again)"}`),
+    `Skipped before and not downloaded again: ${days(known)}`,
+    `Oldest date saved: ${all[0] ?? "none"}`,
+    `Newest date saved: ${all.at(-1) ?? "none"}`,
+    `Saved in all: ${days(all.length)}`,
+  ];
+  if (stopReason) {
+    lines.unshift(
+      `STOPPED EARLY: ${stopReason}. Everything saved so far is kept. ` +
+        "Wait at least an hour, then run it again and it continues from here."
+    );
+  }
+  console.log(`\nSummary\n${lines.join("\n")}`);
+  if (!process.env.GITHUB_ACTIONS) return;
+  if (stopReason) console.log(`::warning::${lines[0]}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const list = lines.map((l) => (l.startsWith("  ") ? l : `- ${l}`)).join("\n");
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Card prices\n\n${list}\n`);
+  }
 }
 
 function summary(date: string): string {
@@ -239,9 +358,12 @@ function summary(date: string): string {
   return `${count} prices in ${sets.length} sets`;
 }
 
-main().catch((err) => {
+main().then(printSummary, (err) => {
   console.error(err);
+  printSummary();
   // Shown at the top of the run on GitHub.
-  if (process.env.GITHUB_ACTIONS) console.log(`::error::${err instanceof Error ? err.message : err}`);
+  const message = err instanceof Error ? err.message : String(err);
+  const notSaved = err instanceof BadDayError ? "Today's prices weren't saved: " : "";
+  if (process.env.GITHUB_ACTIONS) console.log(`::error::${notSaved}${message}`);
   process.exit(1);
 });
