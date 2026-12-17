@@ -7,7 +7,7 @@
  *   text, color, cost, power, counter, attribute, subtypes. Its version
  *   names, prices and image IDs are unreliable and never used.
  *
- * Keeps leaders (L), C, UC, R, SR, SEC, promos (PR) and DON!! cards, and drops ST15-20 (isTrackedCard in lib/blocks.ts).
+ * Keeps leaders (L), C, UC, R, SR, SEC, promos (PR) and DON!! cards (isTrackedCard in lib/blocks.ts).
  *
  * Cards left out of the catalog go to data/extra-cards.json, so the
  * Portfolio can still hold them.
@@ -30,9 +30,7 @@ import { listPrintings, loadTcgSets, type Details } from "./tcgcsv";
 
 const RARITIES = [...CARD_RARITIES];
 
-// Block 1 + Block 2 sets are all kept — only ST15-20 are excluded here,
-// permanently, regardless of the Block 1/2 switches (display only, in
-// lib/blocks.ts).
+// Every set is kept. The Block 1/2 switches (lib/blocks.ts) only change what's shown.
 
 const SET_CARDS_URL = "https://optcgapi.com/api/allSetCards/";
 const ST_CARDS_URL = "https://optcgapi.com/api/allSTCards/";

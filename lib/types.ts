@@ -149,5 +149,5 @@ export interface CatalogCard {
   isLeader?: boolean;
 }
 
-/** A card the catalog leaves out (e.g. ST15-20), from data/extra-cards.json. Only the Portfolio uses these. */
+/** A card the catalog leaves out (a rarity it doesn't track), from data/extra-cards.json. Only the Portfolio uses these. */
 export type ExtraCard = Pick<CatalogCard, "cardNumber" | "name" | "set" | "rarity" | "imageUrl"> & { productId: number };

@@ -95,7 +95,8 @@ function collect(sets: TcgSet[], rowsOf: (set: TcgSet) => Price[]): DayPrices {
   for (const set of sets) {
     const rows = new Map<number, Price[]>();
     for (const row of rowsOf(set)) rows.set(row.productId, [...(rows.get(row.productId) ?? []), row]);
-    const cents = new Map<number, number>();
+    // Several groups share the promo set.
+    const cents = day.get(set.code) ?? new Map<number, number>();
     for (const product of set.products) {
       if (!isSingleCard(product)) continue;
       const price = lowestMarketPrice(rows.get(product.productId) ?? []);
