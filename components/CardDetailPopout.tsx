@@ -123,20 +123,20 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
                 <p className="mt-1 text-xs text-muted">Add a card number to get a link</p>
               </div>
             )}
-            {printing?.productId && (
+          </div>
+
+          {printing?.productId && (
+            <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => setShowPrices(true)} className="btn btn-quiet">
                 <Icon name="chart" className="h-4 w-4 text-muted" />
                 View price history
               </button>
-            )}
-          </div>
-
-          {printing?.productId && (
-            <MarketWatch
-              key={printing.productId}
-              card={{ ...printing, productId: printing.productId }}
-              catalogPrice={printing.marketPrice}
-            />
+              <MarketWatch
+                key={printing.productId}
+                card={{ ...printing, productId: printing.productId }}
+                catalogPrice={printing.marketPrice}
+              />
+            </div>
           )}
 
           {printing && note?.(printing)}

@@ -1,4 +1,4 @@
-import { colorsOf } from "@/lib/decks";
+import { colorsOf } from "@/lib/catalog";
 import type { CatalogCard } from "@/lib/types";
 import { ColorDot } from "../ColorDot";
 

@@ -92,7 +92,7 @@ function WatchForm({
           setError(`It's already below that, at ${formatMoney(price)}. Enter ${formatMoney(price)} or less.`);
         } else onSave(below);
       }}
-      className="rounded-lg border border-line p-3 text-sm"
+      className="w-full rounded-lg border border-line p-3 text-sm"
     >
       <label className="font-semibold">
         Notify me when it drops below ($)

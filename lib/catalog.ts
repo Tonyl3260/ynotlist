@@ -33,7 +33,12 @@ function uniqueSorted(values: (string | null)[]): string[] {
 
 export const catalogSets = uniqueSorted(catalogCards.map((c) => c.set));
 export const catalogRarities: string[] = TRACKED_RARITIES.filter((r) => catalogCards.some((c) => c.rarity === r));
-export const catalogColors = uniqueSorted(catalogCards.map((c) => c.color));
+
+/** A card's colors. Only leaders can have two, saved as "Black Yellow". */
+export const colorsOf = (card: CatalogCard | null): string[] => card?.color?.split(" ").filter(Boolean) ?? [];
+
+/** The six single colors. A two-color leader is found under both of its colors. */
+export const catalogColors = uniqueSorted(catalogCards.flatMap(colorsOf));
 
 /**
  * Individual subtype tokens split out of the raw "A / B" subTypes string,
@@ -68,7 +73,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
   return cards.filter((c) => {
     if (filters.rarity && c.rarity !== filters.rarity) return false;
     if (filters.set && c.set !== filters.set) return false;
-    if (filters.color && c.color !== filters.color) return false;
+    if (filters.color && !colorsOf(c).includes(filters.color)) return false;
     if (filters.subTypes.length > 0) {
       const cardSubTypes = splitSubTypes(c.subTypes);
       if (!filters.subTypes.some((st) => cardSubTypes.includes(st))) return false;

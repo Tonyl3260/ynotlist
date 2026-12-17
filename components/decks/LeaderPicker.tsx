@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { colorsOf, deckLeaders } from "@/lib/decks";
+import { colorsOf } from "@/lib/catalog";
+import { deckLeaders } from "@/lib/decks";
 import type { CatalogCard } from "@/lib/types";
 import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { COLOR_HEX, ColorDot } from "../ColorDot";

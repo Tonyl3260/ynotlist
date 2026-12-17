@@ -5,6 +5,7 @@ import { updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
 import {
   catalogCardId,
   catalogRarities,
+  colorsOf,
   computeOwnedByCardNumber,
   isAltVersion,
   planBaseMerges,
@@ -111,7 +112,7 @@ export default function CollectionPage({ tab }: { tab: Tab }) {
         !!match &&
         (!filters.rarity || match.rarity === filters.rarity) &&
         (!filters.set || match.set === filters.set) &&
-        (!filters.color || match.color === filters.color)
+        (!filters.color || colorsOf(match).includes(filters.color))
       );
     });
     return sortCards(filtered, sort, (c) => resolveCatalogCard(c)?.marketPrice ?? null);
