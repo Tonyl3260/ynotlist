@@ -1,9 +1,7 @@
 /**
  * "Block" grouping for the Exclude Block 1 / Exclude Block 2 toggles.
  * Display-time only — never changes saved cards, owned counts, or what
- * scripts/fetch-cards.ts writes to data/cards.json (ST15-20 are the only
- * permanently-excluded range, handled separately via
- * isAlwaysExcludedCardNumber, not togglable). Matched by card-number
+ * scripts/fetch-cards.ts writes to data/cards.json. Matched by card-number
  * prefix (not release set) so reprints are caught consistently, same
  * convention as lib/excluded-sets.ts.
  */
@@ -40,9 +38,6 @@ export const BLOCK_2_SETS = [
 export const BLOCK_1_TEXT = "OP01–OP04, ST01–ST09";
 export const BLOCK_2_TEXT = "OP05–OP08, EB01, ST10–ST14";
 
-/** Permanently excluded at catalog-generation time — not part of either block, not togglable. */
-export const ALWAYS_EXCLUDED_SETS = Array.from({ length: 6 }, (_, i) => `ST${String(i + 15).padStart(2, "0")}`); // ST15-ST20
-
 /** Never hidden by either block toggle, in any printing (including alt art). */
 export const PROTECTED_CARD_NUMBERS = new Set([
   "OP01-016",
@@ -75,7 +70,7 @@ export type Rarity = (typeof TRACKED_RARITIES)[number];
 export const TREASURE_RARITY = "TR";
 export const PROMO_RARITY = "PR";
 export const DON_RARITY = "DON!!";
-/** The set of TCGplayer's promotion cards: P-001 and the like, plus special versions of cards from other sets. */
+/** The set of promotion cards: P-001 and the like, plus special, event and demo deck versions of cards from other sets. */
 export const PROMO_SET = "PROMO";
 
 /** Every rarity in data/cards.json. */
@@ -90,25 +85,19 @@ export const isDonNumber = (cardNumber: string): boolean => setPrefixFromCardNum
 export const isPromoOrDonNumber = (cardNumber: string): boolean =>
   isDonNumber(cardNumber) || setPrefixFromCardNumber(cardNumber) === "P";
 
-/** True if a card belongs in data/cards.json: one of its rarities, and not ST15-20. */
-export function isTrackedCard(card: { cardNumber: string; rarity: string }): boolean {
-  return CARD_RARITIES.includes(card.rarity) && !isAlwaysExcludedCardNumber(card.cardNumber);
+/** True if a card belongs in data/cards.json: it has one of its rarities. */
+export function isTrackedCard(card: { rarity: string }): boolean {
+  return CARD_RARITIES.includes(card.rarity);
 }
 
 const block1Set = new Set(BLOCK_1_SETS.map(normalizeSetId));
 const block2Set = new Set(BLOCK_2_SETS.map(normalizeSetId));
-const alwaysExcludedSet = new Set(ALWAYS_EXCLUDED_SETS.map(normalizeSetId));
 
 export function blockForSetCode(setCode: string): Block | null {
   const normalized = normalizeSetId(setCode);
   if (block1Set.has(normalized)) return "block1";
   if (block2Set.has(normalized)) return "block2";
   return null;
-}
-
-/** True if this card number's set prefix is ST15-20 — always excluded, regardless of block settings. */
-export function isAlwaysExcludedCardNumber(cardNumber: string): boolean {
-  return alwaysExcludedSet.has(setPrefixFromCardNumber(cardNumber));
 }
 
 export function isProtectedCardNumber(cardNumber: string): boolean {

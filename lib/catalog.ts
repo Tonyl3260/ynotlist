@@ -1,11 +1,13 @@
 import cardsData from "@/data/cards.json";
 import {
   CARD_RARITIES,
+  DON_RARITY,
   classifyCardNumberForBlocks,
   isDonNumber,
   isPromoOrDonNumber,
   PROTECTED_GROUP_CODE,
   PROTECTED_GROUP_LABEL,
+  PROMO_RARITY,
   PROMO_SET,
   type BlockSettings,
 } from "./blocks";
@@ -72,6 +74,12 @@ export interface CatalogFilters {
 
 export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: "", set: "", color: "", subTypes: [] };
 
+/** Extra words the search finds a card by: its set written like TCGplayer's titles, so a pasted one works, and its kind. */
+function searchWords(c: CatalogCard): string {
+  const kind = c.rarity === DON_RARITY ? "dons!!" : c.rarity === PROMO_RARITY ? "promos" : "";
+  return `${c.set}: ${c.setName} (${c.set}) ${kind}`;
+}
+
 export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
   const matches = cardSearch(filters.query);
   return cards.filter((c) => {
@@ -82,7 +90,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
       const cardSubTypes = splitSubTypes(c.subTypes);
       if (!filters.subTypes.some((st) => cardSubTypes.includes(st))) return false;
     }
-    return matches(c.name, c.cardNumber, c.set);
+    return matches(c.name, c.cardNumber, searchWords(c));
   });
 }
 

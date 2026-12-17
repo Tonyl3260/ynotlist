@@ -65,6 +65,8 @@ export interface TcgSet {
   groupId: number;
   code: string;
   name: string;
+  /** Added to each card's name, because event cards are listed under the regular card's name. */
+  tag?: string;
   products: Product[];
   prices: Price[];
   priceDate: string;
@@ -164,33 +166,42 @@ async function loadFile<T>(path: string, cacheName: string): Promise<CacheFile<T
 
 /**
  * Boosters and starter decks: "OP18", "EB05", "PRB02", "ST24", "OP15EB04".
- * Leaves out demo decks and "RE"/"PRE"/"ANN" event cards.
+ * Every other group (release events, demo decks, learn-to-play decks) holds
+ * special versions of these sets' cards, so its cards are promos.
  */
 const SET_CODE = /^(OP|EB|PRB|ST)\d{2}(EB\d{2})?$/;
 /** "One Piece Promotion Cards", listed as OP-PR. */
 const PROMO_GROUP = "OPPR";
 
-/** Every released booster and starter deck, and the promos, with its products and prices. */
+/**
+ * "OP13: Carrying On His Will Release Event Cards (3rd Anniversary Tournament)" ->
+ * "Carrying On His Will Release Event, 3rd Anniversary Tournament". No
+ * parentheses, since it goes inside a pair of them.
+ */
+const eventTag = (setName: string) => setName.replace(/ Cards\b/, "").replace(/\s*\(([^()]*)\)/g, ", $1");
+
+/** Every released group with its products and prices. Several can have the code PROMO_SET. */
 export async function loadTcgSets(): Promise<TcgSet[]> {
   const groups = await loadFile<Group>(`${ONE_PIECE}/groups`, "groups");
   const today = new Date().toISOString().slice(0, 10);
   const sets: TcgSet[] = [];
   for (const { groupId, name, abbreviation, publishedOn } of groups.results) {
     const listedAs = normalizeSetId(abbreviation);
-    const code = listedAs === PROMO_GROUP ? PROMO_SET : listedAs;
-    if (code !== PROMO_SET && !SET_CODE.test(code)) continue;
+    const code = SET_CODE.test(listedAs) ? listedAs : PROMO_SET;
     if (publishedOn.slice(0, 10) > today) {
-      console.log(`Skipped ${code}: not out until ${publishedOn.slice(0, 10)}`);
+      console.log(`Skipped ${listedAs}: not out until ${publishedOn.slice(0, 10)}`);
       continue;
     }
-    if (sets.some((s) => s.code === code)) throw new Error(`TCGCSV lists ${code} twice`);
+    if (code !== PROMO_SET && sets.some((s) => s.code === code)) throw new Error(`TCGCSV lists ${code} twice`);
     const products = await loadFile<Product>(`${ONE_PIECE}/${groupId}/products`, `${groupId}-products`);
     const prices = await loadFile<Price>(`${ONE_PIECE}/${groupId}/prices`, `${groupId}-prices`);
+    // "OP13: Carrying On His Will" -> "Carrying On His Will"
+    const setName = name.replace(/^[^:]*:\s*/, "");
     sets.push({
       groupId,
       code,
-      // "OP13: Carrying On His Will" -> "Carrying On His Will"
-      name: name.replace(/^[^:]*:\s*/, ""),
+      name: setName,
+      ...(code === PROMO_SET && listedAs !== PROMO_GROUP && { tag: eventTag(setName) }),
       products: products.results,
       prices: prices.results,
       priceDate: prices.build.slice(0, 10),
@@ -269,12 +280,16 @@ export function listPrintings(set: Omit<TcgSet, "groupId">, rarities?: string[])
     const isPromo = set.code === PROMO_SET;
     const rarity = isDon ? DON_RARITY : isPromo ? PROMO_RARITY : fieldOf(p, "Rarity")!;
     if (rarities && !rarities.includes(rarity)) return [];
+    // Without its tag, a Treasure Rare or an event card would look like the regular card.
+    const tags = [
+      ...(rarity === TREASURE_RARITY && !p.name.includes(TREASURE_TAG) ? [TREASURE_TAG] : []),
+      ...(set.tag ? [`(${set.tag})`] : []),
+    ];
     const price = lowestMarketPrice(set.prices.filter((row) => row.productId === p.productId));
     return [
       {
         cardNumber,
-        // Without the tag it would look like the regular card.
-        name: rarity === TREASURE_RARITY && !p.name.includes(TREASURE_TAG) ? `${p.name} ${TREASURE_TAG}` : p.name,
+        name: [p.name, ...tags].join(" "),
         set: set.code,
         setName: set.name,
         rarity,
