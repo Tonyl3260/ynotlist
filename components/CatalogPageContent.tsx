@@ -18,6 +18,7 @@ import { CardGrid, EmptyState } from "./CardGrid";
 import { CatalogCardTile } from "./CatalogCardTile";
 import { CatalogPopout } from "./CatalogPopout";
 import { FilterBar } from "./FilterBar";
+import { CardFan } from "./Logo";
 import { PageHeader } from "./PageHeader";
 
 // Sorting by set keeps this order within a set.
@@ -66,13 +67,13 @@ export default function CatalogPageContent() {
         onChange={setFilters}
         sort={sort}
         onSortChange={setSort}
-        resultCount={filtered.length}
         searchId={DISCOVER_SEARCH_ID}
       />
 
       {filtered.length === 0 ? (
         <EmptyState
           title="No cards match"
+          icon={<CardFan className="mb-5 h-24" />}
           action={
             <button type="button" onClick={() => setFilters(NO_FILTERS)} className="btn btn-quiet">
               Clear search and filters

@@ -25,7 +25,7 @@ want, how many copies you still need, and what it would cost to finish.
   be imported and copied.
 - **Market Watch**: set a price on any card and get a notification, and an email,
   when it drops below it. **Rising** and **Dropping** list cards whose price
-  jumped or fell in the last 3 to 30 days. **Search** shows any card's change over the same periods.
+  jumped or fell in the last 1 to 30 days. **Search** shows any card's change over the same periods.
 - **Price history** for any card, from the button in its details.
 - **Sharing link**: an optional public page at `/share?id=<username>`, showing
   only the lists you choose.

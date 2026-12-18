@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { addDays, priceAt, type SetPrices } from "./price-history";
 import { useLatestFile } from "./use-prices";
 
@@ -24,7 +24,9 @@ export function usePriceChanges(): (productId: number | null | undefined) => Pri
   const file = useLatestFile();
   // All at once, so a tile gets the same object each time and doesn't render again.
   const changes = useMemo(() => (file ? weekChanges(file) : null), [file]);
-  return (productId) => (productId && changes?.get(productId)) || null;
+  // Stable across renders (unless changes itself changes), so callers can
+  // safely depend on it in their own useMemo without recomputing every render.
+  return useCallback((productId) => (productId && changes?.get(productId)) || null, [changes]);
 }
 
 function weekChanges(file: SetPrices): Map<number, PriceChange> {

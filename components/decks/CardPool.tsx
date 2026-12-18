@@ -94,7 +94,7 @@ export function CardPool({
             placeholder="Name, number, set, type or text"
             label="Search by name, number, type or card text"
           />
-          <FiltersButton activeCount={chips.length} resultCount={shown.length} onClear={clearFilters}>
+          <FiltersButton activeCount={chips.length} onClear={clearFilters}>
             {/* With one color, every card shown already has it. */}
             {colors.length > 1 && (
               <FilterSection title="Color">

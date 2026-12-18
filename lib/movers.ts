@@ -20,13 +20,13 @@ export const SET_DAYS_BEFORE_DROP = 30;
  * leave it there for weeks, e.g. $5,625 for 40 days and then $7,000. There are
  * no sales numbers, so the price itself has to have changed more than once.
  */
-export const EXPENSIVE = 250;
+export const EXPENSIVE = 500;
 export const EXPENSIVE_MIN_CHANGES = 2;
 
 export type Direction = "rising" | "dropping";
 
 /** The periods to pick from. */
-export const PERIODS = [3, 7, 14, 21, 30];
+export const PERIODS = [1, 3, 7, 14, 21, 30];
 export const DEFAULT_PERIOD = 7;
 
 type PriceLookup = (card: CatalogCard, date: string) => number | null;

@@ -76,13 +76,16 @@ export const catalogSubTypes = uniqueSorted(catalogCards.flatMap((c) => splitSub
 
 export interface CatalogFilters {
   query: string;
-  rarity: string;
-  set: string;
-  color: string;
+  /** Any of these rarities match. */
+  rarity: string[];
+  /** Any of these sets match. */
+  set: string[];
+  /** Any of these colors match. */
+  color: string[];
   subTypes: string[];
 }
 
-export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: "", set: "", color: "", subTypes: [] };
+export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: [], set: [], color: [], subTypes: [] };
 
 /** Extra words the search finds a card by: its set written like TCGplayer's titles, so a pasted one works, and its kind. */
 function searchWords(c: CatalogCard): string {
@@ -93,14 +96,14 @@ function searchWords(c: CatalogCard): string {
 export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
   const matches = cardSearch(filters.query);
   return cards.filter((c) => {
-    if (filters.rarity && c.rarity !== filters.rarity) return false;
-    if (filters.set && c.set !== filters.set) return false;
-    if (filters.color && !colorsOf(c).includes(filters.color)) return false;
+    if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
+    if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;
+    if (filters.color.length > 0 && !colorsOf(c).some((col) => filters.color.includes(col))) return false;
     if (filters.subTypes.length > 0) {
       const cardSubTypes = splitSubTypes(c.subTypes);
       if (!filters.subTypes.some((st) => cardSubTypes.includes(st))) return false;
     }
-    return matches(c.name, c.cardNumber, searchWords(c));
+    return matches(c.name, c.cardNumber, searchWords(c), c.subTypes);
   });
 }
 

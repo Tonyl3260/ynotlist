@@ -80,6 +80,9 @@ export interface Card {
    * offer to remove) cards it added itself. */
   source?: "sync";
 
+  /** Wishlist only: its place in the user's own drag order. Absent until they rearrange it. */
+  position?: number;
+
   createdAt: Timestamp;
   updatedAt: Timestamp;
   completedAt?: Timestamp;

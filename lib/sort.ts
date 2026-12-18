@@ -1,17 +1,51 @@
 import { compareBySetAge, compareBySetRecency } from "./catalog";
 
-export type SortOption = "newest" | "oldest" | "name-asc" | "price-desc" | "price-asc";
+export type SortOption =
+  | "newest"
+  | "oldest"
+  | "name-asc"
+  | "price-desc"
+  | "price-asc"
+  /** Biggest rise first (percent change). */
+  | "change-desc"
+  /** Biggest drop first (percent change). */
+  | "change-asc"
+  /** Wishlist only: the user's own drag order. */
+  | "custom";
 
-/** Sorts cards for a page. Cards that tie keep their order, and ones with no price go last. */
+/**
+ * Sorts cards for a page. Cards that tie keep their order, and ones with no
+ * price (or no change, or no position) go last.
+ */
 export function sortCards<T extends { name?: string; cardNumber?: string }>(
   list: T[],
   sort: SortOption,
-  priceOf: (card: T) => number | null
+  priceOf: (card: T) => number | null,
+  extra: { changeOf?: (card: T) => number | null; positionOf?: (card: T) => number | undefined } = {}
 ): T[] {
   const sorted = [...list];
   if (sort === "newest") return sorted.sort(compareBySetRecency);
   if (sort === "oldest") return sorted.sort(compareBySetAge);
   if (sort === "name-asc") return sorted.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  if (sort === "custom") {
+    const { positionOf } = extra;
+    if (!positionOf) return sorted;
+    return sorted.sort((a, b) => {
+      const posA = positionOf(a);
+      const posB = positionOf(b);
+      if (posA === undefined || posB === undefined) return Number(posA === undefined) - Number(posB === undefined);
+      return posA - posB;
+    });
+  }
+  if (sort === "change-desc" || sort === "change-asc") {
+    const { changeOf } = extra;
+    return sorted.sort((a, b) => {
+      const changeA = changeOf?.(a) ?? null;
+      const changeB = changeOf?.(b) ?? null;
+      if (changeA === null || changeB === null) return Number(changeA === null) - Number(changeB === null);
+      return sort === "change-desc" ? changeB - changeA : changeA - changeB;
+    });
+  }
   return sorted.sort((a, b) => {
     const priceA = priceOf(a);
     const priceB = priceOf(b);
