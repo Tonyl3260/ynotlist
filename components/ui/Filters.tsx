@@ -7,13 +7,12 @@ import { Modal } from "./Modal";
 
 interface FiltersButtonProps {
   activeCount: number;
-  resultCount: number;
   onClear: () => void;
   children: ReactNode;
 }
 
 /** The "Filters" pill. Opens them in a dropdown under it, or a bottom sheet on phones. */
-export function FiltersButton({ activeCount, resultCount, onClear, children }: FiltersButtonProps) {
+export function FiltersButton({ activeCount, onClear, children }: FiltersButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<"dropdown" | "sheet" | null>(null);
@@ -65,24 +64,13 @@ export function FiltersButton({ activeCount, resultCount, onClear, children }: F
           >
             <div className="space-y-5 p-3">{children}</div>
             <div className="sticky -bottom-1 -mx-1 -mb-1 border-t border-line bg-surface px-4 py-3">
-              <FiltersFooter
-                activeCount={activeCount}
-                resultCount={resultCount}
-                onClear={clearAll}
-                onDone={backToButton}
-              />
+              <FiltersFooter activeCount={activeCount} onClear={clearAll} />
             </div>
           </div>
         </Floating>
       )}
       {open === "sheet" && (
-        <Modal
-          title="Filters"
-          onClose={close}
-          footer={(done) => (
-            <FiltersFooter activeCount={activeCount} resultCount={resultCount} onClear={onClear} onDone={done} />
-          )}
-        >
+        <Modal title="Filters" onClose={close} footer={<FiltersFooter activeCount={activeCount} onClear={onClear} />}>
           <div className="space-y-6 pt-1">{children}</div>
         </Modal>
       )}
@@ -90,21 +78,11 @@ export function FiltersButton({ activeCount, resultCount, onClear, children }: F
   );
 }
 
-function FiltersFooter({
-  activeCount,
-  resultCount,
-  onClear,
-  onDone,
-}: Omit<FiltersButtonProps, "children"> & { onDone: () => void }) {
+function FiltersFooter({ activeCount, onClear }: Omit<FiltersButtonProps, "children">) {
   return (
-    <div className="flex justify-between gap-2">
-      <button type="button" onClick={onClear} disabled={activeCount === 0} className="btn btn-bare">
-        Clear all
-      </button>
-      <button type="button" onClick={onDone} className="btn btn-primary">
-        Show {resultCount.toLocaleString("en-US")} card{resultCount === 1 ? "" : "s"}
-      </button>
-    </div>
+    <button type="button" onClick={onClear} disabled={activeCount === 0} className="btn btn-bare">
+      Clear all
+    </button>
   );
 }
 
@@ -143,6 +121,39 @@ export function FilterPills({
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Pills to pick any number of. Pressing a picked one turns it off. */
+export function MultiFilterPills({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string[];
+  options: { value: string; label: string; mark?: ReactNode }[];
+  onChange: (value: string[]) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((o) => {
+        const picked = value.includes(o.value);
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={picked}
+            onClick={() => onChange(picked ? value.filter((v) => v !== o.value) : [...value, o.value])}
+            className={`btn ${picked ? "btn-primary" : "btn-quiet"}`}
+          >
+            {o.mark}
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -10,7 +10,7 @@ export function PeriodSelect({ days, onChange }: { days: number; onChange: (days
       <Select
         label="Time period"
         value={String(days)}
-        options={PERIODS.map((d) => ({ value: String(d), label: `Last ${d} days` }))}
+        options={PERIODS.map((d) => ({ value: String(d), label: `Last ${d} day${d === 1 ? "" : "s"}` }))}
         onChange={(value) => onChange(Number(value))}
       />
     </div>

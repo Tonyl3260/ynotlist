@@ -10,7 +10,7 @@ const VIEWS: PillTab<View>[] = [
   { value: "aa_wishlist", label: "Wishlist" },
   { value: "playables", label: "Playset" },
 ];
-const PATHS: Record<View, string> = { aa_wishlist: "/", playables: "/missing" };
+const PATHS: Record<View, string> = { aa_wishlist: "/buylist", playables: "/missing" };
 
 /** Set when a tab was picked, so the page it opens can keep the keyboard on it. */
 let pickedTab = false;

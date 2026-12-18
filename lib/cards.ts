@@ -145,6 +145,25 @@ export async function deleteCardsBatch(uid: string, cardIds: string[]): Promise<
   return deleted;
 }
 
+/**
+ * Saves the user's own order for a list of cards, as every card's ID. Only
+ * changes the ones that moved, in batches of up to 500.
+ */
+export async function saveCardOrder(uid: string, cards: Pick<Card, "id" | "position">[], ids: string[]): Promise<void> {
+  const moved = cards.filter(({ id, position }) => ids.indexOf(id) !== position);
+  await Promise.all(
+    chunk(moved, FIRESTORE_BATCH_LIMIT).map(async (group) => {
+      const batch = writeBatch(db);
+      for (const { id } of group) batch.update(cardDoc(uid, id), { position: ids.indexOf(id) });
+      try {
+        await batch.commit();
+      } catch {
+        // Skip this chunk and keep going — one bad batch shouldn't block the rest.
+      }
+    })
+  );
+}
+
 export interface PrintingUpdate {
   cardId: string;
   productId?: number;

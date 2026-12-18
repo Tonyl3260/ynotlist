@@ -9,8 +9,9 @@ import type { PriceChange } from "@/lib/use-price-changes";
 import { CardArt } from "./CardArt";
 import { playsetLabel, versionLabel } from "./PlaysetMeter";
 import { QuantityInput } from "./QuantityInput";
-import { TileAmount, TileButton, TileInfo, TileMeter, TilePrice } from "./TileInfo";
+import { TileAddMenu, TileAmount, TileInfo, TileMeter, TilePrice } from "./TileInfo";
 import { Icon } from "./ui/icons";
+import type { MenuItem } from "./ui/Menu";
 
 interface CardTileProps {
   card: Card;
@@ -63,6 +64,8 @@ export const CardTile = memo(function CardTile({
       setPending(false);
     }
   }
+
+  const addChoices: MenuItem[] = [{ label: `Add ${amount} to Collection`, icon: "completed", onSelect: addCopies }];
 
   function step(by: number) {
     if (isCompleted) void actions.setCompletedCount(card, card.copiesAcquired + by);
@@ -134,12 +137,7 @@ export const CardTile = memo(function CardTile({
         {/* Collection uses the count on the art instead. */}
         {!isCompleted && (
           <TileAmount value={amount} onChange={setAmount}>
-            <TileButton
-              label={`Add ${amount}: mark as owned`}
-              title={amount === 1 ? "Mark a copy as owned" : `Mark ${amount} copies as owned`}
-              isBusy={pending}
-              onClick={addCopies}
-            />
+            <TileAddMenu label={`Add ${name}`} items={addChoices} />
           </TileAmount>
         )}
       </TilePrice>

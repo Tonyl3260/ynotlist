@@ -173,30 +173,3 @@ export function TileAddMenu({ label, items }: { label: string; items: MenuItem[]
     </Menu>
   );
 }
-
-/** The round teal button beside the price. */
-export function TileButton({
-  label,
-  title,
-  isBusy = false,
-  onClick,
-}: {
-  label: string;
-  title: string;
-  isBusy?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={isBusy}
-      aria-busy={isBusy}
-      aria-label={label}
-      title={title}
-      className={BUTTON}
-    >
-      <Icon name="plus" className="h-4 w-4" />
-    </button>
-  );
-}

@@ -23,7 +23,7 @@ import { Select } from "../ui/Select";
 import { DeckColors } from "./DeckColors";
 import { DeleteDeck, RenameDeck } from "./DeckDialogs";
 import { DeckPreview } from "./DeckPreview";
-import { useDragOrder } from "./use-drag-order";
+import { useDragOrder } from "../use-drag-order";
 
 export interface DeckFilters {
   search: string;

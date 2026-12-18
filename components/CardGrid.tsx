@@ -22,10 +22,21 @@ export function CardGridSkeleton() {
   );
 }
 
-export function EmptyState({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+export function EmptyState({
+  title,
+  children,
+  action,
+  icon,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+  /** Defaults to the "nothing to show" card. Pass CardFan for a search with no matches. */
+  icon?: ReactNode;
+}) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-      <YCard className="mb-5 h-24" />
+      {icon ?? <YCard className="mb-5 h-24" />}
       <h2 className="text-xl font-bold">{title}</h2>
       <p className="mt-2 text-muted">{children}</p>
       {action && <div className="mt-5">{action}</div>}

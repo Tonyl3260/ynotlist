@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type HTMLAttributes, type ReactNode } from "react";
-import { updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
+import { saveCardOrder, updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
 import {
   artVersionOf,
   catalogCardId,
@@ -27,10 +27,12 @@ import { CardTile } from "./CardTile";
 import { BaseMergeModal } from "./BaseMergeModal";
 import { ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
 import { FilterBar } from "./FilterBar";
+import { CardFan } from "./Logo";
 import { PageHeader, type Stat } from "./PageHeader";
 import { PrintingReviewModal } from "./PrintingReviewModal";
 import { RemoveSets } from "./RemoveSets";
 import { SyncMissing } from "./SyncMissing";
+import { useDragOrder } from "./use-drag-order";
 import { WishlistSearch } from "./WishlistSearch";
 import { Icon } from "./ui/icons";
 
@@ -118,9 +120,9 @@ export default function CollectionPage({
 
   const visibleCards = useMemo(() => {
     const matches = cardSearch(filters.search);
-    const hasCatalogFilter = !!(filters.rarity || filters.set || filters.color);
+    const hasCatalogFilter = filters.rarity.length > 0 || filters.set.length > 0 || filters.color.length > 0;
     const filtered = tabCards.filter((c) => {
-      if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set)) return false;
+      if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set, resolveCatalogCard(c)?.subTypes)) return false;
       if (filters.version && artVersionOf(c) !== filters.version) return false;
       if (!hasCatalogFilter) return true;
       // Rarity, set and color come from the catalog, so a card with no
@@ -128,15 +130,29 @@ export default function CollectionPage({
       const match = resolveCatalogCard(c);
       return (
         !!match &&
-        (!filters.rarity || match.rarity === filters.rarity) &&
-        (!filters.set || match.set === filters.set) &&
-        (!filters.color || colorsOf(match).includes(filters.color))
+        (filters.rarity.length === 0 || filters.rarity.includes(match.rarity)) &&
+        (filters.set.length === 0 || filters.set.includes(match.set)) &&
+        (filters.color.length === 0 || colorsOf(match).some((col) => filters.color.includes(col)))
       );
     });
-    return sortCards(filtered, sort, (c) => resolveCatalogCard(c)?.marketPrice ?? null);
-  }, [tabCards, filters, sort]);
+    return sortCards(filtered, sort, (c) => resolveCatalogCard(c)?.marketPrice ?? null, {
+      changeOf: (c) => changeOf(resolveCatalogCard(c)?.productId)?.percent ?? null,
+      positionOf: (c) => c.position,
+    });
+  }, [tabCards, filters, sort, changeOf]);
 
   const count = useProgressiveList(visibleCards.length, JSON.stringify([filters, sort]));
+  const shown = useMemo(() => visibleCards.slice(0, count), [visibleCards, count]);
+
+  // Only the Wishlist, sorted by "My order" with nothing filtered out, can be dragged.
+  const hasActiveFilter =
+    !!filters.search.trim() || filters.rarity.length > 0 || filters.color.length > 0 || filters.set.length > 0 || !!filters.version;
+  const canDrag = tab === "aa_wishlist" && sort === "custom" && !hasActiveFilter && shown.length > 1;
+  const drag = useDragOrder(shown, canDrag, (ids) => {
+    saveCardOrder(uid, shown, ids).catch(() =>
+      showToast({ message: "The new order didn't save. Check your connection and try again." })
+    );
+  });
 
   // Rebuy on Dip was removed from the app; cards still in it would be
   // stranded without this.
@@ -214,9 +230,36 @@ export default function CollectionPage({
     content = <CardGridSkeleton />;
   } else if (visibleCards.length > 0) {
     content = (
-      <>
-        <CardGrid>
-          {visibleCards.slice(0, count).map((card) => (
+      <CardGrid>
+        {shown.map((card) =>
+          canDrag ? (
+            <div
+              key={card.id}
+              data-item={card.id}
+              style={{ order: drag.orderOf(card.id) }}
+              onPointerDown={(e) => drag.startDrag(e, card.id)}
+              className={`relative ${drag.draggingId === card.id ? "z-20" : ""}`}
+            >
+              <button
+                type="button"
+                data-grip
+                aria-label={`Move ${card.name || "card"}. Drag it, or use the arrow keys.`}
+                title="Drag to rearrange"
+                onKeyDown={(e) => drag.moveWithKeys(e, card.id)}
+                className="press absolute left-1/2 top-1 z-10 flex h-8 w-8 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-ink/60 text-white hover:bg-ink touch:h-11 touch:w-11"
+              >
+                <Icon name="grip" className="h-4 w-4" />
+              </button>
+              <CardTile
+                card={card}
+                ownedCopies={ownedCopies(card)}
+                change={changeOf(resolveCatalogCard(card)?.productId)}
+                actions={actions}
+                onOpen={handleOpen}
+                onDelete={handleDelete}
+              />
+            </div>
+          ) : (
             <CardTile
               key={card.id}
               card={card}
@@ -226,14 +269,15 @@ export default function CollectionPage({
               onOpen={handleOpen}
               onDelete={handleDelete}
             />
-          ))}
-        </CardGrid>
-      </>
+          )
+        )}
+      </CardGrid>
     );
   } else if (tabCards.length > 0) {
     content = (
       <EmptyState
         title="No cards match"
+        icon={<CardFan className="mb-5 h-24" />}
         action={
           <button type="button" onClick={() => setFilters(NO_FILTERS)} className="btn btn-quiet">
             Clear search and filters
@@ -350,8 +394,9 @@ export default function CollectionPage({
           onChange={setFilters}
           sort={sort}
           onSortChange={setSort}
-          resultCount={visibleCards.length}
           hasVersions={tab === "completed"}
+          hasPriceChangeSort
+          hasCustomSort={tab === "aa_wishlist"}
           extra={
             tab === "playables" && (
               <div className="-mx-2">

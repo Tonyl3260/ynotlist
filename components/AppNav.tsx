@@ -9,9 +9,9 @@ import { Icon, type IconName } from "./ui/icons";
 
 /** `shortLabel` is for phones and narrow windows. */
 const PAGES: { href: string; label: string; shortLabel?: string; icon: IconName; alsoAt?: string }[] = [
-  { href: "/catalog", label: "Discover", icon: "catalog" },
+  { href: "/", label: "Discover", icon: "catalog", alsoAt: "/catalog" },
   { href: "/completed", label: "Collection", icon: "completed", alsoAt: "/portfolio" },
-  { href: "/", label: "Buylist", icon: "wishlist", alsoAt: "/missing" },
+  { href: "/buylist", label: "Buylist", icon: "wishlist", alsoAt: "/missing" },
   { href: "/decks", label: "Decks", icon: "deck" },
   { href: "/watch", label: "Market Watch", shortLabel: "Watch", icon: "eye" },
 ];
@@ -45,7 +45,7 @@ export function AppNav() {
 
   // The search icon was pressed on another page, and Discover is open now.
   useEffect(() => {
-    if (wantsSearch.current && pathname === "/catalog") focusSearch();
+    if (wantsSearch.current && (pathname === "/" || pathname === "/catalog")) focusSearch();
     wantsSearch.current = false;
   }, [pathname]);
 
@@ -79,11 +79,11 @@ export function AppNav() {
           </nav>
           <div className="flex flex-1 items-center justify-end gap-2">
             <Link
-              href="/catalog"
+              href="/"
               aria-label="Search cards"
               title="Search cards"
               onClick={() => {
-                if (pathname === "/catalog") focusSearch();
+                if (pathname === "/" || pathname === "/catalog") focusSearch();
                 else wantsSearch.current = true;
               }}
               className="btn btn-bare btn-icon"

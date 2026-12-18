@@ -40,14 +40,17 @@ import { useCards } from "./use-cards";
 
 export interface ListFilters {
   search: string;
-  rarity: string;
-  set: string;
-  color: string;
+  /** Any of these rarities match. */
+  rarity: string[];
+  /** Any of these sets match. */
+  set: string[];
+  /** Any of these colors match. */
+  color: string[];
   /** Collection only: one kind of special version. */
   version: ArtVersion | "";
 }
 
-export const NO_FILTERS: ListFilters = { search: "", rarity: "", set: "", color: "", version: "" };
+export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], version: "" };
 
 /** Each page has its own search and filters. */
 export type FilterPage = "aa_wishlist" | "playables" | "completed" | "catalog";

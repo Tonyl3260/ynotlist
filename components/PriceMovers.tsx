@@ -79,7 +79,7 @@ function MoversList({ days, direction }: { days: number; direction: Direction })
       </p>
       {movers.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted">
-          No cards {direction === "rising" ? "rose" : "dropped"} that much in the last {days} days.
+          No cards {direction === "rising" ? "rose" : "dropped"} that much in the last {days} day{days === 1 ? "" : "s"}.
         </p>
       ) : (
         <ul className="mt-3 space-y-2">
