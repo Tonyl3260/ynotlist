@@ -2,13 +2,14 @@
 
 import { startTransition, useEffect, useState, type ReactNode } from "react";
 
-// Enough to fill a tall screen at once.
-const FIRST_BATCH = 60;
-// Small, so adding one never holds up scrolling for long.
+// Small, so adding one never holds up scrolling or a tap for long. 24 fills
+// whole rows at 3, 4, 6 and 8 columns. The first batch is the same: a bigger
+// screen gets more right after, until it's full plus one screen below.
 const BATCH = 24;
-// The next batch starts this far before the end of the list comes into view,
-// so a normal scroll never reaches a gap.
-const AHEAD = "1500px";
+const FIRST_BATCH = BATCH;
+// Batches keep coming until the list reaches this far below the screen (one
+// screen height), so a normal scroll never reaches a gap.
+const AHEAD = "100%";
 
 /** The nearest ancestor that scrolls, for lists inside a dialog or panel. Null means the page. */
 function scrollParent(el: HTMLElement): HTMLElement | null {
