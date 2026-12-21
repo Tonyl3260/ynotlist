@@ -1,0 +1,25 @@
+dataset,leader_id,leader_name,win_rate_vs_top12,games_vs_top12
+top20,ST38-001,Mr.0 Crocodile,49.0,26658
+top20,OP17-039,Xebec,54.0,23160
+top20,OP09-042,Buggy,54.0,21926
+top20,OP18-060,Gunko,44.0,15941
+top20,OP18-021,Franky,50.0,15302
+top20,OP18-079,Spandam,48.0,13877
+top20,ST10-002,Luffy,57.0,13492
+top20,OP14-001,Law,49.0,10961
+top20,EB05-010,Robin,48.0,10494
+top20,OP13-004,Sabo,49.0,7073
+top20,OP13-001,Luffy,46.0,6797
+top20,ST37-001,Luffy,40.0,5557
+overall,ST38-001,Mr.0 Crocodile,48.4,56164
+overall,OP18-060,Gunko,44.7,48710
+overall,OP17-039,Xebec,53.4,48944
+overall,OP18-079,Spandam,49.7,45041
+overall,OP09-042,Buggy,52.6,44969
+overall,OP18-021,Franky,49.3,33268
+overall,EB05-010,Robin,49.5,32142
+overall,OP14-001,Law,51.6,28732
+overall,ST10-002,Luffy,54.9,26175
+overall,OP13-004,Sabo,50.1,21893
+overall,OP13-001,Luffy,48.3,19682
+overall,OP18-022,Luffy,49.0,17536

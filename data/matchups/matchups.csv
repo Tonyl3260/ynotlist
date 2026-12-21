@@ -1,0 +1,289 @@
+dataset,player_id,player_name,opponent_id,opponent_name,win_rate,win_rate_going_1st,win_rate_going_2nd,games,is_mirror
+top20,ST38-001,Mr.0 Crocodile,ST38-001,Mr.0 Crocodile,,55.0,45.0,2699,1
+top20,ST38-001,Mr.0 Crocodile,OP17-039,Xebec,32.0,34.0,30.0,4506,0
+top20,ST38-001,Mr.0 Crocodile,OP09-042,Buggy,38.0,43.0,32.0,4326,0
+top20,ST38-001,Mr.0 Crocodile,OP18-060,Gunko,71.0,72.0,70.0,2966,0
+top20,ST38-001,Mr.0 Crocodile,OP18-021,Franky,57.0,52.0,63.0,2817,0
+top20,ST38-001,Mr.0 Crocodile,OP18-079,Spandam,46.0,41.0,53.0,2492,0
+top20,ST38-001,Mr.0 Crocodile,ST10-002,Luffy,49.0,51.0,46.0,2492,0
+top20,ST38-001,Mr.0 Crocodile,OP14-001,Law,53.0,66.0,44.0,1949,0
+top20,ST38-001,Mr.0 Crocodile,EB05-010,Robin,58.0,60.0,55.0,1784,0
+top20,ST38-001,Mr.0 Crocodile,OP13-004,Sabo,48.0,41.0,57.0,1233,0
+top20,ST38-001,Mr.0 Crocodile,OP13-001,Luffy,71.0,68.0,74.0,1142,0
+top20,ST38-001,Mr.0 Crocodile,ST37-001,Luffy,58.0,73.0,48.0,951,0
+top20,OP17-039,Xebec,ST38-001,Mr.0 Crocodile,68.0,70.0,66.0,4506,0
+top20,OP17-039,Xebec,OP17-039,Xebec,,51.0,49.0,1914,1
+top20,OP17-039,Xebec,OP09-042,Buggy,45.0,51.0,38.0,3833,0
+top20,OP17-039,Xebec,OP18-060,Gunko,41.0,37.0,45.0,2360,0
+top20,OP17-039,Xebec,OP18-021,Franky,56.0,50.0,63.0,2344,0
+top20,OP17-039,Xebec,OP18-079,Spandam,59.0,50.0,67.0,2116,0
+top20,OP17-039,Xebec,ST10-002,Luffy,41.0,37.0,44.0,2216,0
+top20,OP17-039,Xebec,OP14-001,Law,63.0,75.0,56.0,1508,0
+top20,OP17-039,Xebec,EB05-010,Robin,47.0,49.0,45.0,1477,0
+top20,OP17-039,Xebec,OP13-004,Sabo,54.0,48.0,60.0,1060,0
+top20,OP17-039,Xebec,OP13-001,Luffy,58.0,54.0,62.0,966,0
+top20,OP17-039,Xebec,ST37-001,Luffy,61.0,74.0,57.0,774,0
+top20,OP09-042,Buggy,ST38-001,Mr.0 Crocodile,62.0,68.0,57.0,4326,0
+top20,OP09-042,Buggy,OP17-039,Xebec,55.0,62.0,49.0,3833,0
+top20,OP09-042,Buggy,OP09-042,Buggy,,61.0,39.0,1877,1
+top20,OP09-042,Buggy,OP18-060,Gunko,62.0,69.0,55.0,2071,0
+top20,OP09-042,Buggy,OP18-021,Franky,35.0,26.0,46.0,2395,0
+top20,OP09-042,Buggy,OP18-079,Spandam,72.0,70.0,76.0,1860,0
+top20,OP09-042,Buggy,ST10-002,Luffy,37.0,40.0,34.0,2043,0
+top20,OP09-042,Buggy,OP14-001,Law,51.0,61.0,40.0,1478,0
+top20,OP09-042,Buggy,EB05-010,Robin,47.0,49.0,45.0,1413,0
+top20,OP09-042,Buggy,OP13-004,Sabo,50.0,54.0,47.0,899,0
+top20,OP09-042,Buggy,OP13-001,Luffy,55.0,59.0,51.0,927,0
+top20,OP09-042,Buggy,ST37-001,Luffy,64.0,78.0,49.0,681,0
+top20,OP18-060,Gunko,ST38-001,Mr.0 Crocodile,29.0,30.0,28.0,2966,0
+top20,OP18-060,Gunko,OP17-039,Xebec,59.0,55.0,63.0,2360,0
+top20,OP18-060,Gunko,OP09-042,Buggy,38.0,45.0,31.0,2071,0
+top20,OP18-060,Gunko,OP18-060,Gunko,,44.0,56.0,899,1
+top20,OP18-060,Gunko,OP18-021,Franky,42.0,38.0,46.0,1501,0
+top20,OP18-060,Gunko,OP18-079,Spandam,61.0,52.0,70.0,1523,0
+top20,OP18-060,Gunko,ST10-002,Luffy,29.0,30.0,29.0,1284,0
+top20,OP18-060,Gunko,OP14-001,Law,51.0,58.0,45.0,1147,0
+top20,OP18-060,Gunko,EB05-010,Robin,50.0,47.0,53.0,1068,0
+top20,OP18-060,Gunko,OP13-004,Sabo,57.0,48.0,65.0,702,0
+top20,OP18-060,Gunko,OP13-001,Luffy,34.0,37.0,31.0,742,0
+top20,OP18-060,Gunko,ST37-001,Luffy,57.0,76.0,49.0,577,0
+top20,OP18-021,Franky,ST38-001,Mr.0 Crocodile,43.0,37.0,48.0,2817,0
+top20,OP18-021,Franky,OP17-039,Xebec,44.0,37.0,50.0,2344,0
+top20,OP18-021,Franky,OP09-042,Buggy,65.0,54.0,74.0,2395,0
+top20,OP18-021,Franky,OP18-060,Gunko,58.0,54.0,62.0,1501,0
+top20,OP18-021,Franky,OP18-021,Franky,,41.0,59.0,730,1
+top20,OP18-021,Franky,OP18-079,Spandam,30.0,23.0,37.0,1223,0
+top20,OP18-021,Franky,ST10-002,Luffy,49.0,47.0,51.0,1272,0
+top20,OP18-021,Franky,OP14-001,Law,60.0,53.0,63.0,1001,0
+top20,OP18-021,Franky,EB05-010,Robin,55.0,46.0,63.0,1030,0
+top20,OP18-021,Franky,OP13-004,Sabo,41.0,31.0,51.0,634,0
+top20,OP18-021,Franky,OP13-001,Luffy,44.0,34.0,53.0,599,0
+top20,OP18-021,Franky,ST37-001,Luffy,67.0,62.0,68.0,486,0
+top20,OP18-079,Spandam,ST38-001,Mr.0 Crocodile,54.0,47.0,59.0,2492,0
+top20,OP18-079,Spandam,OP17-039,Xebec,41.0,33.0,50.0,2116,0
+top20,OP18-079,Spandam,OP09-042,Buggy,28.0,24.0,30.0,1860,0
+top20,OP18-079,Spandam,OP18-060,Gunko,39.0,30.0,48.0,1523,0
+top20,OP18-079,Spandam,OP18-021,Franky,70.0,63.0,77.0,1223,0
+top20,OP18-079,Spandam,OP18-079,Spandam,,41.0,59.0,584,1
+top20,OP18-079,Spandam,ST10-002,Luffy,54.0,49.0,58.0,1081,0
+top20,OP18-079,Spandam,OP14-001,Law,56.0,51.0,58.0,1026,0
+top20,OP18-079,Spandam,EB05-010,Robin,41.0,34.0,48.0,929,0
+top20,OP18-079,Spandam,OP13-004,Sabo,38.0,28.0,47.0,567,0
+top20,OP18-079,Spandam,OP13-001,Luffy,69.0,60.0,75.0,580,0
+top20,OP18-079,Spandam,ST37-001,Luffy,50.0,46.0,51.0,480,0
+top20,ST10-002,Luffy,ST38-001,Mr.0 Crocodile,51.0,54.0,49.0,2492,0
+top20,ST10-002,Luffy,OP17-039,Xebec,59.0,56.0,63.0,2216,0
+top20,ST10-002,Luffy,OP09-042,Buggy,63.0,66.0,60.0,2043,0
+top20,ST10-002,Luffy,OP18-060,Gunko,71.0,71.0,70.0,1284,0
+top20,ST10-002,Luffy,OP18-021,Franky,51.0,49.0,53.0,1272,0
+top20,ST10-002,Luffy,OP18-079,Spandam,46.0,42.0,51.0,1081,0
+top20,ST10-002,Luffy,ST10-002,Luffy,,53.0,47.0,562,1
+top20,ST10-002,Luffy,OP14-001,Law,19.0,22.0,16.0,800,0
+top20,ST10-002,Luffy,EB05-010,Robin,71.0,71.0,72.0,809,0
+top20,ST10-002,Luffy,OP13-004,Sabo,67.0,63.0,71.0,571,0
+top20,ST10-002,Luffy,OP13-001,Luffy,67.0,70.0,63.0,490,0
+top20,ST10-002,Luffy,ST37-001,Luffy,64.0,70.0,59.0,434,0
+top20,OP14-001,Law,ST38-001,Mr.0 Crocodile,47.0,56.0,34.0,1949,0
+top20,OP14-001,Law,OP17-039,Xebec,37.0,44.0,25.0,1508,0
+top20,OP14-001,Law,OP09-042,Buggy,49.0,60.0,39.0,1478,0
+top20,OP14-001,Law,OP18-060,Gunko,49.0,55.0,42.0,1147,0
+top20,OP14-001,Law,OP18-021,Franky,40.0,37.0,47.0,1001,0
+top20,OP14-001,Law,OP18-079,Spandam,44.0,42.0,49.0,1026,0
+top20,OP14-001,Law,ST10-002,Luffy,82.0,84.0,78.0,800,0
+top20,OP14-001,Law,OP14-001,Law,,52.0,48.0,404,1
+top20,OP14-001,Law,EB05-010,Robin,44.0,49.0,38.0,779,0
+top20,OP14-001,Law,OP13-004,Sabo,71.0,75.0,66.0,432,0
+top20,OP14-001,Law,OP13-001,Luffy,53.0,57.0,49.0,462,0
+top20,OP14-001,Law,ST37-001,Luffy,53.0,68.0,39.0,379,0
+top20,EB05-010,Robin,ST38-001,Mr.0 Crocodile,42.0,45.0,40.0,1784,0
+top20,EB05-010,Robin,OP17-039,Xebec,53.0,55.0,51.0,1477,0
+top20,EB05-010,Robin,OP09-042,Buggy,53.0,55.0,51.0,1413,0
+top20,EB05-010,Robin,OP18-060,Gunko,50.0,47.0,53.0,1068,0
+top20,EB05-010,Robin,OP18-021,Franky,45.0,37.0,54.0,1030,0
+top20,EB05-010,Robin,OP18-079,Spandam,59.0,52.0,66.0,929,0
+top20,EB05-010,Robin,ST10-002,Luffy,29.0,28.0,29.0,809,0
+top20,EB05-010,Robin,OP14-001,Law,56.0,62.0,51.0,779,0
+top20,EB05-010,Robin,EB05-010,Robin,,51.0,49.0,352,1
+top20,EB05-010,Robin,OP13-004,Sabo,45.0,44.0,47.0,465,0
+top20,EB05-010,Robin,OP13-001,Luffy,32.0,30.0,35.0,407,0
+top20,EB05-010,Robin,ST37-001,Luffy,60.0,77.0,50.0,333,0
+top20,OP13-004,Sabo,ST38-001,Mr.0 Crocodile,52.0,43.0,59.0,1233,0
+top20,OP13-004,Sabo,OP17-039,Xebec,46.0,40.0,52.0,1060,0
+top20,OP13-004,Sabo,OP09-042,Buggy,50.0,53.0,46.0,899,0
+top20,OP13-004,Sabo,OP18-060,Gunko,43.0,35.0,52.0,702,0
+top20,OP13-004,Sabo,OP18-021,Franky,59.0,49.0,69.0,634,0
+top20,OP13-004,Sabo,OP18-079,Spandam,62.0,53.0,72.0,567,0
+top20,OP13-004,Sabo,ST10-002,Luffy,33.0,29.0,37.0,571,0
+top20,OP13-004,Sabo,OP14-001,Law,29.0,34.0,25.0,432,0
+top20,OP13-004,Sabo,EB05-010,Robin,55.0,53.0,56.0,465,0
+top20,OP13-004,Sabo,OP13-004,Sabo,,37.0,63.0,129,1
+top20,OP13-004,Sabo,OP13-001,Luffy,53.0,46.0,59.0,265,0
+top20,OP13-004,Sabo,ST37-001,Luffy,58.0,76.0,52.0,245,0
+top20,OP13-001,Luffy,ST38-001,Mr.0 Crocodile,29.0,26.0,32.0,1142,0
+top20,OP13-001,Luffy,OP17-039,Xebec,42.0,38.0,46.0,966,0
+top20,OP13-001,Luffy,OP09-042,Buggy,45.0,49.0,41.0,927,0
+top20,OP13-001,Luffy,OP18-060,Gunko,66.0,69.0,63.0,742,0
+top20,OP13-001,Luffy,OP18-021,Franky,56.0,47.0,66.0,599,0
+top20,OP13-001,Luffy,OP18-079,Spandam,31.0,25.0,40.0,580,0
+top20,OP13-001,Luffy,ST10-002,Luffy,33.0,37.0,30.0,490,0
+top20,OP13-001,Luffy,OP14-001,Law,47.0,51.0,43.0,462,0
+top20,OP13-001,Luffy,EB05-010,Robin,68.0,65.0,70.0,407,0
+top20,OP13-001,Luffy,OP13-004,Sabo,47.0,41.0,54.0,265,0
+top20,OP13-001,Luffy,OP13-001,Luffy,,52.0,48.0,122,1
+top20,OP13-001,Luffy,ST37-001,Luffy,76.0,82.0,73.0,217,0
+top20,ST37-001,Luffy,ST38-001,Mr.0 Crocodile,42.0,52.0,27.0,951,0
+top20,ST37-001,Luffy,OP17-039,Xebec,39.0,43.0,26.0,774,0
+top20,ST37-001,Luffy,OP09-042,Buggy,36.0,51.0,22.0,681,0
+top20,ST37-001,Luffy,OP18-060,Gunko,43.0,51.0,24.0,577,0
+top20,ST37-001,Luffy,OP18-021,Franky,33.0,32.0,38.0,486,0
+top20,ST37-001,Luffy,OP18-079,Spandam,50.0,49.0,54.0,480,0
+top20,ST37-001,Luffy,ST10-002,Luffy,36.0,41.0,30.0,434,0
+top20,ST37-001,Luffy,OP14-001,Law,47.0,61.0,32.0,379,0
+top20,ST37-001,Luffy,EB05-010,Robin,40.0,50.0,23.0,333,0
+top20,ST37-001,Luffy,OP13-004,Sabo,42.0,48.0,24.0,245,0
+top20,ST37-001,Luffy,OP13-001,Luffy,24.0,27.0,18.0,217,0
+top20,ST37-001,Luffy,ST37-001,Luffy,,75.0,25.0,95,1
+overall,ST38-001,Mr.0 Crocodile,ST38-001,Mr.0 Crocodile,,,,,1
+overall,ST38-001,Mr.0 Crocodile,OP18-060,Gunko,67.1,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP17-039,Xebec,32.3,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP18-079,Spandam,45.4,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP09-042,Buggy,39.7,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP18-021,Franky,54.8,,,,0
+overall,ST38-001,Mr.0 Crocodile,EB05-010,Robin,52.3,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP14-001,Law,51.0,,,,0
+overall,ST38-001,Mr.0 Crocodile,ST10-002,Luffy,47.7,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP13-004,Sabo,47.3,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP13-001,Luffy,64.7,,,,0
+overall,ST38-001,Mr.0 Crocodile,OP18-022,Luffy,37.1,,,,0
+overall,OP18-060,Gunko,ST38-001,Mr.0 Crocodile,32.9,,,,0
+overall,OP18-060,Gunko,OP18-060,Gunko,,,,,1
+overall,OP18-060,Gunko,OP17-039,Xebec,56.5,,,,0
+overall,OP18-060,Gunko,OP18-079,Spandam,55.6,,,,0
+overall,OP18-060,Gunko,OP09-042,Buggy,39.6,,,,0
+overall,OP18-060,Gunko,OP18-021,Franky,44.2,,,,0
+overall,OP18-060,Gunko,EB05-010,Robin,47.7,,,,0
+overall,OP18-060,Gunko,OP14-001,Law,49.0,,,,0
+overall,OP18-060,Gunko,ST10-002,Luffy,31.3,,,,0
+overall,OP18-060,Gunko,OP13-004,Sabo,53.2,,,,0
+overall,OP18-060,Gunko,OP13-001,Luffy,35.4,,,,0
+overall,OP18-060,Gunko,OP18-022,Luffy,37.7,,,,0
+overall,OP17-039,Xebec,ST38-001,Mr.0 Crocodile,67.7,,,,0
+overall,OP17-039,Xebec,OP18-060,Gunko,43.5,,,,0
+overall,OP17-039,Xebec,OP17-039,Xebec,,,,,1
+overall,OP17-039,Xebec,OP18-079,Spandam,55.9,,,,0
+overall,OP17-039,Xebec,OP09-042,Buggy,48.0,,,,0
+overall,OP17-039,Xebec,OP18-021,Franky,57.3,,,,0
+overall,OP17-039,Xebec,EB05-010,Robin,46.4,,,,0
+overall,OP17-039,Xebec,OP14-001,Law,58.8,,,,0
+overall,OP17-039,Xebec,ST10-002,Luffy,41.8,,,,0
+overall,OP17-039,Xebec,OP13-004,Sabo,53.2,,,,0
+overall,OP17-039,Xebec,OP13-001,Luffy,53.5,,,,0
+overall,OP17-039,Xebec,OP18-022,Luffy,53.6,,,,0
+overall,OP18-079,Spandam,ST38-001,Mr.0 Crocodile,54.6,,,,0
+overall,OP18-079,Spandam,OP18-060,Gunko,44.4,,,,0
+overall,OP18-079,Spandam,OP17-039,Xebec,44.1,,,,0
+overall,OP18-079,Spandam,OP18-079,Spandam,,,,,1
+overall,OP18-079,Spandam,OP09-042,Buggy,32.2,,,,0
+overall,OP18-079,Spandam,OP18-021,Franky,65.5,,,,0
+overall,OP18-079,Spandam,EB05-010,Robin,41.7,,,,0
+overall,OP18-079,Spandam,OP14-001,Law,53.8,,,,0
+overall,OP18-079,Spandam,ST10-002,Luffy,57.7,,,,0
+overall,OP18-079,Spandam,OP13-004,Sabo,39.0,,,,0
+overall,OP18-079,Spandam,OP13-001,Luffy,65.7,,,,0
+overall,OP18-079,Spandam,OP18-022,Luffy,73.1,,,,0
+overall,OP09-042,Buggy,ST38-001,Mr.0 Crocodile,60.3,,,,0
+overall,OP09-042,Buggy,OP18-060,Gunko,60.4,,,,0
+overall,OP09-042,Buggy,OP17-039,Xebec,52.0,,,,0
+overall,OP09-042,Buggy,OP18-079,Spandam,67.8,,,,0
+overall,OP09-042,Buggy,OP09-042,Buggy,,,,,1
+overall,OP09-042,Buggy,OP18-021,Franky,35.5,,,,0
+overall,OP09-042,Buggy,EB05-010,Robin,44.4,,,,0
+overall,OP09-042,Buggy,OP14-001,Law,46.3,,,,0
+overall,OP09-042,Buggy,ST10-002,Luffy,37.1,,,,0
+overall,OP09-042,Buggy,OP13-004,Sabo,51.8,,,,0
+overall,OP09-042,Buggy,OP13-001,Luffy,50.9,,,,0
+overall,OP09-042,Buggy,OP18-022,Luffy,57.5,,,,0
+overall,OP18-021,Franky,ST38-001,Mr.0 Crocodile,45.2,,,,0
+overall,OP18-021,Franky,OP18-060,Gunko,55.8,,,,0
+overall,OP18-021,Franky,OP17-039,Xebec,42.7,,,,0
+overall,OP18-021,Franky,OP18-079,Spandam,34.5,,,,0
+overall,OP18-021,Franky,OP09-042,Buggy,64.5,,,,0
+overall,OP18-021,Franky,OP18-021,Franky,,,,,1
+overall,OP18-021,Franky,EB05-010,Robin,55.0,,,,0
+overall,OP18-021,Franky,OP14-001,Law,56.4,,,,0
+overall,OP18-021,Franky,ST10-002,Luffy,45.9,,,,0
+overall,OP18-021,Franky,OP13-004,Sabo,43.4,,,,0
+overall,OP18-021,Franky,OP13-001,Luffy,44.7,,,,0
+overall,OP18-021,Franky,OP18-022,Luffy,51.9,,,,0
+overall,EB05-010,Robin,ST38-001,Mr.0 Crocodile,47.7,,,,0
+overall,EB05-010,Robin,OP18-060,Gunko,52.3,,,,0
+overall,EB05-010,Robin,OP17-039,Xebec,53.6,,,,0
+overall,EB05-010,Robin,OP18-079,Spandam,58.3,,,,0
+overall,EB05-010,Robin,OP09-042,Buggy,55.6,,,,0
+overall,EB05-010,Robin,OP18-021,Franky,45.0,,,,0
+overall,EB05-010,Robin,EB05-010,Robin,,,,,1
+overall,EB05-010,Robin,OP14-001,Law,54.9,,,,0
+overall,EB05-010,Robin,ST10-002,Luffy,31.6,,,,0
+overall,EB05-010,Robin,OP13-004,Sabo,42.4,,,,0
+overall,EB05-010,Robin,OP13-001,Luffy,32.5,,,,0
+overall,EB05-010,Robin,OP18-022,Luffy,45.0,,,,0
+overall,OP14-001,Law,ST38-001,Mr.0 Crocodile,49.0,,,,0
+overall,OP14-001,Law,OP18-060,Gunko,51.0,,,,0
+overall,OP14-001,Law,OP17-039,Xebec,41.2,,,,0
+overall,OP14-001,Law,OP18-079,Spandam,46.2,,,,0
+overall,OP14-001,Law,OP09-042,Buggy,53.7,,,,0
+overall,OP14-001,Law,OP18-021,Franky,43.6,,,,0
+overall,OP14-001,Law,EB05-010,Robin,45.1,,,,0
+overall,OP14-001,Law,OP14-001,Law,,,,,1
+overall,OP14-001,Law,ST10-002,Luffy,78.2,,,,0
+overall,OP14-001,Law,OP13-004,Sabo,68.0,,,,0
+overall,OP14-001,Law,OP13-001,Luffy,52.5,,,,0
+overall,OP14-001,Law,OP18-022,Luffy,72.0,,,,0
+overall,ST10-002,Luffy,ST38-001,Mr.0 Crocodile,52.3,,,,0
+overall,ST10-002,Luffy,OP18-060,Gunko,68.7,,,,0
+overall,ST10-002,Luffy,OP17-039,Xebec,58.2,,,,0
+overall,ST10-002,Luffy,OP18-079,Spandam,42.3,,,,0
+overall,ST10-002,Luffy,OP09-042,Buggy,62.9,,,,0
+overall,ST10-002,Luffy,OP18-021,Franky,54.1,,,,0
+overall,ST10-002,Luffy,EB05-010,Robin,68.4,,,,0
+overall,ST10-002,Luffy,OP14-001,Law,21.8,,,,0
+overall,ST10-002,Luffy,ST10-002,Luffy,,,,,1
+overall,ST10-002,Luffy,OP13-004,Sabo,62.2,,,,0
+overall,ST10-002,Luffy,OP13-001,Luffy,64.6,,,,0
+overall,ST10-002,Luffy,OP18-022,Luffy,30.2,,,,0
+overall,OP13-004,Sabo,ST38-001,Mr.0 Crocodile,52.7,,,,0
+overall,OP13-004,Sabo,OP18-060,Gunko,46.8,,,,0
+overall,OP13-004,Sabo,OP17-039,Xebec,46.8,,,,0
+overall,OP13-004,Sabo,OP18-079,Spandam,61.0,,,,0
+overall,OP13-004,Sabo,OP09-042,Buggy,48.2,,,,0
+overall,OP13-004,Sabo,OP18-021,Franky,56.6,,,,0
+overall,OP13-004,Sabo,EB05-010,Robin,57.6,,,,0
+overall,OP13-004,Sabo,OP14-001,Law,32.0,,,,0
+overall,OP13-004,Sabo,ST10-002,Luffy,37.8,,,,0
+overall,OP13-004,Sabo,OP13-004,Sabo,,,,,1
+overall,OP13-004,Sabo,OP13-001,Luffy,53.7,,,,0
+overall,OP13-004,Sabo,OP18-022,Luffy,49.6,,,,0
+overall,OP13-001,Luffy,ST38-001,Mr.0 Crocodile,35.3,,,,0
+overall,OP13-001,Luffy,OP18-060,Gunko,64.6,,,,0
+overall,OP13-001,Luffy,OP17-039,Xebec,46.5,,,,0
+overall,OP13-001,Luffy,OP18-079,Spandam,34.3,,,,0
+overall,OP13-001,Luffy,OP09-042,Buggy,49.1,,,,0
+overall,OP13-001,Luffy,OP18-021,Franky,55.3,,,,0
+overall,OP13-001,Luffy,EB05-010,Robin,67.5,,,,0
+overall,OP13-001,Luffy,OP14-001,Law,47.5,,,,0
+overall,OP13-001,Luffy,ST10-002,Luffy,35.4,,,,0
+overall,OP13-001,Luffy,OP13-004,Sabo,46.3,,,,0
+overall,OP13-001,Luffy,OP13-001,Luffy,,,,,1
+overall,OP13-001,Luffy,OP18-022,Luffy,57.5,,,,0
+overall,OP18-022,Luffy,ST38-001,Mr.0 Crocodile,62.9,,,,0
+overall,OP18-022,Luffy,OP18-060,Gunko,62.3,,,,0
+overall,OP18-022,Luffy,OP17-039,Xebec,46.4,,,,0
+overall,OP18-022,Luffy,OP18-079,Spandam,26.9,,,,0
+overall,OP18-022,Luffy,OP09-042,Buggy,42.5,,,,0
+overall,OP18-022,Luffy,OP18-021,Franky,48.1,,,,0
+overall,OP18-022,Luffy,EB05-010,Robin,55.0,,,,0
+overall,OP18-022,Luffy,OP14-001,Law,28.0,,,,0
+overall,OP18-022,Luffy,ST10-002,Luffy,69.8,,,,0
+overall,OP18-022,Luffy,OP13-004,Sabo,50.4,,,,0
+overall,OP18-022,Luffy,OP13-001,Luffy,42.5,,,,0
+overall,OP18-022,Luffy,OP18-022,Luffy,,,,,1
