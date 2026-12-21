@@ -52,7 +52,7 @@ export function Products(props: ProductsProps) {
       )
       .map(({ h }) => h);
   }, [holdings, priceOf, changes, sort]);
-  const count = useProgressiveList(rows.length, sort);
+  const { count, sentinel } = useProgressiveList(rows.length, sort);
 
   return (
     <div>
@@ -74,6 +74,7 @@ export function Products(props: ProductsProps) {
           <ProductRow key={h.key} holding={h} {...props} />
         ))}
       </ul>
+      {sentinel}
     </div>
   );
 }

@@ -30,7 +30,7 @@ export function PriceSearch() {
     const matches = cardSearch(query);
     return catalogCards.filter((c) => matches(c.name, c.cardNumber, c.set));
   }, [query]);
-  const limit = useProgressiveList(found.length, query);
+  const { count: limit, sentinel } = useProgressiveList(found.length, query);
 
   const end = file?.dates[file.dates.length - 1];
   const start = end && addDays(end, -days);
@@ -62,21 +62,24 @@ export function PriceSearch() {
                 : `${found.length} ${found.length === 1 ? "card" : "cards"}, ${formatDate(start)} to ${formatDate(end)}`}
           </p>
           {found.length > 0 && (
-            <ul className="mt-3 space-y-2">
-              {found.slice(0, limit).map((card) => {
-                const isOdd = isOddPrice(book.priceAt, card, start);
-                return (
-                  <PriceChangeRow
-                    key={card.printingKey}
-                    card={card}
-                    from={isOdd ? null : book.priceAt(card, start)}
-                    to={book.priceAt(card, end)}
-                    note={isOdd ? `${formatDate(start)} price looks wrong` : undefined}
-                    onOpen={() => setOpenCard(card)}
-                  />
-                );
-              })}
-            </ul>
+            <>
+              <ul className="mt-3 space-y-2">
+                {found.slice(0, limit).map((card) => {
+                  const isOdd = isOddPrice(book.priceAt, card, start);
+                  return (
+                    <PriceChangeRow
+                      key={card.printingKey}
+                      card={card}
+                      from={isOdd ? null : book.priceAt(card, start)}
+                      to={book.priceAt(card, end)}
+                      note={isOdd ? `${formatDate(start)} price looks wrong` : undefined}
+                      onOpen={() => setOpenCard(card)}
+                    />
+                  );
+                })}
+              </ul>
+              {sentinel}
+            </>
           )}
         </>
       )}

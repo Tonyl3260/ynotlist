@@ -70,7 +70,7 @@ export function CardPool({
       return matches(c.name, c.cardNumber, c.set, c.subTypes, c.cardText);
     });
   }, [pool, query, color, set, rarity, ownedOnly, owned]);
-  const limit = useProgressiveList(shown.length, JSON.stringify([query, color, set, rarity, ownedOnly]));
+  const { count: limit, sentinel } = useProgressiveList(shown.length, JSON.stringify([query, color, set, rarity, ownedOnly]));
 
   const chips: FilterChip[] = [];
   if (color) chips.push({ label: color, onRemove: () => setColor("") });
@@ -142,6 +142,7 @@ export function CardPool({
           ))}
         </div>
       )}
+      {sentinel}
     </section>
   );
 }

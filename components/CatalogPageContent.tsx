@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import {
   catalogCardId,
   catalogCards,
@@ -27,22 +27,24 @@ const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeComp
 export default function CatalogPageContent() {
   const { actions, sort, setSort, excludeAlts } = useCollection();
   const [filters, setFilters] = usePageFilters("catalog");
+  // Typing stays quick: the box shows each letter at once, and the cards catch up after.
+  const deferredFilters = useDeferredValue(filters);
   const changeOf = usePriceChanges();
   const [detailCard, setDetailCard] = useState<CatalogCard | null>(null);
 
   const filtered = useMemo(
     () =>
       filterCatalog(CARDS_BY_NUMBER, {
-        query: filters.search,
-        rarity: filters.rarity,
-        set: filters.set,
-        color: filters.color,
+        query: deferredFilters.search,
+        rarity: deferredFilters.rarity,
+        set: deferredFilters.set,
+        color: deferredFilters.color,
         subTypes: [],
       }),
-    [filters]
+    [deferredFilters]
   );
   const sorted = useMemo(() => sortCards(filtered, sort, (c) => c.marketPrice), [filtered, sort]);
-  const count = useProgressiveList(sorted.length, JSON.stringify([filters, sort]));
+  const { count, sentinel } = useProgressiveList(sorted.length, JSON.stringify([deferredFilters, sort]));
 
   const { ownedByVersion, wishlisted } = useOwnedCopies();
   const addOwned = useCallback(
@@ -83,22 +85,25 @@ export default function CatalogPageContent() {
           Try a different name, number or set.
         </EmptyState>
       ) : (
-        <CardGrid>
-          {sorted.slice(0, count).map((card) => (
-            <CatalogCardTile
-              key={catalogCardId(card)}
-              card={card}
-              owned={ownedByVersion.get(catalogCardId(card)) ?? 0}
-              wishlisted={wishlisted.has(catalogCardId(card))}
-              change={changeOf(card.productId)}
-              onAddOwned={addOwned}
-              onAddWanted={actions.addMoreToWishlist}
-              onWish={actions.addToWishlist}
-              onUnwish={actions.removeFromWishlist}
-              onOpen={setDetailCard}
-            />
-          ))}
-        </CardGrid>
+        <>
+          <CardGrid>
+            {sorted.slice(0, count).map((card) => (
+              <CatalogCardTile
+                key={catalogCardId(card)}
+                card={card}
+                owned={ownedByVersion.get(catalogCardId(card)) ?? 0}
+                wishlisted={wishlisted.has(catalogCardId(card))}
+                change={changeOf(card.productId)}
+                onAddOwned={addOwned}
+                onAddWanted={actions.addMoreToWishlist}
+                onWish={actions.addToWishlist}
+                onUnwish={actions.removeFromWishlist}
+                onOpen={setDetailCard}
+              />
+            ))}
+          </CardGrid>
+          {sentinel}
+        </>
       )}
 
       {detailCard && (

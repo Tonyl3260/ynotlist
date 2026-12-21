@@ -141,7 +141,7 @@ export default function CollectionPage({
     });
   }, [tabCards, filters, sort, changeOf]);
 
-  const count = useProgressiveList(visibleCards.length, JSON.stringify([filters, sort]));
+  const { count, sentinel } = useProgressiveList(visibleCards.length, JSON.stringify([filters, sort]));
   const shown = useMemo(() => visibleCards.slice(0, count), [visibleCards, count]);
 
   // Only the Wishlist, sorted by "My order" with nothing filtered out, can be dragged.
@@ -230,27 +230,39 @@ export default function CollectionPage({
     content = <CardGridSkeleton />;
   } else if (visibleCards.length > 0) {
     content = (
-      <CardGrid>
-        {shown.map((card) =>
-          canDrag ? (
-            <div
-              key={card.id}
-              data-item={card.id}
-              style={{ order: drag.orderOf(card.id) }}
-              onPointerDown={(e) => drag.startDrag(e, card.id)}
-              className={`relative ${drag.draggingId === card.id ? "z-20" : ""}`}
-            >
-              <button
-                type="button"
-                data-grip
-                aria-label={`Move ${card.name || "card"}. Drag it, or use the arrow keys.`}
-                title="Drag to rearrange"
-                onKeyDown={(e) => drag.moveWithKeys(e, card.id)}
-                className="press absolute left-1/2 top-1 z-10 flex h-8 w-8 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-ink/60 text-white hover:bg-ink touch:h-11 touch:w-11"
+      <>
+        <CardGrid>
+          {shown.map((card) =>
+            canDrag ? (
+              <div
+                key={card.id}
+                data-item={card.id}
+                style={{ order: drag.orderOf(card.id) }}
+                onPointerDown={(e) => drag.startDrag(e, card.id)}
+                className={`relative ${drag.draggingId === card.id ? "z-20" : ""}`}
               >
-                <Icon name="grip" className="h-4 w-4" />
-              </button>
+                <button
+                  type="button"
+                  data-grip
+                  aria-label={`Move ${card.name || "card"}. Drag it, or use the arrow keys.`}
+                  title="Drag to rearrange"
+                  onKeyDown={(e) => drag.moveWithKeys(e, card.id)}
+                  className="press absolute left-1/2 top-1 z-10 flex h-8 w-8 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-ink/60 text-white hover:bg-ink touch:h-11 touch:w-11"
+                >
+                  <Icon name="grip" className="h-4 w-4" />
+                </button>
+                <CardTile
+                  card={card}
+                  ownedCopies={ownedCopies(card)}
+                  change={changeOf(resolveCatalogCard(card)?.productId)}
+                  actions={actions}
+                  onOpen={handleOpen}
+                  onDelete={handleDelete}
+                />
+              </div>
+            ) : (
               <CardTile
+                key={card.id}
                 card={card}
                 ownedCopies={ownedCopies(card)}
                 change={changeOf(resolveCatalogCard(card)?.productId)}
@@ -258,20 +270,11 @@ export default function CollectionPage({
                 onOpen={handleOpen}
                 onDelete={handleDelete}
               />
-            </div>
-          ) : (
-            <CardTile
-              key={card.id}
-              card={card}
-              ownedCopies={ownedCopies(card)}
-              change={changeOf(resolveCatalogCard(card)?.productId)}
-              actions={actions}
-              onOpen={handleOpen}
-              onDelete={handleDelete}
-            />
-          )
-        )}
-      </CardGrid>
+            )
+          )}
+        </CardGrid>
+        {sentinel}
+      </>
     );
   } else if (tabCards.length > 0) {
     content = (

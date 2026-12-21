@@ -28,7 +28,7 @@ export function DonPicker({
   const [search, setSearch] = useState("");
   const matches = cardSearch(search);
   const shown = donCards.filter((c) => matches(c.name, c.set));
-  const limit = useProgressiveList(shown.length, search);
+  const { count: limit, sentinel } = useProgressiveList(shown.length, search);
   const left = DON_SIZE - Object.values(don).reduce((sum, n) => sum + n, 0);
 
   return (
@@ -106,6 +106,7 @@ export function DonPicker({
             })}
           </ul>
         )}
+        {sentinel}
       </div>
     </Modal>
   );

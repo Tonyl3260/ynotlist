@@ -106,7 +106,7 @@ function SharedLists({ profile }: { profile: SharedProfile }) {
 
 function SharedGrid({ list, cards }: { list: ShareList; cards: SharedCard[] }) {
   const sorted = useMemo(() => [...cards].sort(compareBySetRecency), [cards]);
-  const count = useProgressiveList(sorted.length, list);
+  const { count, sentinel } = useProgressiveList(sorted.length, list);
   const changeOf = usePriceChanges();
   const copies = cards.reduce((sum, c) => sum + c.copies, 0);
   const value = cards.reduce((sum, c) => sum + (resolveCatalogCard(c)?.marketPrice ?? 0) * c.copies, 0);
@@ -146,6 +146,7 @@ function SharedGrid({ list, cards }: { list: ShareList; cards: SharedCard[] }) {
           );
         })}
       </CardGrid>
+      {sentinel}
     </section>
   );
 }
