@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { deckCard, type Deck } from "@/lib/decks";
-import { plainTitle } from "@/lib/portfolio";
 import {
   DATASET_KINDS,
   formatRate,
@@ -156,6 +155,10 @@ function YourDeckTag() {
   );
 }
 
+/** "Trafalgar Law - OP14-001" or "Rocks.D.Xebec (039)" without the number. */
+const cardTitle = (name: string): string =>
+  name.replace(/\s+\(.*$/, "").replace(/\s+-\s+[A-Z0-9]+-\d+.*$/, "").trim() || name;
+
 /** A win rate weighted by each matchup's games, or null without games to weigh. */
 function weightedRate(matchups: Matchup[], pick: (m: Matchup) => number | null): number | null {
   let games = 0;
@@ -249,7 +252,7 @@ function LeaderMatchups({
           <div className="flex gap-3 lg:block">
             <LeaderArt id={leader.id} className="w-28 rounded-lg sm:w-36 lg:w-full" />
             <div className="min-w-0 lg:mt-3">
-              <h2 className="text-xl font-black leading-tight">{card ? plainTitle(card.name) : leader.name}</h2>
+              <h2 className="text-xl font-black leading-tight">{card ? cardTitle(card.name) : leader.name}</h2>
               <p className="flex items-center gap-1.5 text-sm text-muted">
                 {leader.id}
                 <DeckColors card={card} />
@@ -307,7 +310,8 @@ function LeaderMatchups({
             <Count dot="bg-line-strong" label="Even" count={counts.even} />
             <Count dot="bg-loss" label="Unfavored" count={counts.unfavored} />
           </ul>
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">
+          {/* Fixed-width columns from sm up, so wide screens fit more cards instead of bigger ones. */}
+          <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-[repeat(auto-fill,8.5rem)] sm:gap-2">
             {tiles.map((m) => (
               <MatchupTile key={m.opponentId} matchup={m} />
             ))}
@@ -353,28 +357,28 @@ function MatchupTile({ matchup: m }: { matchup: Matchup }) {
   const hasSplit = m.goingFirst !== null && m.goingSecond !== null;
   return (
     <li
-      className={`rounded-lg border bg-surface p-1.5 ${m.isMirror ? "border-dashed border-line-strong" : "border-line"}`}
+      className={`rounded-lg border bg-surface p-1 sm:p-1.5 ${m.isMirror ? "border-dashed border-line-strong" : "border-line"}`}
     >
       <div className="relative overflow-hidden rounded-md">
         <LeaderArt id={m.opponentId} className="w-full" />
         {hasSplit && (
-          <div className="absolute inset-x-0 bottom-0 grid grid-cols-2 bg-black/70 text-[0.6875rem] font-bold leading-tight text-white">
-            <span className={`px-1.5 py-1 ${stripTint(m.goingFirst!)}`}>
+          <div className="absolute inset-x-0 bottom-0 grid grid-cols-2 bg-black/70 text-[0.625rem] font-bold sm:text-[0.6875rem] leading-tight text-white">
+            <span className={`px-1 py-0.5 sm:px-1.5 sm:py-1 ${stripTint(m.goingFirst!)}`}>
               <span className="block font-normal opacity-80">1st</span>
               {formatRate(m.goingFirst!)}
             </span>
-            <span className={`px-1.5 py-1 text-right ${stripTint(m.goingSecond!)}`}>
+            <span className={`px-1 py-0.5 text-right sm:px-1.5 sm:py-1 ${stripTint(m.goingSecond!)}`}>
               <span className="block font-normal opacity-80">2nd</span>
               {formatRate(m.goingSecond!)}
             </span>
           </div>
         )}
       </div>
-      <div className="mt-1.5 flex items-baseline justify-between gap-1 text-sm">
+      <div className="mt-1 flex items-baseline justify-between gap-1 text-xs sm:text-sm">
         <span className="truncate font-semibold">{m.isMirror ? "Mirror" : m.opponentName}</span>
         {m.winRate !== null && <span className={`shrink-0 font-bold ${rateTone(m.winRate)}`}>{formatRate(m.winRate)}</span>}
       </div>
-      <div className="flex justify-between gap-1 text-xs text-muted">
+      <div className="flex justify-between gap-1 text-[0.625rem] text-muted sm:text-xs">
         <span className="truncate">{m.opponentId}</span>
         {m.games !== null && (
           <span className="shrink-0">

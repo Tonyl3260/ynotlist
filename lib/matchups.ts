@@ -41,8 +41,8 @@ export interface MatchupDataset {
 
 /** The kinds the app knows how to describe, in the order they're offered. */
 export const DATASET_KINDS: { kind: string; label: string; description: string }[] = [
-  { kind: "top20", label: "Top 20%", description: "Ranked games by the top 20% of players" },
   { kind: "overall", label: "All ranked", description: "All ranked games from the last 7 days" },
+  { kind: "top20", label: "Top 20%", description: "Ranked games by the top 20% of players" },
 ];
 
 /** Rows of a CSV file as objects keyed by its header. Handles quoted fields. */
