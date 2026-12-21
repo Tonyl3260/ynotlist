@@ -286,6 +286,11 @@
     }
   }
 
+  /* ---- Mulligan test: drawn cards slide up into the hand, one after another ---- */
+  .drawn {
+    animation: draw-in 320ms var(--ease-out) backwards;
+  }
+
   /* ---- Popout art: leans toward the pointer, with a moving glare ---- */
   .tilt {
     position: relative;
@@ -404,6 +409,12 @@
   25% {
     transform: translateY(-0.5rem);
     background: var(--color-text);
+  }
+}
+@keyframes draw-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.94);
   }
 }
 @keyframes pop-in {

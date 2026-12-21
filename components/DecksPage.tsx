@@ -15,25 +15,32 @@ import { DeckList, NO_DECK_FILTERS } from "./decks/DeckList";
 import { ImportDeck } from "./decks/ImportDeck";
 import { LeaderPicker } from "./decks/LeaderPicker";
 import { Matchups } from "./decks/Matchups";
+import { MulliganTest } from "./decks/MulliganTest";
 import { PageHeader } from "./PageHeader";
 import { Icon } from "./ui/icons";
 import { PillTabs, type PillTab } from "./ui/PillTabs";
 
-type View = "decks" | "matchups";
+type View = "decks" | "matchups" | "mulligan";
 const VIEWS: PillTab<View>[] = [
   { value: "decks", label: "My decks" },
   { value: "matchups", label: "Matchups" },
+  { value: "mulligan", label: "Mulligan" },
 ];
+const isView = (value: string | null): value is View => VIEWS.some((v) => v.value === value);
 const PANEL_ID = "decks-panel";
 
-/** Every deck, the one in /decks?id=<deck ID>, or the rank sim matchups at /decks?view=matchups. */
+/**
+ * Every deck, the one in /decks?id=<deck ID>, the rank sim matchups at
+ * /decks?view=matchups, or the mulligan test at /decks?view=mulligan.
+ */
 export default function DecksPage() {
   const { uid, loading } = useCollection();
   const { showToast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get("id");
-  const view: View = searchParams.get("view") === "matchups" ? "matchups" : "decks";
+  const viewParam = searchParams.get("view");
+  const view: View = isView(viewParam) ? viewParam : "decks";
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [dialog, setDialog] = useState<"new" | "import" | null>(null);
@@ -110,13 +117,15 @@ export default function DecksPage() {
             label="Decks views"
             value={view}
             options={VIEWS}
-            onChange={(next) => router.replace(next === "matchups" ? "/decks?view=matchups" : "/decks")}
+            onChange={(next) => router.replace(next === "decks" ? "/decks" : `/decks?view=${next}`)}
             panelId={PANEL_ID}
             className="mb-3 mt-1 max-sm:w-full sm:w-fit"
           />
           <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-${view}`}>
             {view === "matchups" ? (
               <Matchups decks={decks} />
+            ) : view === "mulligan" ? (
+              <MulliganTest decks={decks} />
             ) : decks.length === 0 ? (
               <EmptyState title="No decks yet" action={newButtons}>
                 Pick a leader, then add {DECK_SIZE} cards. You&apos;ll see which ones you own and what the rest cost.
