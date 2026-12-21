@@ -102,8 +102,10 @@ and `npm run dev` in two terminals. With the emulators running,
 npm run fetch-cards
 ```
 
-This rebuilds `data/cards.json` and `data/cards.csv`. Commit `data/cards.json`,
-because the app can't build without it. Raw downloads are cached in `data/` and
+This rebuilds `data/cards.json`, `data/card-text.json` and `data/cards.csv`.
+Commit `data/cards.json` and `data/card-text.json`, because the app can't build
+without them. The rules text is kept in its own file so the app only downloads
+it when a card is opened. Raw downloads are cached in `data/` and
 ignored by Git. TCGCSV files refresh at most once a day. To get new card details
 from optcgapi, delete `data/raw-*.json` first.
 

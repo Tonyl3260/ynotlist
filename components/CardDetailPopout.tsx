@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { cardTextOf, useCardTexts } from "@/lib/card-text";
 import { catalogCardId, getCardVersions, isAltVersion, targetCopies } from "@/lib/catalog";
 import { useCollection, type CardActions } from "@/lib/collection-context";
 import { hasVersionTag, versionTags } from "@/lib/printings";
@@ -556,6 +557,8 @@ function VersionTile({ version: v, isShown, onPick }: { version: CatalogCard; is
 }
 
 function CardFacts({ printing }: { printing: CatalogCard }) {
+  const texts = useCardTexts();
+  const text = texts && cardTextOf(texts, printing);
   const facts = [
     ["Color", printing.color],
     ["Cost", printing.cost],
@@ -574,9 +577,7 @@ function CardFacts({ printing }: { printing: CatalogCard }) {
           </div>
         ))}
       </dl>
-      {printing.cardText && (
-        <p className="max-w-prose whitespace-pre-line leading-relaxed text-text">{printing.cardText}</p>
-      )}
+      {text && <p className="max-w-prose whitespace-pre-line leading-relaxed text-text">{text}</p>}
     </section>
   );
 }

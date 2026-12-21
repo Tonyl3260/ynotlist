@@ -186,7 +186,7 @@ assert.notEqual(lawIds[0], lawIds[1]);
 console.log(`PASS: Marco and Law & Bepo have the right products. Marco is $${marco.marketPrice} (expect about $4)`);
 
 assert.match(getTcgplayerLink(marcoAlt, marcoAlt).url, /product\/653586/);
-const searchLink = getTcgplayerLink({ ...marcoAlt, productId: null, tcgplayerUrl: null }, {});
+const searchLink = getTcgplayerLink({ ...marcoAlt, productId: null }, {});
 assert.equal(searchLink.label, "Search TCGplayer");
 assert.equal(new URL(searchLink.url).searchParams.get("q"), "PRB02-008 Alternate Art");
 assert.equal(new URL(getTcgplayerLink(null, { name: "Marco" }).url).searchParams.get("q"), "Marco");

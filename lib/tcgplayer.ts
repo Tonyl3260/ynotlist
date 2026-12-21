@@ -8,15 +8,15 @@ export interface TcgplayerLink {
 
 /**
  * The TCGplayer link for a card: the exact product page when its printing
- * is matched, otherwise a search by number + version, or by name. Null
+ * is matched (TCGplayer finds it by productId alone), otherwise a search by number + version, or by name. Null
  * when there's neither a number nor a name to search for.
  */
 export function getTcgplayerLink(
   printing: CatalogCard | null,
   card: { name?: string; cardNumber?: string }
 ): TcgplayerLink | null {
-  if (printing?.productId && printing.tcgplayerUrl) {
-    return { url: printing.tcgplayerUrl, label: "View on TCGplayer" };
+  if (printing?.productId) {
+    return { url: `https://www.tcgplayer.com/product/${printing.productId}`, label: "View on TCGplayer" };
   }
   const name = (printing?.name ?? card.name ?? "").trim();
   const number = (printing?.cardNumber ?? card.cardNumber ?? "").trim();

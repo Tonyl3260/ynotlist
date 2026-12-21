@@ -119,7 +119,9 @@ export function remainingCopies(card: Pick<Card, "copiesWanted" | "copiesAcquire
 /**
  * A row from data/cards.json, produced by scripts/fetch-cards.ts: one
  * TCGplayer product, plus the details shared by its card number (color to
- * cardText), which are null if optcgapi doesn't have them.
+ * subTypes), which are null if optcgapi doesn't have them. Its rules text is
+ * in data/card-text.json instead (lib/card-text.ts), so the app loads it only
+ * when it's shown.
  */
 export interface CatalogCard {
   cardNumber: string;
@@ -134,10 +136,8 @@ export interface CatalogCard {
   attribute: string | null;
   /** Raw "A / B" string from the API, not split — see fetch-cards.ts for why. */
   subTypes: string | null;
-  cardText: string | null;
   /** TCGplayer product for this exact printing. Null only on a "no base version" sync row. */
   productId: number | null;
-  tcgplayerUrl: string | null;
   marketPrice: number | null;
   /** TCGplayer's lowest listing. */
   lowPrice: number | null;
@@ -149,6 +149,19 @@ export interface CatalogCard {
   isAltArt: boolean;
   /** Set on promo leaders, whose rarity is PR instead of L. */
   isLeader?: boolean;
+  /** Set on the few cards whose text lets a deck have any number of them. */
+  anyNumber?: boolean;
+  /** On a leader whose text limits which cards its deck can have: that part of the text. */
+  deckRule?: string;
+}
+
+/**
+ * data/card-text.json: rules text by card number, plus by productId for the
+ * few versions whose text differs from their number's.
+ */
+export interface CardTexts {
+  byNumber: Record<string, string>;
+  byProduct: Record<string, string>;
 }
 
 /** A card the catalog leaves out (a rarity it doesn't track), from data/extra-cards.json. Only the Portfolio uses these. */

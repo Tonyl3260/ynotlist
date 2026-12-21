@@ -103,12 +103,12 @@ export const cardsForLeader = (leader: CatalogCard | null): CatalogCard[] =>
 
 /** 4, except for the few cards whose text allows any number. */
 export function maxCopies(card: CatalogCard): number {
-  return /you may have any number of this card in your deck/i.test(card.cardText ?? "") ? DECK_SIZE : MAX_COPIES;
+  return card.anyNumber ? DECK_SIZE : MAX_COPIES;
 }
 
 /** The text of a leader that limits which cards its deck can have. The app can't check it, so it's shown instead. */
 export function leaderRule(leader: CatalogCard | null): string | null {
-  return leader?.cardText?.match(/cannot include .*? in your deck/i)?.[0] ?? null;
+  return leader?.deckRule ?? null;
 }
 
 export interface DeckRow {

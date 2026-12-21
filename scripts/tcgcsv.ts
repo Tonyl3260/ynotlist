@@ -214,10 +214,9 @@ export async function loadTcgSets(): Promise<TcgSet[]> {
 }
 
 /** What every version of a card number shares. */
-export type Details = Pick<
-  CatalogCard,
-  "color" | "cost" | "power" | "counter" | "attribute" | "subTypes" | "cardText"
->;
+export type Details = Pick<CatalogCard, "color" | "cost" | "power" | "counter" | "attribute" | "subTypes"> & {
+  cardText: string | null;
+};
 
 export interface TcgPrinting {
   cardNumber: string;

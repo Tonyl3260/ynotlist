@@ -1,5 +1,6 @@
 /**
- * Builds the card catalog: data/cards.json + data/cards.csv.
+ * Builds the card catalog: data/cards.json, data/card-text.json and
+ * data/cards.csv (scripts/catalog-files.ts says what goes in which).
  *
  * - TCGCSV (scripts/tcgcsv.ts) decides which cards and versions exist, with
  *   their name, number, rarity, set, image, price and link.
@@ -25,7 +26,8 @@ import { dirname } from "node:path";
 import { CARD_RARITIES, DON_RARITY, isPromoOrDonNumber, isTrackedCard, PROMO_RARITY, TREASURE_RARITY } from "../lib/blocks";
 import { normalizeSetId } from "../lib/excluded-sets";
 import { buildPrintingKey, hasAltArtTag, isOwnSetRelease, pickBasePrinting } from "../lib/printings";
-import type { CatalogCard, ExtraCard } from "../lib/types";
+import type { ExtraCard } from "../lib/types";
+import { CARD_TEXT_PATH, CARDS_PATH, writeCatalog, type FullCatalogCard } from "./catalog-files";
 import { listPrintings, loadTcgSets, type Details } from "./tcgcsv";
 
 const RARITIES = [...CARD_RARITIES];
@@ -37,7 +39,6 @@ const ST_CARDS_URL = "https://optcgapi.com/api/allSTCards/";
 
 const RAW_SET_CARDS_PATH = "data/raw-allSetCards.json";
 const RAW_ST_CARDS_PATH = "data/raw-allSTCards.json";
-const OUTPUT_JSON_PATH = "data/cards.json";
 const OUTPUT_CSV_PATH = "data/cards.csv";
 const EXTRA_CARDS_PATH = "data/extra-cards.json";
 
@@ -116,7 +117,7 @@ const CSV_COLUMNS = [
   "priceDate",
   "imageUrl",
   "isAltArt",
-] as const satisfies (keyof CatalogCard)[];
+] as const satisfies (keyof FullCatalogCard)[];
 
 function csvField(value: string | number | boolean | null): string {
   const str = value === null ? "" : String(value);
@@ -140,7 +141,7 @@ async function main() {
   const ownRarity = new Map(
     printings.filter((p) => ![TREASURE_RARITY, PROMO_RARITY].includes(p.rarity)).map((p) => [p.cardNumber, p.rarity])
   );
-  const output: CatalogCard[] = printings
+  const output: FullCatalogCard[] = printings
     .map((p) => (p.rarity === TREASURE_RARITY ? { ...p, rarity: ownRarity.get(p.cardNumber) ?? p.rarity } : p))
     .filter(isTrackedCard)
     .map(({ details: ownDetails, isLeader, ...p }) => ({
@@ -160,10 +161,10 @@ async function main() {
     );
   if (output.length === 0) throw new Error("TCGCSV returned no cards; data/cards.json was left as it was");
 
-  writeFileSync(OUTPUT_JSON_PATH, JSON.stringify(output, null, 2));
+  writeCatalog(output);
   const csvRows = output.map((c) => CSV_COLUMNS.map((column) => csvField(c[column])).join(","));
   writeFileSync(OUTPUT_CSV_PATH, [CSV_COLUMNS.join(","), ...csvRows].join("\n") + "\n");
-  console.log(`\nWrote ${output.length} cards to ${OUTPUT_JSON_PATH} and ${OUTPUT_CSV_PATH}`);
+  console.log(`\nWrote ${output.length} cards to ${CARDS_PATH}, ${CARD_TEXT_PATH} and ${OUTPUT_CSV_PATH}`);
 
   const inCatalog = new Set(output.map((c) => c.productId));
   const extras: ExtraCard[] = tcgSets
@@ -187,7 +188,7 @@ async function main() {
     console.log(`  ${set}: ${cards.length} (${byRarity})`);
   }
 
-  const byNumber = new Map<string, CatalogCard[]>();
+  const byNumber = new Map<string, FullCatalogCard[]>();
   for (const c of output) byNumber.set(c.cardNumber, [...(byNumber.get(c.cardNumber) ?? []), c]);
   printList(
     "Card numbers with no base version",

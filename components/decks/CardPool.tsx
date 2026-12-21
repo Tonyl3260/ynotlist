@@ -2,6 +2,7 @@
 
 import { memo, useDeferredValue, useMemo, useState } from "react";
 import { DON_RARITY } from "@/lib/blocks";
+import { cardTextOf, useCardTexts } from "@/lib/card-text";
 import { catalogRarities, catalogSets, colorsOf } from "@/lib/catalog";
 import { cardsForLeader, maxCopies } from "@/lib/decks";
 import { cardSearch } from "@/lib/search";
@@ -52,6 +53,8 @@ export function CardPool({
   const color = colors.includes(pickedColor) ? pickedColor : "";
   const query = useDeferredValue(search);
 
+  // Searching by rules text works once it has loaded; names and numbers work at once.
+  const texts = useCardTexts();
   const pool = useMemo(() => cardsForLeader(leader), [leader]);
   const setOptions = useMemo(() => {
     const inPool = new Set(pool.map((c) => c.set));
@@ -67,9 +70,9 @@ export function CardPool({
       if (set && c.set !== set) return false;
       if (rarity && c.rarity !== rarity) return false;
       if (ownedOnly && !owned.get(c.cardNumber)) return false;
-      return matches(c.name, c.cardNumber, c.set, c.subTypes, c.cardText);
+      return matches(c.name, c.cardNumber, c.set, c.subTypes, texts && cardTextOf(texts, c));
     });
-  }, [pool, query, color, set, rarity, ownedOnly, owned]);
+  }, [pool, query, color, set, rarity, ownedOnly, owned, texts]);
   const { count: limit, sentinel } = useProgressiveList(shown.length, JSON.stringify([query, color, set, rarity, ownedOnly]));
 
   const chips: FilterChip[] = [];

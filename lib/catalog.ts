@@ -237,7 +237,6 @@ export function getCanonicalCards(): CanonicalCard[] {
       ...printings[0],
       name,
       productId: null,
-      tcgplayerUrl: null,
       marketPrice: null,
       lowPrice: null,
       imageUrl: "",
