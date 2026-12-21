@@ -1,8 +1,9 @@
 /**
  * Rank sim matchup data from data/matchups (see its README): win rates
- * between the most-played leaders, updated weekly. Each week adds rows under
- * a new dataset name, such as overall_2026-12-27; the newest of each kind is
- * the last one in the file.
+ * between the most-played leaders. Each dataset covers one period (the last
+ * 7 days, or a whole format such as OP18) and one group of players (all
+ * ranked, or the top 20%). Each week adds rows under a new dataset name, such
+ * as overall_2026-12-27; the newest of each kind is the last one in the files.
  */
 
 /** One leader against another, from the player's side. Rates are percents. */
@@ -31,7 +32,7 @@ export interface LeaderResult {
 export interface MatchupDataset {
   /** As in the files, e.g. top20 or overall_2026-12-27. */
   name: string;
-  /** The part before the date: top20 or overall. */
+  /** The name without its date: overall, top20, op18_all or op18_top20. */
   kind: string;
   /** YYYY-MM-DD, if the name has one. */
   date: string | null;
@@ -39,11 +40,33 @@ export interface MatchupDataset {
   leaders: LeaderResult[];
 }
 
-/** The kinds the app knows how to describe, in the order they're offered. */
-export const DATASET_KINDS: { kind: string; label: string; description: string }[] = [
-  { kind: "overall", label: "All ranked", description: "All ranked games from the last 7 days" },
-  { kind: "top20", label: "Top 20%", description: "Ranked games by the top 20% of players" },
+export type Players = "all" | "top20";
+export const PLAYERS: { value: Players; label: string }[] = [
+  { value: "all", label: "All ranked" },
+  { value: "top20", label: "Top 20%" },
 ];
+
+/** "week" for the last 7 days, or a format's set code in lowercase, such as op18. */
+export interface DatasetKind {
+  kind: string;
+  period: string;
+  players: Players;
+}
+
+/** overall and top20 are the last 7 days; <format>_all and <format>_top20 a whole format. */
+export function kindOf(kind: string): DatasetKind | null {
+  if (kind === "overall") return { kind, period: "week", players: "all" };
+  if (kind === "top20") return { kind, period: "week", players: "top20" };
+  const format = /^([a-z]+\d+)_(all|top20)$/i.exec(kind);
+  return format ? { kind, period: format[1].toLowerCase(), players: format[2] as Players } : null;
+}
+
+export const periodLabel = (period: string): string => (period === "week" ? "Last 7 days" : `${period.toUpperCase()} format`);
+
+export function describeKind({ period, players }: DatasetKind): string {
+  const who = players === "all" ? "All ranked games" : "Ranked games by the top 20% of players";
+  return period === "week" ? `${who} from the last 7 days` : `${who} during the whole ${period.toUpperCase()} format`;
+}
 
 /** Rows of a CSV file as objects keyed by its header. Handles quoted fields. */
 export function parseCsv(text: string): Record<string, string>[] {
@@ -82,15 +105,15 @@ export function parseCsv(text: string): Record<string, string>[] {
 const toNumber = (value: string | undefined): number | null =>
   value === undefined || value === "" || isNaN(Number(value)) ? null : Number(value);
 
-/** Every dataset in the two files, in the order they first appear. */
-export function buildDatasets(matchupsCsv: string, summaryCsv: string): MatchupDataset[] {
+/** Every dataset in the files, in the order they first appear. Each list can have several files. */
+export function buildDatasets(matchupsCsvs: string[], summaryCsvs: string[]): MatchupDataset[] {
   const datasets = new Map<string, MatchupDataset>();
   const leaders = new Map<string, LeaderResult>();
   const dataset = (name: string) => {
     let found = datasets.get(name);
     if (!found) {
-      const [kind, date = null] = name.split("_");
-      found = { name, kind, date, leaders: [] };
+      const dated = /^(.+)_(\d{4}-\d{2}-\d{2})$/.exec(name);
+      found = { name, kind: dated ? dated[1] : name, date: dated ? dated[2] : null, leaders: [] };
       datasets.set(name, found);
     }
     return found;
@@ -106,12 +129,12 @@ export function buildDatasets(matchupsCsv: string, summaryCsv: string): MatchupD
     return found;
   };
 
-  for (const r of parseCsv(summaryCsv)) {
+  for (const r of summaryCsvs.flatMap(parseCsv)) {
     const found = leader(r.dataset, r.leader_id, r.leader_name);
     found.winRate = toNumber(r.win_rate_vs_top12);
     found.games = toNumber(r.games_vs_top12);
   }
-  for (const r of parseCsv(matchupsCsv)) {
+  for (const r of matchupsCsvs.flatMap(parseCsv)) {
     leader(r.dataset, r.player_id, r.player_name).matchups.push({
       opponentId: r.opponent_id,
       opponentName: r.opponent_name,
@@ -124,7 +147,8 @@ export function buildDatasets(matchupsCsv: string, summaryCsv: string): MatchupD
   }
 
   for (const d of datasets.values()) {
-    d.leaders.sort((a, b) => (b.winRate ?? -1) - (a.winRate ?? -1));
+    // Ties (common with whole-percent rates) go to the most played.
+    d.leaders.sort((a, b) => (b.winRate ?? -1) - (a.winRate ?? -1) || (b.games ?? 0) - (a.games ?? 0));
     for (const l of d.leaders) {
       l.matchups.sort((a, b) => Number(a.isMirror) - Number(b.isMirror) || (b.winRate ?? -1) - (a.winRate ?? -1));
     }
@@ -144,10 +168,15 @@ let request: Promise<MatchupDataset[]> | null = null;
 /** Loaded the first time Matchups opens, so the rest of the app never downloads it. */
 export function loadMatchups(): Promise<MatchupDataset[]> {
   if (!request) {
+    // A new file pair needs adding here; new weeks in the same files don't.
     const loading = Promise.all([
       import("@/data/matchups/matchups.csv"),
+      import("@/data/matchups/matchups_op18.csv"),
       import("@/data/matchups/leader_summary.csv"),
-    ]).then(([matchups, summary]) => buildDatasets(matchups.default, summary.default));
+      import("@/data/matchups/leader_summary_op18.csv"),
+    ]).then(([week, op18, weekSummary, op18Summary]) =>
+      buildDatasets([week.default, op18.default], [weekSummary.default, op18Summary.default])
+    );
     loading.catch(() => {
       if (request === loading) request = null;
     });

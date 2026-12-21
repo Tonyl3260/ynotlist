@@ -1,0 +1,25 @@
+dataset,leader_id,leader_name,win_rate_vs_top12,games_vs_top12
+op18_top20,OP09-042,Buggy,52,117324
+op18_top20,OP18-060,Gunko,47,110683
+op18_top20,OP17-039,Xebec,52,111158
+op18_top20,OP18-021,Franky,48,86991
+op18_top20,OP18-079,Spandam,47,78754
+op18_top20,ST10-002,Luffy,53,75163
+op18_top20,OP14-001,Law,50,71231
+op18_top20,EB05-010,Robin,49,51837
+op18_top20,OP15-058,Enel,52,44660
+op18_top20,OP13-001,Luffy,51,39532
+op18_top20,OP13-004,Sabo,47,37071
+op18_top20,ST38-001,Mr.0 Crocodile,50,32274
+op18_all,OP18-060,Gunko,46,303200
+op18_all,OP09-042,Buggy,51,258369
+op18_all,OP17-039,Xebec,52,249542
+op18_all,OP18-079,Spandam,50,236248
+op18_all,OP18-021,Franky,48,193441
+op18_all,EB05-010,Robin,50,165373
+op18_all,OP14-001,Law,52,161277
+op18_all,ST10-002,Luffy,52,160479
+op18_all,OP18-022,Luffy,47,117694
+op18_all,OP13-004,Sabo,49,116186
+op18_all,OP13-001,Luffy,52,98958
+op18_all,OP15-058,Enel,52,95601

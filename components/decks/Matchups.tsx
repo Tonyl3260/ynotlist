@@ -5,7 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { deckCard, type Deck } from "@/lib/decks";
 import {
-  DATASET_KINDS,
+  describeKind,
+  kindOf,
+  PLAYERS,
+  periodLabel,
+  type DatasetKind,
+  type Players,
   formatRate,
   latestByKind,
   loadMatchups,
@@ -40,7 +45,8 @@ export function Matchups({ decks }: { decks: Deck[] }) {
   const leaderId = useSearchParams().get("leader");
   const [datasets, setDatasets] = useState<MatchupDataset[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [kind, setKind] = useState(DATASET_KINDS[0].kind);
+  const [period, setPeriod] = useState("week");
+  const [players, setPlayers] = useState<Players>("all");
   const yourLeaders = useMemo(() => new Set(decks.map((d) => d.leader)), [decks]);
 
   useEffect(() => {
@@ -64,23 +70,38 @@ export function Matchups({ decks }: { decks: Deck[] }) {
   if (!datasets) return <Loader />;
 
   const latest = latestByKind(datasets);
-  const kinds = DATASET_KINDS.filter((k) => latest.has(k.kind));
-  const info = kinds.find((k) => k.kind === kind) ?? kinds[0];
+  const kinds = [...latest.keys()].map(kindOf).filter((k): k is DatasetKind => k !== null);
+  // The last 7 days first, then the newest format first.
+  const periods = [...new Set(kinds.map((k) => k.period))].sort((a, b) =>
+    a === "week" ? -1 : b === "week" ? 1 : b.localeCompare(a, undefined, { numeric: true })
+  );
+  const shownPeriod = periods.includes(period) ? period : periods[0];
+  const inPeriod = kinds.filter((k) => k.period === shownPeriod);
+  const info = inPeriod.find((k) => k.players === players) ?? inPeriod[0];
   const dataset = info && latest.get(info.kind);
   if (!info || !dataset) return <p className="py-12 text-center text-sm text-muted">No matchup data yet.</p>;
 
   const kindTabs = (
-    <PillTabs
-      label="Players"
-      value={info.kind}
-      options={kinds.map((k) => ({ value: k.kind, label: k.label }))}
-      onChange={setKind}
-      className="sm:w-fit"
-    />
+    <div className="flex flex-wrap gap-2">
+      <PillTabs
+        label="Period"
+        value={shownPeriod}
+        options={periods.map((p) => ({ value: p, label: periodLabel(p) }))}
+        onChange={setPeriod}
+        className="max-sm:w-full sm:w-fit"
+      />
+      <PillTabs
+        label="Players"
+        value={info.players}
+        options={PLAYERS.filter((p) => inPeriod.some((k) => k.players === p.value))}
+        onChange={setPlayers}
+        className="max-sm:w-full sm:w-fit"
+      />
+    </div>
   );
   const about = (
     <>
-      {info.description}
+      {describeKind(info)}
       {dataset.date && <>, week of {formatDate(dataset.date)}</>}
     </>
   );
@@ -219,7 +240,7 @@ function LeaderMatchups({
         {kindTabs}
         <p className="text-sm text-muted">
           {deckCard(leaderId)?.name ?? leaderId} isn&apos;t one of the most-played leaders in this data. Pick another
-          leader, or switch who the numbers are from.
+          leader, or switch the period or players.
         </p>
         {picker}
       </div>
