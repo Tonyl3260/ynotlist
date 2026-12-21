@@ -311,11 +311,7 @@ export default function CollectionPage({
 
   return (
     <>
-      <PageHeader
-        {...TITLES[tab]}
-        stats={loading || error ? [] : stats}
-        actions={tab === "aa_wishlist" && searchButton}
-      />
+      <PageHeader {...TITLES[tab]} stats={loading || error ? [] : stats} />
       {tabs}
       <div {...panel}>
         {tab === "playables" && !loading && !error && (

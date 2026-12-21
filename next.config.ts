@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  env: {
+    // Shown in the account menu while the app is in beta, so it's clear which
+    // version a phone is running. Vercel builds on every push.
+    BUILD_TIME: new Date().toISOString(),
+  },
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

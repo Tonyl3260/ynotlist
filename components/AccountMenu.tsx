@@ -16,6 +16,11 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
 ];
 
+/** When this version of the app was built, in the viewer's own time zone. */
+const UPDATED = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
+  new Date(process.env.BUILD_TIME!)
+);
+
 const ROW =
   "flex min-h-9 w-full items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left text-sm outline-none hover:bg-hover focus:bg-hover touch:min-h-11";
 
@@ -183,6 +188,9 @@ function AccountMenuPanel({ onDone }: { onDone: (action?: () => void) => void })
       <Row icon="signOut" danger onSelect={() => onDone(() => void signOut())}>
         Sign out
       </Row>
+      <p role="presentation" className="px-2.5 pb-1 pt-1.5 text-xs text-muted">
+        Updated {UPDATED}
+      </p>
     </div>
   );
 }
