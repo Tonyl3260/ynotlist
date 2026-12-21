@@ -35,7 +35,6 @@ import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
 import { remainingCopies, type Card, type CatalogCard, type Lot } from "./types";
-import type { ArtVersion } from "./printings";
 import { useCards } from "./use-cards";
 
 export interface ListFilters {
@@ -46,13 +45,11 @@ export interface ListFilters {
   set: string[];
   /** Any of these colors match. */
   color: string[];
-  /** Collection only: one kind of special version. */
-  version: ArtVersion | "";
   /** Collection only: leaves out regular printings, so only alt arts, promos and DON!! cards show. */
   hideBase: boolean;
 }
 
-export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], version: "", hideBase: false };
+export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], hideBase: false };
 
 /** Each page has its own search and filters. */
 export type FilterPage = "aa_wishlist" | "playables" | "completed" | "catalog";

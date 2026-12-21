@@ -3,10 +3,9 @@
 import type { ReactNode } from "react";
 import { catalogColors, catalogSets } from "@/lib/catalog";
 import { NO_FILTERS, type ListFilters } from "@/lib/collection-context";
-import type { ArtVersion } from "@/lib/printings";
 import type { SortOption } from "@/lib/sort";
 import { ColorDot } from "./ColorDot";
-import { FilterChips, FilterPills, FiltersButton, FilterSection, MultiFilterPills, type FilterChip } from "./ui/Filters";
+import { FilterChips, FiltersButton, FilterSection, MultiFilterPills, type FilterChip } from "./ui/Filters";
 import { SearchBox } from "./ui/SearchBox";
 import { MultiSelect, Select } from "./ui/Select";
 import { Switch } from "./ui/Switch";
@@ -24,11 +23,6 @@ const PRICE_CHANGE_SORT_OPTIONS: { value: SortOption; label: string }[] = [
 ];
 const CUSTOM_SORT_OPTION: { value: SortOption; label: string } = { value: "custom", label: "My order" };
 const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
-const VERSION_OPTIONS: { value: ArtVersion; label: string }[] = [
-  { value: "AA", label: "Alt art (AA)" },
-  { value: "SP", label: "SP" },
-  { value: "Manga", label: "Manga" },
-];
 
 interface FilterBarProps {
   filters: ListFilters;
@@ -39,8 +33,8 @@ interface FilterBarProps {
   sort: SortOption;
   onSortChange: (sort: SortOption) => void;
   searchId?: string;
-  /** Adds the filter for AA, SP and Manga versions. */
-  hasVersions?: boolean;
+  /** Adds the switch that hides regular printings, leaving alt arts, promos and DON!! cards. */
+  hasHideBase?: boolean;
   /** Adds sorting by how much a card's price rose or fell over the last week. */
   hasPriceChangeSort?: boolean;
   /** Adds "My order", for a page with its own drag order. */
@@ -58,7 +52,7 @@ export function FilterBar({
   sort,
   onSortChange,
   searchId,
-  hasVersions = false,
+  hasHideBase = false,
   hasPriceChangeSort = false,
   hasCustomSort = false,
   extra,
@@ -80,11 +74,7 @@ export function FilterBar({
   for (const s of filters.set) {
     chips.push({ label: s, onRemove: () => set({ set: filters.set.filter((v) => v !== s) }) });
   }
-  if (hasVersions && filters.version) {
-    const { label } = VERSION_OPTIONS.find((o) => o.value === filters.version)!;
-    chips.push({ label, onRemove: () => set({ version: "" }) });
-  }
-  if (hasVersions && filters.hideBase) {
+  if (hasHideBase && filters.hideBase) {
     chips.push({ label: "No base cards", onRemove: () => set({ hideBase: false }) });
   }
 
@@ -137,24 +127,16 @@ export function FilterBar({
               onChange={(value) => set({ set: value })}
             />
           </FilterSection>
-          {hasVersions && (
-            <FilterSection title="Version">
-              <FilterPills
-                label="Version"
-                value={filters.version}
-                options={VERSION_OPTIONS}
-                onChange={(version) => set({ version: version as ArtVersion | "" })}
+          {hasHideBase && (
+            <div className="-mx-2">
+              <Switch
+                label="Hide base cards"
+                title="Shows only alt arts (AA, SP, Manga, TR and more), promos and DON!! cards"
+                checked={filters.hideBase}
+                onToggle={() => set({ hideBase: !filters.hideBase })}
+                stateText={filters.hideBase ? "On" : "Off"}
               />
-              <div className="-mx-2 mt-2">
-                <Switch
-                  label="Hide base cards"
-                  title="Shows only alt arts (AA, SP, Manga, TR and more), promos and DON!! cards"
-                  checked={filters.hideBase}
-                  onToggle={() => set({ hideBase: !filters.hideBase })}
-                  stateText={filters.hideBase ? "On" : "Off"}
-                />
-              </div>
-            </FilterSection>
+            </div>
           )}
           {extra}
         </FiltersButton>

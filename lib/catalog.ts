@@ -14,14 +14,12 @@ import {
 } from "./blocks";
 import { setPrefixFromCardNumber } from "./excluded-sets";
 import {
-  artVersion,
   hasAltArtTag,
   isOwnSetRelease,
   pickBasePrinting,
   plainName,
   stripVersionTags,
   versionKey,
-  type ArtVersion,
 } from "./printings";
 import { cardSearch } from "./search";
 import { remainingCopies, type Card, type CatalogCard } from "./types";
@@ -191,11 +189,6 @@ export function isSameVersion(a: Card, b: Card): boolean {
 /** True for alt art, SP and the like. A plain reprint isn't one. */
 export function isAltVersion(card: SavedPrinting): boolean {
   return resolveCatalogCard(card)?.isAltArt ?? hasAltArtTag(card.name ?? "");
-}
-
-/** Whether a card is AA, SP or Manga. Null for a regular card or a plain reprint. */
-export function artVersionOf(card: SavedPrinting): ArtVersion | null {
-  return isAltVersion(card) ? artVersion(resolveCatalogCard(card)?.name ?? card.name ?? "") : null;
 }
 
 /**

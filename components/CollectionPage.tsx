@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState, type HTMLAttributes, type ReactNode } from "react";
 import { saveCardOrder, updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
 import {
-  artVersionOf,
   isSpecialVersion,
   catalogCardId,
   catalogRarities,
@@ -124,7 +123,6 @@ export default function CollectionPage({
     const hasCatalogFilter = filters.rarity.length > 0 || filters.set.length > 0 || filters.color.length > 0;
     const filtered = tabCards.filter((c) => {
       if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set, resolveCatalogCard(c)?.subTypes)) return false;
-      if (filters.version && artVersionOf(c) !== filters.version) return false;
       if (filters.hideBase && !isSpecialVersion(c)) return false;
       if (!hasCatalogFilter) return true;
       // Rarity, set and color come from the catalog, so a card with no
@@ -148,7 +146,7 @@ export default function CollectionPage({
 
   // Only the Wishlist, sorted by "My order" with nothing filtered out, can be dragged.
   const hasActiveFilter =
-    !!filters.search.trim() || filters.rarity.length > 0 || filters.color.length > 0 || filters.set.length > 0 || !!filters.version || filters.hideBase;
+    !!filters.search.trim() || filters.rarity.length > 0 || filters.color.length > 0 || filters.set.length > 0 || filters.hideBase;
   const canDrag = tab === "aa_wishlist" && sort === "custom" && !hasActiveFilter && shown.length > 1;
   const drag = useDragOrder(shown, canDrag, (ids) => {
     saveCardOrder(uid, shown, ids).catch(() =>
@@ -395,7 +393,7 @@ export default function CollectionPage({
           onChange={setFilters}
           sort={sort}
           onSortChange={setSort}
-          hasVersions={tab === "completed"}
+          hasHideBase={tab === "completed"}
           hasPriceChangeSort
           hasCustomSort={tab === "aa_wishlist"}
           extra={
