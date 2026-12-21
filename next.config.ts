@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
+      // The rank sim data in data/matchups is imported as text and read by lib/matchups.ts.
+      "*.csv": {
+        type: "raw",
+      },
     },
   },
 };

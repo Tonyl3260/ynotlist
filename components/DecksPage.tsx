@@ -14,15 +14,26 @@ import { DeckEditor } from "./decks/DeckEditor";
 import { DeckList, NO_DECK_FILTERS } from "./decks/DeckList";
 import { ImportDeck } from "./decks/ImportDeck";
 import { LeaderPicker } from "./decks/LeaderPicker";
+import { Matchups } from "./decks/Matchups";
 import { PageHeader } from "./PageHeader";
 import { Icon } from "./ui/icons";
+import { PillTabs, type PillTab } from "./ui/PillTabs";
 
-/** Every deck, or the one in /decks?id=<deck ID>. */
+type View = "decks" | "matchups";
+const VIEWS: PillTab<View>[] = [
+  { value: "decks", label: "My decks" },
+  { value: "matchups", label: "Matchups" },
+];
+const PANEL_ID = "decks-panel";
+
+/** Every deck, the one in /decks?id=<deck ID>, or the rank sim matchups at /decks?view=matchups. */
 export default function DecksPage() {
   const { uid, loading } = useCollection();
   const { showToast } = useToast();
   const router = useRouter();
-  const id = useSearchParams().get("id");
+  const searchParams = useSearchParams();
+  const id = searchParams.get("id");
+  const view: View = searchParams.get("view") === "matchups" ? "matchups" : "decks";
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [dialog, setDialog] = useState<"new" | "import" | null>(null);
@@ -80,7 +91,7 @@ export default function DecksPage() {
       <PageHeader
         title="Decks"
         stats={decks.length > 0 ? [{ value: String(decks.length), label: decks.length === 1 ? "deck" : "decks" }] : []}
-        actions={decks.length > 0 && !id && newButtons}
+        actions={view === "decks" && decks.length > 0 && !id && newButtons}
       />
       {id ? (
         <EmptyState
@@ -93,12 +104,28 @@ export default function DecksPage() {
         >
           It may have been deleted.
         </EmptyState>
-      ) : decks.length === 0 ? (
-        <EmptyState title="No decks yet" action={newButtons}>
-          Pick a leader, then add {DECK_SIZE} cards. You&apos;ll see which ones you own and what the rest cost.
-        </EmptyState>
       ) : (
-        <DeckList decks={decks} filters={filters} onFilters={setFilters} />
+        <>
+          <PillTabs
+            label="Decks views"
+            value={view}
+            options={VIEWS}
+            onChange={(next) => router.replace(next === "matchups" ? "/decks?view=matchups" : "/decks")}
+            panelId={PANEL_ID}
+            className="mb-3 mt-1 max-sm:w-full sm:w-fit"
+          />
+          <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-${view}`}>
+            {view === "matchups" ? (
+              <Matchups decks={decks} />
+            ) : decks.length === 0 ? (
+              <EmptyState title="No decks yet" action={newButtons}>
+                Pick a leader, then add {DECK_SIZE} cards. You&apos;ll see which ones you own and what the rest cost.
+              </EmptyState>
+            ) : (
+              <DeckList decks={decks} filters={filters} onFilters={setFilters} />
+            )}
+          </div>
+        </>
       )}
       {dialog === "new" && (
         <LeaderPicker title="Pick a leader" onPick={(leader) => create(leader)} onClose={() => setDialog(null)} />

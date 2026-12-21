@@ -26,6 +26,12 @@ percent. Each matchup appears twice (A vs B and B vs A).
   matched using their win rates, and are confirmed as those leaders in
   `data/cards.json`. ST37-001 came without a name; it's Monkey.D.Luffy.
 
+## In the app
+
+Decks > Matchups shows the newest dataset of each kind (the last one in the
+files), read by `lib/matchups.ts`. Nothing needs converting: the app imports
+the CSV files as they are.
+
 ## Updating
 
 Keep the same columns and add new rows with a new dataset name, such as
