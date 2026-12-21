@@ -198,6 +198,18 @@ export function artVersionOf(card: SavedPrinting): ArtVersion | null {
   return isAltVersion(card) ? artVersion(resolveCatalogCard(card)?.name ?? card.name ?? "") : null;
 }
 
+/**
+ * Whether a card is anything but a regular printing: an alt art (AA, SP,
+ * Manga, TR and the rest), a promo or a DON!! card. Plain reprints count as
+ * regular.
+ */
+export function isSpecialVersion(card: SavedPrinting): boolean {
+  if (isAltVersion(card)) return true;
+  const rarity = resolveCatalogCard(card)?.rarity;
+  if (rarity) return rarity === PROMO_RARITY || rarity === DON_RARITY;
+  return !!card.cardNumber && isPromoOrDonNumber(card.cardNumber);
+}
+
 /** hasBase is false when the number has no base printing — sync never adds those. */
 export type CanonicalCard = CatalogCard & { hasBase: boolean };
 export type PlayableCard = CanonicalCard & { owned: number; copiesWanted: number };

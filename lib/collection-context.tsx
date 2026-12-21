@@ -48,9 +48,11 @@ export interface ListFilters {
   color: string[];
   /** Collection only: one kind of special version. */
   version: ArtVersion | "";
+  /** Collection only: leaves out regular printings, so only alt arts, promos and DON!! cards show. */
+  hideBase: boolean;
 }
 
-export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], version: "" };
+export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], version: "", hideBase: false };
 
 /** Each page has its own search and filters. */
 export type FilterPage = "aa_wishlist" | "playables" | "completed" | "catalog";

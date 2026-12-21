@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, type HTMLAttributes, type ReactNode } f
 import { saveCardOrder, updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
 import {
   artVersionOf,
+  isSpecialVersion,
   catalogCardId,
   catalogRarities,
   colorsOf,
@@ -124,6 +125,7 @@ export default function CollectionPage({
     const filtered = tabCards.filter((c) => {
       if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set, resolveCatalogCard(c)?.subTypes)) return false;
       if (filters.version && artVersionOf(c) !== filters.version) return false;
+      if (filters.hideBase && !isSpecialVersion(c)) return false;
       if (!hasCatalogFilter) return true;
       // Rarity, set and color come from the catalog, so a card with no
       // catalog match can't pass any of them.
@@ -146,7 +148,7 @@ export default function CollectionPage({
 
   // Only the Wishlist, sorted by "My order" with nothing filtered out, can be dragged.
   const hasActiveFilter =
-    !!filters.search.trim() || filters.rarity.length > 0 || filters.color.length > 0 || filters.set.length > 0 || !!filters.version;
+    !!filters.search.trim() || filters.rarity.length > 0 || filters.color.length > 0 || filters.set.length > 0 || !!filters.version || filters.hideBase;
   const canDrag = tab === "aa_wishlist" && sort === "custom" && !hasActiveFilter && shown.length > 1;
   const drag = useDragOrder(shown, canDrag, (ids) => {
     saveCardOrder(uid, shown, ids).catch(() =>

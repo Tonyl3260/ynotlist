@@ -9,6 +9,7 @@ import { ColorDot } from "./ColorDot";
 import { FilterChips, FilterPills, FiltersButton, FilterSection, MultiFilterPills, type FilterChip } from "./ui/Filters";
 import { SearchBox } from "./ui/SearchBox";
 import { MultiSelect, Select } from "./ui/Select";
+import { Switch } from "./ui/Switch";
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "newest", label: "Newest set first" },
@@ -83,6 +84,9 @@ export function FilterBar({
     const { label } = VERSION_OPTIONS.find((o) => o.value === filters.version)!;
     chips.push({ label, onRemove: () => set({ version: "" }) });
   }
+  if (hasVersions && filters.hideBase) {
+    chips.push({ label: "No base cards", onRemove: () => set({ hideBase: false }) });
+  }
 
   return (
     <div className="sticky top-12 z-20 -mx-3 mb-2 bg-ink px-3 py-2 sm:top-14 sm:-mx-6 sm:mb-3 sm:px-6 lg:-mx-8 lg:px-8">
@@ -141,6 +145,15 @@ export function FilterBar({
                 options={VERSION_OPTIONS}
                 onChange={(version) => set({ version: version as ArtVersion | "" })}
               />
+              <div className="-mx-2 mt-2">
+                <Switch
+                  label="Hide base cards"
+                  title="Shows only alt arts (AA, SP, Manga, TR and more), promos and DON!! cards"
+                  checked={filters.hideBase}
+                  onToggle={() => set({ hideBase: !filters.hideBase })}
+                  stateText={filters.hideBase ? "On" : "Off"}
+                />
+              </div>
             </FilterSection>
           )}
           {extra}
