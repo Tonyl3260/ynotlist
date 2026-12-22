@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DON_RARITY } from "@/lib/blocks";
 import { findBasePrinting, getCardVersions } from "@/lib/catalog";
@@ -40,7 +39,7 @@ import { Icon, type IconName } from "../ui/icons";
 import { PillTabs } from "../ui/PillTabs";
 import { CardPool } from "./CardPool";
 import { DeckColors } from "./DeckColors";
-import { DeleteDeck, RenameDeck } from "./DeckDialogs";
+import { RenameDeck } from "./DeckDialogs";
 import { DeckPreview } from "./DeckPreview";
 import { DonPicker } from "./DonPicker";
 import { ImportDeck } from "./ImportDeck";
@@ -49,13 +48,12 @@ import { LeaderPicker } from "./LeaderPicker";
 const sumPrices = (copies: [CatalogCard | null, number][]) =>
   copies.reduce((sum, [card, count]) => sum + (card?.marketPrice ?? 0) * count, 0);
 
-type DeckDialog = "preview" | "don" | "rename" | "leader" | "import" | "clear" | "delete";
+type DeckDialog = "preview" | "don" | "rename" | "leader" | "import" | "clear";
 
 export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
   const { uid } = useCollection();
   const { showToast } = useToast();
   const { owned } = useOwnedCopies();
-  const router = useRouter();
   const [dialog, setDialog] = useState<DeckDialog | null>(null);
   // Versions are only picked from the deck's own list, not from the cards to add.
   const [open, setOpen] = useState<{ card: CatalogCard; inDeck: boolean } | null>(null);
@@ -86,6 +84,19 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
     <>
       <PageHeader
         title={deck.name}
+        onTitleClick={() => setDialog("rename")}
+        titleClickLabel={`Rename ${deck.name}`}
+        titleAction={
+          <button
+            type="button"
+            onClick={() => setDialog("rename")}
+            aria-label={`Rename ${deck.name}`}
+            title="Rename"
+            className="btn btn-bare btn-icon text-muted hover:text-text"
+          >
+            <Icon name="edit" className="h-4 w-4" />
+          </button>
+        }
         stats={[
           { value: `${total}/${DECK_SIZE}`, label: "cards" },
           { value: formatMoney(sumPrices([[leaderVersion, 1], ...[...rows, ...don].map((r): [CatalogCard, number] => [r.version, r.count])])), label: "total" },
@@ -111,7 +122,16 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
 
       <div className="grid gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_23rem] min-[105rem]:grid-cols-[minmax(0,1fr)_28rem]">
         <div className={view === "add" ? "" : "max-lg:hidden"}>
-          <CardPool leader={leader} counts={deck.cards} owned={owned} onCount={setCount} onOpen={openFromPool} />
+          {leader ? (
+            <CardPool leader={leader} counts={deck.cards} owned={owned} onCount={setCount} onOpen={openFromPool} />
+          ) : (
+            <div className="py-12 text-center text-sm text-muted">
+              <p>Pick a leader first. Its colors decide which cards the deck can have.</p>
+              <button type="button" onClick={() => setDialog("leader")} className="btn btn-primary mt-3">
+                Pick a leader
+              </button>
+            </div>
+          )}
         </div>
         <div
           className={`lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)] lg:self-start lg:overflow-y-auto ${
@@ -140,6 +160,13 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
           card={(open.inDeck && deckVersion(deck, open.card.cardNumber)) || open.card}
           note={(version) => (
             <>
+              {open.card.cardNumber !== deck.leader && open.card.rarity !== DON_RARITY && (
+                <CountChoice
+                  card={open.card}
+                  count={deck.cards[open.card.cardNumber] ?? 0}
+                  onCount={(count) => setCount(open.card.cardNumber, count)}
+                />
+              )}
               {open.inDeck && (
                 <VersionChoice
                   shown={version}
@@ -169,7 +196,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
       {dialog === "rename" && <RenameDeck deck={deck} onClose={() => setDialog(null)} />}
       {dialog === "leader" && (
         <LeaderPicker
-          title="Change leader"
+          title={leader ? "Change leader" : "Pick a leader"}
           onPick={(c) => {
             setDialog(null);
             orWarn(setDeckLeader(uid, deck.id, c.cardNumber));
@@ -199,9 +226,6 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
           onCancel={() => setDialog(null)}
         />
       )}
-      {dialog === "delete" && (
-        <DeleteDeck deck={deck} onDelete={() => router.replace("/decks")} onClose={() => setDialog(null)} />
-      )}
     </>
   );
 }
@@ -216,6 +240,38 @@ function SharedLabel({ count, uses, owned }: { count: number; uses: DeckUse[] | 
     <span className={`block truncate text-xs font-semibold ${sharedTone(count, uses, owned)}`}>
       Also in {uses.length === 1 ? "another deck" : `${uses.length} other decks`}
     </span>
+  );
+}
+
+/** In the card popout: how many copies are in the deck. */
+function CountChoice({ card, count, onCount }: { card: CatalogCard; count: number; onCount: (count: number) => void }) {
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <span className="font-semibold">In this deck</span>
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={() => onCount(count - 1)}
+          disabled={count === 0}
+          aria-label={`Take out one ${card.name}`}
+          className="btn btn-quiet btn-icon"
+        >
+          <Icon name="minus" className="h-3.5 w-3.5" />
+        </button>
+        <span aria-live="polite" className="w-8 text-center text-lg font-bold">
+          {count}
+        </span>
+        <button
+          type="button"
+          onClick={() => onCount(count + 1)}
+          disabled={count >= maxCopies(card)}
+          aria-label={`Add one ${card.name}`}
+          className="btn btn-quiet btn-icon"
+        >
+          <Icon name="plus" className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -302,25 +358,97 @@ function DeckPanel({
   const rule = leaderRule(leader);
   const ownsLeader = (owned.get(deck.leader) ?? 0) > 0;
 
+  const donSection = (
+    <section aria-labelledby="deck-don" className="mt-3 rounded-lg border border-line p-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="deck-don" className="text-sm font-semibold">
+          DON!! cards {donCount}/{DON_SIZE}
+        </h3>
+        <PanelButton icon={don.length > 0 ? "edit" : "plus"} onClick={() => onDialog("don")}>
+          {don.length > 0 ? "Change" : "Pick DON!!"}
+        </PanelButton>
+      </div>
+      {don.length > 0 && (
+        <ul className="mt-1 divide-y divide-line">
+          {don.map((r) => (
+            <DeckCardRow
+              key={r.card.cardNumber}
+              row={r}
+              uses={undefined}
+              totalOwned={r.owned}
+              isFull={donCount >= DON_SIZE}
+              onCount={onDon}
+              onOpen={onOpen}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
   return (
     <section aria-label="Deck" className="rounded-lg border border-line bg-surface p-3">
-      {leader && (
+      <div className="mb-2 flex min-w-0 items-center gap-0.5">
+        <h2 className="min-w-0 text-base font-bold leading-tight [overflow-wrap:anywhere]">
+          <button
+            type="button"
+            onClick={() => onDialog("rename")}
+            className="cursor-text rounded-sm text-left hover:underline hover:decoration-faint hover:underline-offset-4"
+          >
+            {deck.name}
+          </button>
+        </h2>
         <button
           type="button"
-          onClick={() => onOpen(leader)}
+          onClick={() => onDialog("rename")}
+          aria-label={`Rename ${deck.name}`}
+          title="Rename"
+          className="btn btn-bare btn-icon shrink-0 text-muted hover:text-text"
+        >
+          <Icon name="edit" className="h-4 w-4" />
+        </button>
+      </div>
+      {leader ? (
+        <div className="flex items-start gap-1">
+          <button
+            type="button"
+            onClick={() => onDialog("leader")}
+            title="Change leader"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left hover:bg-raised"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={(leaderVersion ?? leader).imageUrl} alt="" className="aspect-[5/7] w-16 shrink-0 rounded-md bg-raised object-cover" />
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="block truncate font-semibold">{(leaderVersion ?? leader).name}</span>
+              <span className="flex items-center gap-1.5 text-muted">
+                <DeckColors card={leader} />
+                Leader · {leader.cardNumber}
+              </span>
+              <span className={ownsLeader ? "text-gain" : "text-muted"}>{ownsLeader ? "Owned" : "Not owned"}</span>
+              <SharedLabel count={1} uses={otherUses.get(deck.leader)} owned={owned.get(deck.leader) ?? 0} />
+              <span className="sr-only">Change leader</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpen(leader)}
+            aria-label={`${leader.name} card details and versions`}
+            title="Card details and versions"
+            className="btn btn-bare btn-icon shrink-0 text-muted hover:text-text"
+          >
+            <Icon name="info" className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onDialog("leader")}
           className="flex w-full items-center gap-3 rounded-md text-left hover:bg-raised"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={(leaderVersion ?? leader).imageUrl} alt="" className="aspect-[5/7] w-16 shrink-0 rounded-md bg-raised object-cover" />
-          <span className="min-w-0 flex-1 text-sm">
-            <span className="block truncate font-semibold">{(leaderVersion ?? leader).name}</span>
-            <span className="flex items-center gap-1.5 text-muted">
-              <DeckColors card={leader} />
-              Leader · {leader.cardNumber}
-            </span>
-            <span className={ownsLeader ? "text-gain" : "text-muted"}>{ownsLeader ? "Owned" : "Not owned"}</span>
-            <SharedLabel count={1} uses={otherUses.get(deck.leader)} owned={owned.get(deck.leader) ?? 0} />
+          <span className="flex aspect-[5/7] w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-line-strong text-muted">
+            <Icon name="plus" className="h-5 w-5" />
           </span>
+          <span className="text-sm font-semibold">Pick a leader</span>
         </button>
       )}
 
@@ -330,29 +458,21 @@ function DeckPanel({
             Deck preview
           </PanelButton>
         )}
-        <PanelButton icon="edit" onClick={() => onDialog("rename")}>
-          Rename
-        </PanelButton>
-        <PanelButton icon="move" onClick={() => onDialog("leader")}>
-          Change leader
-        </PanelButton>
         <PanelButton icon="plus" onClick={() => onDialog("import")}>
           Import list
         </PanelButton>
+        {rows.length > 0 && <CopyList deck={deck} rows={rows} />}
         {rows.length > 0 && (
           <PanelButton icon="close" danger onClick={() => onDialog("clear")}>
             Clear deck
           </PanelButton>
         )}
-        <PanelButton icon="trash" danger onClick={() => onDialog("delete")}>
-          Delete deck
-        </PanelButton>
       </div>
 
       {problems.length === 0 ? (
         <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-gain">
           <Icon name="done" className="h-4 w-4" />
-          Complete: {DECK_SIZE} cards and {DON_SIZE} DON!!
+          Complete: {DECK_SIZE} cards
         </p>
       ) : (
         <ul className="mt-3 text-sm font-semibold">
@@ -363,31 +483,7 @@ function DeckPanel({
       )}
       {rule && <p className="mt-2 text-sm text-muted">This leader&apos;s decks {rule}. Check this yourself.</p>}
 
-      <section aria-labelledby="deck-don" className="mt-3 rounded-lg border border-line p-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <h3 id="deck-don" className="text-sm font-semibold">
-            DON!! cards {donCount}/{DON_SIZE}
-          </h3>
-          <PanelButton icon={don.length > 0 ? "edit" : "plus"} onClick={() => onDialog("don")}>
-            {don.length > 0 ? "Change" : "Pick DON!!"}
-          </PanelButton>
-        </div>
-        {don.length > 0 && (
-          <ul className="mt-1 divide-y divide-line">
-            {don.map((r) => (
-              <DeckCardRow
-                key={r.card.cardNumber}
-                row={r}
-                uses={undefined}
-                totalOwned={r.owned}
-                isFull={donCount >= DON_SIZE}
-                onCount={onDon}
-                onOpen={onOpen}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+      {rows.length === 0 && donSection}
 
       {rows.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">Add cards with the + buttons.</p>
@@ -406,7 +502,8 @@ function DeckPanel({
               />
             ))}
           </ul>
-          <DeckActions deck={deck} leader={leader} rows={rows} don={don} ownsLeader={ownsLeader} />
+          {donSection}
+          <DeckActions leader={leader} rows={rows} don={don} ownsLeader={ownsLeader} />
         </>
       )}
     </section>
@@ -530,14 +627,38 @@ function CostCurve({ rows }: { rows: DeckRow[] }) {
   );
 }
 
+/** Puts the list on the clipboard in the format deck simulators read. */
+function CopyList({ deck, rows }: { deck: Deck; rows: DeckRow[] }) {
+  const { showToast } = useToast();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(deckList(deck, rows));
+      setCopied(true);
+    } catch {
+      showToast({ message: "Couldn't copy the list. Please try again." });
+    }
+  }
+
+  return (
+    <PanelButton icon={copied ? "check" : "copy"} onClick={copy}>
+      {copied ? "Copied" : "Copy list"}
+    </PanelButton>
+  );
+}
+
 function DeckActions({
-  deck,
   leader,
   rows,
   don,
   ownsLeader,
 }: {
-  deck: Deck;
   leader: CatalogCard | null;
   rows: DeckRow[];
   don: DeckRow[];
@@ -546,12 +667,6 @@ function DeckActions({
   const { cards, actions } = useCollection();
   const { showToast } = useToast();
   const [adding, setAdding] = useState(false);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
 
   const all = leader ? [{ card: leader, version: leader, count: 1, owned: ownsLeader ? 1 : 0 }, ...rows] : rows;
   const withDon = [...all, ...don];
@@ -569,15 +684,6 @@ function DeckActions({
     setAdding(false);
     const failed = results.filter((r) => r.status === "rejected").length;
     if (failed > 0) showToast({ message: `${failed} card${failed === 1 ? "" : "s"} didn't save. Please try again.` });
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(deckList(deck, rows));
-      setCopied(true);
-    } catch {
-      showToast({ message: "Couldn't copy the list. Please try again." });
-    }
   }
 
   return (
@@ -612,9 +718,6 @@ function DeckActions({
           No base version, so not added: {noBase.map((r) => r.card.cardNumber).join(", ")}.
         </p>
       )}
-      <button type="button" onClick={copy} className="btn btn-quiet w-full">
-        {copied ? "Copied" : "Copy deck list"}
-      </button>
     </div>
   );
 }

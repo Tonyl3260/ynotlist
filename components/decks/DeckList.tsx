@@ -44,7 +44,6 @@ const SORTS: { value: DeckSort; label: string }[] = [
 type DeckAction = "preview" | "rename" | "delete";
 const ACTIONS: { type: DeckAction; label: string; icon: IconName }[] = [
   { type: "preview", label: "Preview", icon: "eye" },
-  { type: "rename", label: "Rename", icon: "edit" },
   { type: "delete", label: "Delete", icon: "trash" },
 ];
 
@@ -218,16 +217,23 @@ function DeckTile({
           className="aspect-[5/7] w-20 shrink-0 self-start rounded-md bg-raised object-cover"
         />
         <div className="min-w-0 flex-1 py-0.5">
-          <Link
-            href={`/decks?id=${deck.id}`}
-            draggable={false}
-            className={`tile-open block ${hasGrip ? "pr-7 touch:pr-9" : ""}`}
-          >
-            <span className="line-clamp-2 text-lg font-bold leading-tight">{deck.name}</span>
-          </Link>
+          <div className={`flex items-start gap-0.5 ${hasGrip ? "pr-7 touch:pr-9" : ""}`}>
+            <Link href={`/decks?id=${deck.id}`} draggable={false} className="tile-open block min-w-0">
+              <span className="line-clamp-2 text-lg font-bold leading-tight">{deck.name}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => onAction("rename")}
+              aria-label={`Rename ${deck.name}`}
+              title="Rename"
+              className="btn btn-bare btn-icon relative z-10 -my-1.5 shrink-0 text-muted hover:text-text"
+            >
+              <Icon name="edit" className="h-4 w-4" />
+            </button>
+          </div>
           <span className="mt-1 flex items-center gap-1.5 text-sm text-muted">
             <DeckColors card={leader} />
-            {deck.leader}
+            {deck.leader || "No leader"}
           </span>
           <span className="mt-2 block text-sm font-semibold">
             {total}/{DECK_SIZE} cards

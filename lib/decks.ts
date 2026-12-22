@@ -149,7 +149,8 @@ export function usesInOtherDecks(decks: Deck[], deckId: string): Map<string, Dec
   const uses = new Map<string, DeckUse[]>();
   for (const deck of decks) {
     if (deck.id === deckId) continue;
-    for (const [number, count] of [[deck.leader, 1] as const, ...Object.entries(deck.cards)]) {
+    const leader = deck.leader ? [[deck.leader, 1] as const] : [];
+    for (const [number, count] of [...leader, ...Object.entries(deck.cards)]) {
       uses.set(number, [...(uses.get(number) ?? []), { deck, count }]);
     }
   }
@@ -167,14 +168,15 @@ export function deckProblems(rows: DeckRow[], leader: CatalogCard | null, don: D
   const plural = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const problems: string[] = [];
+  if (!leader) problems.push("Pick a leader.");
   if (total < DECK_SIZE) problems.push(`Add ${plural(DECK_SIZE - total)}.`);
   if (total > DECK_SIZE) problems.push(`Take out ${plural(total - DECK_SIZE)}.`);
-  const wrongColor = rows.filter((r) => !matchesLeader(r.card, leader));
+  // Without a leader, every card would be the wrong color.
+  const wrongColor = leader ? rows.filter((r) => !matchesLeader(r.card, leader)) : [];
   if (wrongColor.length > 0) {
     problems.push(`Not in the leader's colors: ${wrongColor.map((r) => r.card.cardNumber).join(", ")}.`);
   }
   const donCount = don.reduce((sum, r) => sum + r.count, 0);
-  if (donCount < DON_SIZE) problems.push(`Pick ${DON_SIZE - donCount} more DON!! ${DON_SIZE - donCount === 1 ? "card" : "cards"}.`);
   // Two devices can each add some at the same time.
   if (donCount > DON_SIZE) problems.push(`Take out ${donCount - DON_SIZE} DON!!.`);
   return problems;
@@ -201,7 +203,7 @@ export function missingChanges(rows: DeckRow[], cards: Card[]): MissingChange[] 
 
 /** One line per card, like "4xOP01-016", leader first. Deck simulators read this format, so it has no DON!! cards. */
 export function deckList(deck: Deck, rows: DeckRow[]): string {
-  return [`1x${deck.leader}`, ...rows.map((r) => `${r.count}x${r.card.cardNumber}`)].join("\n");
+  return [...(deck.leader ? [`1x${deck.leader}`] : []), ...rows.map((r) => `${r.count}x${r.card.cardNumber}`)].join("\n");
 }
 
 export interface ParsedDeckList {
