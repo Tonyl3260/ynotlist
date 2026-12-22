@@ -52,7 +52,7 @@ export default function NotificationsPage() {
           )
         }
       />
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="w-full max-w-3xl">
         {inbox.length === 0 ? (
           <EmptyState title="No notifications yet">
             Open a card and choose Market watch. You&apos;ll get a notification here when its price drops below the one you

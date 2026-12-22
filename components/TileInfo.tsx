@@ -94,11 +94,15 @@ export function TilePrice({
     <>
       <span className={`truncate ${price === null ? "text-sm text-muted touch:text-xs" : ""}`}>{priceText}</span>
       {cents !== 0 && (
-        <Icon name={cents > 0 ? "up" : "down"} className={`h-3.5 w-3.5 ${cents > 0 ? "text-gain" : "text-loss"}`} />
+        // Phones leave the price little room; the colored change under it already shows the direction.
+        <Icon
+          name={cents > 0 ? "up" : "down"}
+          className={`h-3.5 w-3.5 shrink-0 touch:hidden ${cents > 0 ? "text-gain" : "text-loss"}`}
+        />
       )}
     </>
   );
-  const priceClass = "relative flex h-5 w-fit max-w-full items-center gap-0.5 font-bold touch:text-sm";
+  const priceClass = "relative flex h-5 w-fit max-w-full items-center gap-0.5 font-bold touch:text-sm touch:tracking-tight";
   return (
     <div className="mt-auto flex items-center justify-between gap-1 pt-2 touch:pt-1.5">
       <div className="min-w-0 flex-1">

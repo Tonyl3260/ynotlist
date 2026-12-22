@@ -47,25 +47,26 @@ export function Overview({
         <div>
           <dt className="text-sm text-muted">Total value</dt>
           <dd className="text-5xl font-black leading-tight tracking-tight sm:text-6xl">{amounts.money(total)}</dd>
+          {/* The change belongs to this total, so it stays under it when "All portfolios" wraps below. */}
+          <dd className="mt-1 min-h-6 text-sm">
+            {view && (
+              <>
+                <span className={`font-bold ${changeTone(view.change)}`}>
+                  {amounts.signed(view.change)}
+                  {view.percent !== null && ` (${signedPercent(view.percent)})`}
+                </span>{" "}
+                <span className="text-muted">
+                  {rangeLabel === "all time" ? `since ${formatDate(view.start)}` : `in ${rangeLabel}`}
+                </span>
+              </>
+            )}
+          </dd>
         </div>
-        <div className="sm:pb-1.5">
+        <div className="sm:pb-8">
           <dt className="text-sm text-muted">All portfolios</dt>
           <dd className="text-2xl font-bold">{amounts.money(combined)}</dd>
         </div>
       </dl>
-      <p className="mt-1 min-h-6 text-sm">
-        {view && (
-          <>
-            <span className={`font-bold ${changeTone(view.change)}`}>
-              {amounts.signed(view.change)}
-              {view.percent !== null && ` (${signedPercent(view.percent)})`}
-            </span>{" "}
-            <span className="text-muted">
-              {rangeLabel === "all time" ? `since ${formatDate(view.start)}` : `in ${rangeLabel}`}
-            </span>
-          </>
-        )}
-      </p>
 
       <div className="mt-4">
         {view ? (

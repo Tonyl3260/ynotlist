@@ -34,7 +34,7 @@ export default function MarketWatchPage() {
         title="Market Watch"
         stats={watches?.length ? [{ value: String(watches.length), label: "watched" }] : []}
       />
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="w-full max-w-3xl">
         <PillTabs label="View" value={view} options={VIEWS} onChange={setView} className="mb-3 mt-1 sm:w-fit" />
         {view === "watching" ? (
           <WatchedList />

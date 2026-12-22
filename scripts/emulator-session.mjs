@@ -3,12 +3,20 @@
  * and seeds fake saved cards for it. Talks only to the local emulators, and
  * stops if the app under test isn't using them.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 export const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
+// Firestore keeps each project's data apart, so use the project the app is set up with.
+const envFile = new URL("../.env.local", import.meta.url);
+const PROJECT =
+  (existsSync(envFile) &&
+    readFileSync(envFile, "utf8")
+      .match(/^NEXT_PUBLIC_FIREBASE_PROJECT_ID=["']?([^"'\s]+)/m)?.[1]) ||
+  "demo-pulllist";
+// The Auth emulator files every user under the project it was started with.
 const AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-pulllist/accounts:query";
-const FIRESTORE = "http://127.0.0.1:8080/v1/projects/demo-pulllist/databases/(default)/documents/users";
+const FIRESTORE = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/users`;
 // The emulator's built-in admin token; it means nothing outside the emulator.
 const HEADERS = { "Content-Type": "application/json", Authorization: "Bearer owner" };
 
@@ -42,8 +50,13 @@ export async function startSession(contextOptions = {}) {
   await popup.getByText("Add new account").first().click();
   await popup.getByText("Auto-generate user information").click();
   await popup.getByRole("button", { name: /Sign in with Google/ }).click();
-  await page.getByRole("heading", { name: "Wishlist", exact: true }).waitFor();
-  const uid = (await listUids()).find((id) => !before.has(id));
+  // Signed in once the account menu shows.
+  await page.getByRole("button", { name: /account/i }).first().waitFor();
+  let uid;
+  for (let i = 0; i < 50 && !uid; i++) {
+    uid = (await listUids()).find((id) => !before.has(id));
+    if (!uid) await page.waitForTimeout(100);
+  }
   if (!uid) throw new Error("Couldn't find the new emulator user.");
   return { browser, context, page, errors, uid };
 }

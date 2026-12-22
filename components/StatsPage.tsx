@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { resolveCatalogCard, summarizeSetProgress, TARGET_OWNED_COPIES } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection-context";
 import { formatMoney } from "@/lib/tcgplayer";
@@ -11,6 +11,7 @@ import { Figure } from "./Figure";
 import { Loader } from "./Loader";
 import { PageHeader } from "./PageHeader";
 import { PlaysetMeter } from "./PlaysetMeter";
+import { PillTabs } from "./ui/PillTabs";
 
 const format = (n: number) => n.toLocaleString("en-US");
 
@@ -53,6 +54,13 @@ export default function StatsPage() {
   const ownedCopies = useMemo(() => cards.reduce((sum, c) => sum + c.copiesAcquired, 0), [cards]);
   const playsets = sets.reduce((sum, s) => sum + s.playsets, 0);
   const numbers = sets.reduce((sum, s) => sum + s.cards, 0);
+  const [setOrder, setSetOrder] = useState<"newest" | "done">("newest");
+  // Share of each set's copies owned; the newest first when they tie.
+  const shownSets = useMemo(() => {
+    if (setOrder === "newest") return sets;
+    const share = (s: (typeof sets)[number]) => s.copies / (s.cards * TARGET_OWNED_COPIES || 1);
+    return [...sets].sort((a, b) => share(b) - share(a));
+  }, [sets, setOrder]);
 
   if (error || loading) {
     return (
@@ -105,13 +113,27 @@ export default function StatsPage() {
         />
       </dl>
 
-      <h2 className="mt-8 text-xl font-bold">Progress by set</h2>
-      <p className="text-sm text-muted">
-        Playsets of {TARGET_OWNED_COPIES} finished in each set. The bar counts copies, so partial playsets show too.
-      </p>
-      <ul className="mt-3 grid gap-x-8 md:grid-cols-2 xl:grid-cols-3">
-        {sets.map((s) => {
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div>
+          <h2 className="text-xl font-bold">Progress by set</h2>
+          <p className="text-sm text-muted">
+            Playsets of {TARGET_OWNED_COPIES} finished in each set. The bar counts copies, so partial playsets show too.
+          </p>
+        </div>
+        <PillTabs
+          label="Order sets by"
+          value={setOrder}
+          options={[
+            { value: "newest", label: "Newest" },
+            { value: "done", label: "Most complete" },
+          ]}
+          onChange={setSetOrder}
+        />
+      </div>
+      <ul className="mt-3 grid grid-cols-1 gap-x-8 md:grid-cols-2 xl:grid-cols-3">
+        {shownSets.map((s) => {
           const target = s.cards * TARGET_OWNED_COPIES;
+          const percent = target ? Math.floor((s.copies / target) * 100) : 0;
           return (
             <li key={s.setCode} className="border-t border-line py-2.5">
               <div className="mb-1.5 flex items-baseline gap-2 text-sm">
@@ -119,6 +141,12 @@ export default function StatsPage() {
                 <span className="min-w-0 flex-1 truncate text-muted">{s.setName}</span>
                 <span className={`shrink-0 ${s.playsets === s.cards ? "font-semibold text-gain" : ""}`}>
                   {s.playsets}/{s.cards}
+                </span>
+                <span
+                  title="Copies owned toward this set's playsets"
+                  className={`w-10 shrink-0 text-right text-xs ${percent > 0 ? "font-semibold" : "text-muted"}`}
+                >
+                  {percent}%
                 </span>
               </div>
               <PlaysetMeter

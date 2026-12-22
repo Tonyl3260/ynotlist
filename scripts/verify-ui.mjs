@@ -74,6 +74,8 @@ await seedCards(uid, [
   // No number or catalog match.
   { section: "aa_wishlist", status: "active", name: "Bare card", copiesWanted: 1, copiesAcquired: 0, imageUrl: "/favicon.ico" },
 ]);
+// The app opens on Discover; Wishlist is the first tab of Buylist.
+await go("Wishlist");
 await tile("Wish two").waitFor();
 
 // ---------- Wishlist ----------
