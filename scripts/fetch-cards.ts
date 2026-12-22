@@ -1,6 +1,7 @@
 /**
  * Builds the card catalog: data/cards.json, data/card-text.json and
- * data/cards.csv (scripts/catalog-files.ts says what goes in which).
+ * data/cards.csv (scripts/catalog-files.ts says what goes in which), and
+ * data/card-play.json for the solo game (scripts/card-play.ts).
  *
  * - TCGCSV (scripts/tcgcsv.ts) decides which cards and versions exist, with
  *   their name, number, rarity, set, image, price and link.
@@ -27,6 +28,7 @@ import { CARD_RARITIES, DON_RARITY, isPromoOrDonNumber, isTrackedCard, PROMO_RAR
 import { normalizeSetId } from "../lib/excluded-sets";
 import { buildPrintingKey, hasAltArtTag, isOwnSetRelease, pickBasePrinting } from "../lib/printings";
 import type { ExtraCard } from "../lib/types";
+import { writeCardPlay } from "./card-play";
 import { CARD_TEXT_PATH, CARDS_PATH, writeCatalog, type FullCatalogCard } from "./catalog-files";
 import { listPrintings, loadTcgSets, type Details } from "./tcgcsv";
 
@@ -53,6 +55,8 @@ interface RawCard {
   counter_amount: number | null;
   attribute: string | null;
   sub_types: string | null;
+  card_type: string | null;
+  life: string | null;
 }
 
 // subTypes stays the raw string, not split into an array: the API's "A / B"
@@ -131,10 +135,12 @@ function printList(title: string, lines: string[]) {
 
 async function main() {
   const tcgSets = await loadTcgSets();
-  const details = detailsByNumber([
+  const rawRows = [
     ...(await fetchOrLoadCached(SET_CARDS_URL, RAW_SET_CARDS_PATH)),
     ...(await fetchOrLoadCached(ST_CARDS_URL, RAW_ST_CARDS_PATH)),
-  ]);
+  ];
+  const details = detailsByNumber(rawRows);
+  writeCardPlay(rawRows);
 
   const printings = tcgSets.flatMap((set) => listPrintings(set, [...RARITIES, TREASURE_RARITY]));
   // A Treasure Rare is an alt art, so it gets its card's own rarity.

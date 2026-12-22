@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { lifeOf, loadCardPlay, type CardPlay } from "@/lib/card-play";
 import { useCollection } from "@/lib/collection-context";
 import {
   chanceOfAtLeastOne,
@@ -15,6 +16,8 @@ import {
   sortDecks,
   type Deck,
 } from "@/lib/decks";
+import * as solo from "@/lib/solo";
+import { HAND_SIZE, type GameState, type Result, type TurnOrder } from "@/lib/solo";
 import { useToast } from "@/lib/toast-context";
 import type { CatalogCard } from "@/lib/types";
 import { EmptyState } from "../CardGrid";
@@ -22,60 +25,31 @@ import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
 import { PillTabs } from "../ui/PillTabs";
 import { Select } from "../ui/Select";
+import { SoloBoard } from "./SoloBoard";
 
-const HAND_SIZE = 5;
-/** Turns the draw odds cover. */
-const TURNS = [1, 2, 3];
-
-type TurnOrder = "first" | "second";
-
-/** Every copy in the deck, in a random order (Fisher–Yates, with crypto randomness). */
-function shuffledDeck(deck: Deck): string[] {
-  const cards = Object.entries(deck.cards).flatMap(([number, copies]) => Array<string>(copies).fill(number));
-  const random = new Uint32Array(cards.length);
-  crypto.getRandomValues(random);
-  for (let i = cards.length - 1; i > 0; i--) {
-    const j = random[i] % (i + 1);
-    [cards[i], cards[j]] = [cards[j], cards[i]];
-  }
-  return cards;
-}
-
-interface Game {
-  /** Changes with every deal, so the cards animate in again. */
-  deal: number;
-  /** Card numbers in the hand. The first five are the opening hand; any after them were drawn. */
-  hand: string[];
-  /** The rest of the deck, top first. */
-  library: string[];
-  /** Kept or mulliganed: the one choice each game allows has been made. */
-  decided: boolean;
-  mulliganed: boolean;
-}
-
-function newGame(deck: Deck, previous: Game | null, mulliganed = false): Game {
-  const library = shuffledDeck(deck);
-  return {
-    deal: (previous?.deal ?? 0) + 1,
-    hand: library.slice(0, HAND_SIZE),
-    library: library.slice(HAND_SIZE),
-    decided: mulliganed,
-    mulliganed,
-  };
-}
-
-/** Moves the top card of the deck into the hand. */
-const drawOne = (game: Game): Game =>
-  game.library.length === 0
-    ? game
-    : { ...game, hand: [...game.hand, game.library[0]], library: game.library.slice(1) };
+/** How many turns ahead the draw odds look. */
+const LOOKAHEAD = [1, 2, 3];
+/** Used when the card data has no Life for a leader, or couldn't load. */
+const DEFAULT_LIFE = 5;
+const NO_PLAY_DATA: CardPlay = { types: {}, life: {} };
 
 const costOf = (card: CatalogCard | null) => Math.min(10, Number(card?.cost) || 0);
 const percent = (chance: number) => `${chance >= 0.995 && chance < 1 ? ">99" : Math.round(chance * 100)}%`;
 
+interface Session {
+  /** Which deck the game is with: one from another deck is gone once you switch. */
+  deckId: string;
+  /** Changes with every new game, so the opening hand deals in again. */
+  game: number;
+  /** Every state so far, the current one last. Undo goes back one. */
+  history: GameState[];
+  /** The keep or mulligan has been saved for this game, so undoing it and choosing again doesn't count twice. */
+  recorded: boolean;
+}
+
 /**
- * Shuffle a deck and draw an opening hand, keep it or mulligan once, then draw on.
- * The hand is on the left and its numbers on the right. At /decks?view=mulligan&deck=<deck ID>.
+ * A one-player game for testing a deck: shuffle and draw 5, keep or mulligan once, deal Life, then play out
+ * turns with DON!!. The odds and the deck list sit beside it. At /decks?view=mulligan&deck=<deck ID>.
  */
 export function MulliganTest({ decks }: { decks: Deck[] }) {
   const router = useRouter();
@@ -84,10 +58,28 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
   const sorted = sortDecks(decks, "custom");
   const deckId = useSearchParams().get("deck");
   const deck = sorted.find((d) => d.id === deckId) ?? sorted[0];
-  const [game, setGame] = useState<Game | null>(null);
-  const [gameDeck, setGameDeck] = useState<string | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [order, setOrder] = useState<TurnOrder>("first");
+  const [revealLife, setRevealLife] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [enlarged, setEnlarged] = useState<CatalogCard | null>(null);
+  const [play, setPlay] = useState<CardPlay | null>(null);
+  const [playFailed, setPlayFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    loadCardPlay().then(
+      (data) => live && setPlay(data),
+      () => {
+        if (!live) return;
+        setPlay(NO_PLAY_DATA);
+        setPlayFailed(true);
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
 
   if (!deck) {
     return (
@@ -99,44 +91,64 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
           </Link>
         }
       >
-        Make a deck first, then come back to shuffle it and draw an opening hand.
+        Make a deck first, then come back to shuffle it and play out your first turns.
       </EmptyState>
     );
   }
 
-  // A hand from another deck is gone once you switch.
-  const shown = gameDeck === deck.id ? game : null;
+  const current = session?.deckId === deck.id ? session : null;
+  const game = current?.history.at(-1) ?? null;
   const count = deckCount(deck);
-  const canDraw = count >= HAND_SIZE;
-  const start = () => {
-    setGame(newGame(deck, shown));
-    setGameDeck(deck.id);
+  const canDraw = count >= HAND_SIZE && play !== null;
+  const life = (play && lifeOf(play, deck.leader)) ?? DEFAULT_LIFE;
+
+  const start = (turnOrder = order) => {
+    setProblem(null);
+    setSession({
+      deckId: deck.id,
+      game: (session?.game ?? 0) + 1,
+      history: [solo.newGame(deck.cards, deck.leader, turnOrder, life)],
+      recorded: false,
+    });
   };
-  // Going second, the first turn's draw comes once the hand is kept.
-  const afterChoice = (next: Game) => (order === "second" ? drawOne(next) : next);
-  const record = (choice: "keep" | "mulligan") =>
-    recordOpeningHand(uid, deck.id, choice).catch(() =>
-      showToast({ message: "Your choice didn't save. Check your connection and try again." })
-    );
-  const keep = () => {
-    if (!shown) return;
-    setGame(afterChoice({ ...shown, decided: true }));
-    record("keep");
+  /** Applies an action, or says why it can't be done. */
+  const apply = (result: Result) => {
+    if (!current) return;
+    if (typeof result === "string") {
+      setProblem(result);
+      return;
+    }
+    setProblem(null);
+    setSession({ ...current, history: [...current.history, result] });
   };
-  const mulligan = () => {
-    setGame(afterChoice(newGame(deck, shown, true)));
-    record("mulligan");
+  const choose = (choice: "keep" | "mulligan") => {
+    if (!current || !game) return;
+    const result = choice === "keep" ? solo.keep(game) : solo.mulligan(game);
+    if (typeof result === "string") {
+      setProblem(result);
+      return;
+    }
+    setProblem(null);
+    setSession({ ...current, history: [...current.history, result], recorded: true });
+    if (!current.recorded) {
+      recordOpeningHand(uid, deck.id, choice).catch(() =>
+        showToast({ message: "Your choice didn't save. Check your connection and try again." })
+      );
+    }
+  };
+  const undo = () => {
+    if (!current || current.history.length < 2) return;
+    setProblem(null);
+    setSession({ ...current, history: current.history.slice(0, -1) });
   };
   const changeOrder = (next: TurnOrder) => {
     setOrder(next);
-    // The extra card only makes sense from the start of a game.
-    if (shown) {
-      setGame(newGame(deck, shown));
-      setGameDeck(deck.id);
-    }
+    // Turn order only matters from the start, so an opening hand is dealt again. A game under way carries on.
+    if (game && game.turn === 0) start(next);
   };
 
   const choices = deck.keeps + deck.mulligans;
+  const inGame = game !== null && game.turn > 0;
 
   return (
     <div>
@@ -151,7 +163,11 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
               label: d.name || deckCard(d.leader)?.name || "Untitled deck",
               mark: (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={deckCard(d.leader)?.imageUrl} alt="" className="aspect-[5/7] w-5 shrink-0 rounded-[2px] bg-raised object-cover" />
+                <img
+                  src={deckCard(d.leader)?.imageUrl}
+                  alt=""
+                  className="aspect-[5/7] w-5 shrink-0 rounded-[2px] bg-raised object-cover"
+                />
               ),
             }))}
             onChange={(id) => router.replace(`/decks?view=mulligan&deck=${encodeURIComponent(id)}`)}
@@ -168,38 +184,31 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
           onChange={changeOrder}
           className="max-sm:flex-1"
         />
-        <button type="button" className="btn btn-primary max-sm:flex-1" disabled={!canDraw} onClick={start}>
-          <Icon name="deck" className="h-4 w-4" />
-          {shown ? "New hand" : "Draw 5"}
+        <button type="button" className="btn btn-primary max-sm:flex-1" disabled={!canDraw} onClick={() => start()}>
+          <Icon name={game ? "refresh" : "deck"} className="h-4 w-4" />
+          {game ? "Reset game" : "Draw 5"}
         </button>
       </div>
 
       <p className="mt-2 text-sm text-muted">
-        {count === DECK_SIZE ? (
+        {count < HAND_SIZE ? (
           <>
-            Shuffles all {DECK_SIZE} cards and draws {HAND_SIZE}. Keep it, or mulligan once for {HAND_SIZE} new cards.
-            {order === "second" && " Going 2nd, you draw 1 more on your first turn."}
+            This deck has {count} cards. Add at least {HAND_SIZE} to draw a hand.
           </>
-        ) : canDraw ? (
-          <>This deck has {count} of {DECK_SIZE} cards, so the odds won&apos;t match a finished deck.</>
         ) : (
-          <>This deck has {count} cards. Add at least {HAND_SIZE} to draw a hand.</>
+          <>
+            {count === DECK_SIZE ? `Shuffles all ${DECK_SIZE} cards` : `Shuffles this deck's ${count} of ${DECK_SIZE} cards`}{" "}
+            and draws {HAND_SIZE}. Keep or mulligan once, then {life} Life {life === 1 ? "card is" : "cards are"} dealt
+            face down
+            {playFailed ? " (the card data didn't load, so every leader gets 5)" : ` for ${solo.cardName(deck.leader)}`}.
+            {inGame && game.order !== order && " The new turn order starts with the next game."}
+          </>
         )}
       </p>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-label="Hand" className="min-w-0">
-          {shown ? (
-            <HandView
-              deck={deck}
-              game={shown}
-              order={order}
-              onEnlarge={setEnlarged}
-              onKeep={keep}
-              onMulligan={mulligan}
-              onDraw={() => setGame(drawOne(shown))}
-            />
-          ) : (
+        <section aria-label="Game" className="min-w-0">
+          {!game || !current ? (
             canDraw && (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line py-10 text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -211,6 +220,48 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
                 <p className="text-sm text-muted">Press Draw 5 to shuffle and draw your opening hand.</p>
               </div>
             )
+          ) : game.turn === 0 ? (
+            <>
+              <OpeningHand
+                key={current.game}
+                deck={deck}
+                game={game}
+                onEnlarge={setEnlarged}
+                onKeep={() => choose("keep")}
+                onMulligan={() => choose("mulligan")}
+              />
+              <Problem text={problem} />
+            </>
+          ) : (
+            <>
+              <GameBar
+                game={game}
+                revealLife={revealLife}
+                canUndo={current.history.length > 1}
+                onRevealLife={() => setRevealLife((r) => !r)}
+                onNextTurn={() => apply(solo.nextTurn(game))}
+                onDamage={() => apply(solo.takeDamage(game))}
+                onDraw={() => apply(solo.drawCard(game))}
+                onUndo={undo}
+              />
+              <Problem text={problem} />
+              <SoloBoard
+                deck={deck}
+                game={game}
+                revealLife={revealLife}
+                onPlay={(id) => apply(solo.playCard(game, id, play ?? NO_PLAY_DATA))}
+                onAction={(id, action) => apply(solo.actOn(game, id, action))}
+              />
+              <p className="mt-2 text-xs text-muted">
+                <span className="touch:hidden">
+                  Click or drag a card from your hand to play it. Click or right-click a card for rest, untap, trash,
+                  return to hand and DON!!.
+                </span>
+                <span className="hidden touch:inline">
+                  Tap a card in your hand to play it. Tap a card in play, or long-press any card, for more.
+                </span>
+              </p>
+            </>
           )}
           <p className="mt-3 text-sm">
             {choices === 0 ? (
@@ -226,126 +277,204 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
           </p>
         </section>
 
-        <HandStats deck={deck} hand={shown?.hand ?? []} order={order} />
+        <aside aria-label="Game details" className="space-y-3">
+          {inGame && <GameLog log={game.log} />}
+          <HandStats deck={deck} game={game} order={game?.order ?? order} />
+        </aside>
       </div>
 
       {enlarged && (
         <Modal title={enlarged.name} width="sm:max-w-md" onClose={() => setEnlarged(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enlarged.imageUrl} alt={enlarged.name} className="mx-auto aspect-[5/7] w-full max-w-sm rounded-xl bg-raised object-cover" />
+          <img
+            src={enlarged.imageUrl}
+            alt={enlarged.name}
+            className="mx-auto aspect-[5/7] w-full max-w-sm rounded-xl bg-raised object-cover"
+          />
         </Modal>
       )}
     </div>
   );
 }
 
-function HandView({
+/** Why the last action couldn't be done. Read out by screen readers. */
+function Problem({ text }: { text: string | null }) {
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      className={text ? "my-2 rounded-md bg-loss/10 px-3 py-2 text-sm text-loss" : "sr-only"}
+    >
+      {text}
+    </p>
+  );
+}
+
+/** The five cards to keep or mulligan, in one row. */
+function OpeningHand({
   deck,
   game,
-  order,
   onEnlarge,
   onKeep,
   onMulligan,
-  onDraw,
 }: {
   deck: Deck;
-  game: Game;
-  order: TurnOrder;
+  game: GameState;
   onEnlarge: (card: CatalogCard) => void;
   onKeep: () => void;
   onMulligan: () => void;
-  onDraw: () => void;
 }) {
-  const title = !game.decided
-    ? "Opening hand"
-    : game.hand.length > HAND_SIZE
-      ? `Hand · ${game.hand.length} cards`
-      : game.mulliganed
-        ? "Hand after mulligan"
-        : "Kept hand";
   return (
     <>
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-bold">{title}</h2>
-        <span className="text-sm text-muted">{game.library.length} left in deck</span>
+        <h2 className="text-lg font-bold">Opening hand</h2>
+        <span className="text-sm text-muted">{game.deck.length} left in deck</span>
       </div>
-      {/* One row however many cards: they shrink to fit. */}
-      <ul key={game.deal} className="flex gap-1.5 sm:gap-2">
-        {game.hand.map((number, i) => {
-          const card = deckVersion(deck, number);
-          const isDrawn = i >= HAND_SIZE;
+      <ul className="flex gap-1.5 sm:gap-2">
+        {game.hand.map((card, i) => {
+          const version = deckVersion(deck, card.number);
           return (
-            <li
-              key={i}
-              className="drawn min-w-0 max-w-32 flex-1"
-              // The opening hand deals in one by one; later draws join on their own.
-              style={{ animationDelay: `${isDrawn ? 0 : i * 70}ms` }}
-            >
+            <li key={card.id} className="drawn min-w-0 max-w-32 flex-1" style={{ animationDelay: `${i * 70}ms` }}>
               <button
                 type="button"
-                onClick={() => card && onEnlarge(card)}
-                aria-label={`${card?.name ?? number}, card ${i + 1} of ${game.hand.length}${isDrawn ? ", drawn" : ""}. Enlarge`}
-                className="relative block w-full rounded-md transition-transform duration-150 hover:-translate-y-1"
+                onClick={() => version && onEnlarge(version)}
+                aria-label={`${version?.name ?? card.number}, card ${i + 1} of ${game.hand.length}. Enlarge`}
+                className="block w-full rounded-md transition-transform duration-150 hover:-translate-y-1"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={card?.imageUrl}
+                  src={version?.imageUrl}
                   alt=""
-                  className={`aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-lg ${isDrawn ? "ring-2 ring-accent" : ""}`}
+                  className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-lg"
                 />
               </button>
-              <p className="mt-1 truncate text-[0.625rem] text-muted sm:text-xs">
-                {isDrawn ? (i === HAND_SIZE && order === "second" ? "Turn 1 draw" : "Drawn") : number}
-              </p>
+              <p className="mt-1 truncate text-[0.625rem] text-muted sm:text-xs">{card.number}</p>
             </li>
           );
         })}
       </ul>
-
       <div className="mt-3 flex flex-wrap gap-2">
-        {!game.decided ? (
-          <>
-            <button type="button" onClick={onKeep} className="btn btn-add max-sm:flex-1">
-              <Icon name="check" className="h-4 w-4" />
-              Keep
-            </button>
-            <button
-              type="button"
-              onClick={onMulligan}
-              title="Shuffle the hand back and draw 5 new cards. Once per game."
-              className="btn btn-quiet max-sm:flex-1"
-            >
-              Mulligan
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={onDraw}
-              disabled={game.library.length === 0}
-              title="Add the top card of the deck to the hand"
-              className="btn btn-quiet max-sm:flex-1"
-            >
-              <Icon name="plus" className="h-4 w-4" />
-              Draw 1
-            </button>
-            <span className="flex items-center text-sm text-muted">
-              {game.mulliganed ? "Mulliganed. The new hand has to be kept." : "Kept."}
-            </span>
-          </>
-        )}
+        <button type="button" onClick={onKeep} className="btn btn-add max-sm:flex-1">
+          <Icon name="check" className="h-4 w-4" />
+          Keep
+        </button>
+        <button
+          type="button"
+          onClick={onMulligan}
+          title="Shuffle the hand back and draw 5 new cards. Once per game, and the new hand is kept."
+          className="btn btn-quiet max-sm:flex-1"
+        >
+          Mulligan
+        </button>
       </div>
     </>
   );
 }
 
-/** The deck with the hand's cards marked, the hand's costs and counters, and the odds of drawing a cost. */
-function HandStats({ deck, hand, order }: { deck: Deck; hand: string[]; order: TurnOrder }) {
+/** The turn, and the buttons that move the game on. */
+function GameBar({
+  game,
+  revealLife,
+  canUndo,
+  onRevealLife,
+  onNextTurn,
+  onDamage,
+  onDraw,
+  onUndo,
+}: {
+  game: GameState;
+  revealLife: boolean;
+  canUndo: boolean;
+  onRevealLife: () => void;
+  onNextTurn: () => void;
+  onDamage: () => void;
+  onDraw: () => void;
+  onUndo: () => void;
+}) {
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2">
+      <p className="mr-1 flex items-baseline gap-1.5" aria-live="polite">
+        <span className="text-lg font-black">Turn {game.turn}</span>
+        <span className="text-xs text-muted">going {game.order === "first" ? "1st" : "2nd"}</span>
+      </p>
+      <button type="button" onClick={onNextTurn} className="btn btn-primary max-sm:flex-1">
+        Next turn
+      </button>
+      <button
+        type="button"
+        onClick={onDamage}
+        disabled={game.life.length === 0}
+        title="Move the top Life card to your hand"
+        className="btn btn-quiet max-sm:flex-1"
+      >
+        Take damage
+        <span className="text-xs text-muted">{game.life.length} Life</span>
+      </button>
+      <button
+        type="button"
+        onClick={onDraw}
+        disabled={game.deck.length === 0}
+        title="Draw 1 card, for a card's effect"
+        className="btn btn-quiet"
+      >
+        <Icon name="plus" className="h-4 w-4" />
+        Draw 1
+      </button>
+      <div className="flex gap-2 sm:ml-auto">
+        <button
+          type="button"
+          aria-pressed={revealLife}
+          onClick={onRevealLife}
+          title={revealLife ? "Turn your Life cards face down" : "Show your Life cards face up"}
+          className={`btn btn-quiet ${revealLife ? "text-link" : ""}`}
+        >
+          <Icon name={revealLife ? "eyeOff" : "eye"} className="h-4 w-4" />
+          {revealLife ? "Hide Life" : "Reveal Life"}
+        </button>
+        <button type="button" onClick={onUndo} disabled={!canUndo} title="Undo the last action" className="btn btn-quiet">
+          <Icon name="undo" className="h-4 w-4" />
+          Undo
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** What happened, the newest first. */
+function GameLog({ log }: { log: string[] }) {
+  return (
+    <section className="rounded-lg border border-line bg-surface p-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Game log</h3>
+      <ol className="mt-1.5 max-h-56 space-y-1 overflow-y-auto text-sm max-lg:max-h-40">
+        {log
+          .map((line, i) => ({ line, i }))
+          .reverse()
+          .map(({ line, i }) => (
+            <li key={i} className={`flex gap-2 ${i === log.length - 1 ? "" : "text-muted"}`}>
+              <span aria-hidden="true" className="w-5 shrink-0 text-right text-[11px] leading-5 text-muted">
+                {i + 1}
+              </span>
+              <span className={line.startsWith("Turn ") ? "font-semibold" : ""}>{line}</span>
+            </li>
+          ))}
+      </ol>
+    </section>
+  );
+}
+
+/**
+ * The hand's costs and counter, the odds of drawing a cost, and the deck list with the hand's cards marked.
+ * Before a game the odds are for a fresh shuffle; during one they're from the cards actually left in the deck.
+ */
+function HandStats({ deck, game, order }: { deck: Deck; game: GameState | null; order: TurnOrder }) {
   const rows = useMemo(() => deckRows(deck, new Map()), [deck]);
-  const size = rows.reduce((sum, r) => sum + r.count, 0);
+  const [pickedCost, setCost] = useState<number | null>(null);
+  const deckSize = rows.reduce((sum, r) => sum + r.count, 0);
+  const hand = game?.hand.map((c) => c.number) ?? [];
   const inHand = new Map<string, number>();
   for (const number of hand) inHand.set(number, (inHand.get(number) ?? 0) + 1);
+  const left = new Map<string, number>();
+  for (const number of game?.deck ?? []) left.set(number, (left.get(number) ?? 0) + 1);
   const handCards = hand.map(deckCard);
   const counter = handCards.reduce((sum, c) => sum + (c?.counter ?? 0), 0);
 
@@ -353,27 +482,45 @@ function HandStats({ deck, hand, order }: { deck: Deck; hand: string[]; order: T
   for (const c of handCards) byCost[costOf(c)]++;
   const copiesByCost = Array.from({ length: 11 }, () => 0);
   for (const r of rows) copiesByCost[costOf(r.card)] += r.count;
+  // What's left to draw from: the deck itself once a hand is out.
+  const leftByCost = Array.from({ length: 11 }, () => 0);
+  for (const [number, n] of left) leftByCost[costOf(deckCard(number))] += n;
+  const pool = game ? leftByCost : copiesByCost;
+  const poolSize = game ? game.deck.length : deckSize;
+
   const costs = copiesByCost.flatMap((n, cost) => (n > 0 ? [cost] : []));
-  const [pickedCost, setCost] = useState<number | null>(null);
   // Starts on the most common cost.
   const cost =
     pickedCost !== null && costs.includes(pickedCost)
       ? pickedCost
       : costs.reduce((a, b) => (copiesByCost[b] > copiesByCost[a] ? b : a), costs[0] ?? 0);
-  // Cards seen by the end of each turn: the opening 5, a draw each turn after the first, and one more going 2nd.
-  const seenBy = (turn: number) => HAND_SIZE + (turn - 1) + (order === "second" ? 1 : 0);
+
+  // Each column: its label, and how many cards come off the deck by then.
+  const second = order === "second";
+  const columns: { label: string; draws: number }[] = !game
+    ? // A fresh shuffle: the opening 5, a draw each turn after the first, and one more going 2nd.
+      LOOKAHEAD.map((t) => ({ label: `By turn ${t}`, draws: HAND_SIZE + (t - 1) + (second ? 1 : 0) }))
+    : game.turn === 0
+      ? // The hand is out. Life comes off the top next, but face down, so it doesn't change the odds.
+        LOOKAHEAD.map((t) => ({ label: `By turn ${t}`, draws: t - 1 + (second ? 1 : 0) }))
+      : LOOKAHEAD.map((k) => ({ label: `By turn ${game.turn + k}`, draws: k }));
+  const held = byCost[cost];
 
   return (
-    <aside aria-label="Hand stats" className="space-y-3">
+    <>
       <section className="rounded-lg border border-line bg-surface p-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">This hand</h3>
         {hand.length === 0 ? (
-          <p className="mt-1 text-sm text-muted">Draw a hand to see its costs and counters.</p>
+          <p className="mt-1 text-sm text-muted">
+            {game ? "Your hand is empty." : "Draw a hand to see its costs and counters."}
+          </p>
         ) : (
           <>
             <p className="mt-1 text-sm">
               <span className="text-2xl font-black">+{counter.toLocaleString("en-US")}</span>{" "}
-              <span className="text-muted">counter in hand</span>
+              <span className="text-muted">
+                counter in {hand.length} {hand.length === 1 ? "card" : "cards"}
+              </span>
             </p>
             <ol className="mt-2 flex gap-1 text-center text-[11px]">
               {byCost.map((n, c) => (
@@ -402,8 +549,19 @@ function HandStats({ deck, hand, order }: { deck: Deck; hand: string[]; order: T
         <section className="rounded-lg border border-line bg-surface p-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Draw odds</h3>
           <p className="mt-1 text-sm">
-            At least one cost <span className="font-bold">{cost}</span> card ({copiesByCost[cost]} in the deck), going{" "}
-            {order === "first" ? "1st" : "2nd"}:
+            At least one cost <span className="font-bold">{cost}</span> card
+            {game ? (
+              <>
+                {" "}
+                drawn, with {pool[cost]} of {poolSize} left in the deck
+                {held > 0 && <span className="text-muted"> ({held} already in hand)</span>}:
+              </>
+            ) : (
+              <>
+                {" "}
+                ({copiesByCost[cost]} in the deck), going {second ? "2nd" : "1st"}:
+              </>
+            )}
           </p>
           <div role="group" aria-label="Cost" className="mt-2 flex flex-wrap gap-1">
             {costs.map((c) => (
@@ -422,23 +580,32 @@ function HandStats({ deck, hand, order }: { deck: Deck; hand: string[]; order: T
             ))}
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line text-center">
-            {TURNS.map((turn) => (
-              <div key={turn} className="bg-surface px-1 py-2">
-                <dt className="text-[11px] text-muted">By turn {turn}</dt>
-                <dd className="text-lg font-black">{percent(chanceOfAtLeastOne(size, copiesByCost[cost], seenBy(turn)))}</dd>
-                <dd className="text-[10px] text-muted">{seenBy(turn)} cards seen</dd>
+            {columns.map(({ label, draws }) => (
+              <div key={label} className="bg-surface px-1 py-2">
+                <dt className="text-[11px] text-muted">{label}</dt>
+                <dd className="text-lg font-black">{percent(chanceOfAtLeastOne(poolSize, pool[cost], draws))}</dd>
+                <dd className="text-[10px] text-muted">
+                  {draws} {game ? (draws === 1 ? "draw" : "draws") : "cards seen"}
+                </dd>
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-[11px] text-muted">Exact odds from this deck&apos;s {size} cards, without a mulligan.</p>
+          <p className="mt-2 text-[11px] text-muted">
+            {game
+              ? `Exact odds from the ${poolSize} cards left in the deck${game.turn > 0 ? ", one draw a turn" : ""}.`
+              : `Exact odds from this deck's ${deckSize} cards, without a mulligan.`}
+          </p>
         </section>
       )}
 
       <section className="rounded-lg border border-line bg-surface p-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Deck · {size} cards</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+          Deck · {game ? `${game.deck.length} of ${deckSize} left` : `${deckSize} cards`}
+        </h3>
         <ul className="mt-1.5 max-h-[28rem] divide-y divide-line overflow-y-auto text-sm max-lg:max-h-none">
           {rows.map((r) => {
             const n = inHand.get(r.card.cardNumber) ?? 0;
+            const remaining = game ? (left.get(r.card.cardNumber) ?? 0) : r.count;
             return (
               <li
                 key={r.card.cardNumber}
@@ -448,14 +615,25 @@ function HandStats({ deck, hand, order }: { deck: Deck; hand: string[]; order: T
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-raised text-[11px] font-bold ring-1 ring-line">
                   {costOf(r.card)}
                 </span>
-                <span className={`min-w-0 flex-1 truncate ${n > 0 ? "font-semibold" : ""}`}>{r.version.name}</span>
+                <span
+                  className={`min-w-0 flex-1 truncate ${n > 0 ? "font-semibold" : ""} ${
+                    remaining === 0 && n === 0 ? "text-muted" : ""
+                  }`}
+                >
+                  {r.version.name}
+                </span>
                 {n > 0 && <span className="shrink-0 text-xs font-bold text-link">{n} in hand</span>}
-                <span className="w-6 shrink-0 text-right text-xs text-muted">×{r.count}</span>
+                <span
+                  className="w-9 shrink-0 text-right text-xs text-muted"
+                  title={game ? `${remaining} of ${r.count} left in the deck` : undefined}
+                >
+                  {game ? `${remaining}/${r.count}` : `×${r.count}`}
+                </span>
               </li>
             );
           })}
         </ul>
       </section>
-    </aside>
+    </>
   );
 }
