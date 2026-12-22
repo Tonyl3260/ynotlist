@@ -33,6 +33,9 @@ const PANEL_ID = "decks-panel";
  * Every deck, the one in /decks?id=<deck ID>, the rank sim matchups at
  * /decks?view=matchups, or the mulligan test at /decks?view=mulligan.
  */
+/** Wide enough for two columns on desktop, without stretching across very wide screens. */
+const WIDTH = "mx-auto w-full max-w-[87.5rem]";
+
 export default function DecksPage() {
   const { uid, loading } = useCollection();
   const { showToast } = useToast();
@@ -80,7 +83,13 @@ export default function DecksPage() {
   }
 
   const open = id && decks.find((d) => d.id === id);
-  if (open) return <DeckEditor key={open.id} deck={open} decks={decks} />;
+  if (open) {
+    return (
+      <div className={WIDTH}>
+        <DeckEditor key={open.id} deck={open} decks={decks} />
+      </div>
+    );
+  }
 
   const newButtons = (
     <div className="flex gap-1 sm:gap-2">
@@ -94,7 +103,7 @@ export default function DecksPage() {
     </div>
   );
   return (
-    <>
+    <div className={WIDTH}>
       <PageHeader
         title="Decks"
         stats={decks.length > 0 ? [{ value: String(decks.length), label: decks.length === 1 ? "deck" : "decks" }] : []}
@@ -140,6 +149,6 @@ export default function DecksPage() {
         <LeaderPicker title="Pick a leader" onPick={(leader) => create(leader)} onClose={() => setDialog(null)} />
       )}
       {dialog === "import" && <ImportDeck onImport={create} onClose={() => setDialog(null)} />}
-    </>
+    </div>
   );
 }

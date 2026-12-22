@@ -39,6 +39,7 @@ import { Icon, type IconName } from "../ui/icons";
 import { PillTabs } from "../ui/PillTabs";
 import { CardPool } from "./CardPool";
 import { DeckColors } from "./DeckColors";
+import { DeckMeter, LeaderBanner, leaderName } from "./DeckArt";
 import { RenameDeck } from "./DeckDialogs";
 import { DeckPreview } from "./DeckPreview";
 import { DonPicker } from "./DonPicker";
@@ -386,127 +387,213 @@ function DeckPanel({
     </section>
   );
 
+  const shownLeader = leaderVersion ?? leader;
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+  const have = rows.reduce((sum, r) => sum + r.owned, 0);
+
   return (
-    <section aria-label="Deck" className="rounded-lg border border-line bg-surface p-3">
-      <div className="mb-2 flex min-w-0 items-center gap-0.5">
-        <h2 className="min-w-0 text-base font-bold leading-tight [overflow-wrap:anywhere]">
-          <button
-            type="button"
-            onClick={() => onDialog("rename")}
-            className="cursor-text rounded-sm text-left hover:underline hover:decoration-faint hover:underline-offset-4"
-          >
-            {deck.name}
-          </button>
-        </h2>
-        <button
-          type="button"
-          onClick={() => onDialog("rename")}
-          aria-label={`Rename ${deck.name}`}
-          title="Rename"
-          className="btn btn-bare btn-icon shrink-0 text-muted hover:text-text"
-        >
-          <Icon name="edit" className="h-4 w-4" />
-        </button>
-      </div>
-      {leader ? (
-        <div className="flex items-start gap-1">
+    <section aria-label="Deck" className="overflow-hidden rounded-lg border border-line bg-surface">
+      <LeaderBanner card={shownLeader} className="h-20" />
+      <div className="relative px-3 pb-3">
+        {leader ? (
           <button
             type="button"
             onClick={() => onDialog("leader")}
+            aria-label={`Leader: ${leader.name}. Change leader`}
             title="Change leader"
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left hover:bg-raised"
+            className="group/leader absolute -top-12 left-3 w-[4.5rem] overflow-hidden rounded-md shadow-[0_6px_18px_rgb(0_0_0/0.55)] ring-1 ring-white/10"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={(leaderVersion ?? leader).imageUrl} alt="" className="aspect-[5/7] w-16 shrink-0 rounded-md bg-raised object-cover" />
-            <span className="min-w-0 flex-1 text-sm">
-              <span className="block truncate font-semibold">{(leaderVersion ?? leader).name}</span>
-              <span className="flex items-center gap-1.5 text-muted">
-                <DeckColors card={leader} />
-                Leader · {leader.cardNumber}
-              </span>
-              <span className={ownsLeader ? "text-gain" : "text-muted"}>{ownsLeader ? "Owned" : "Not owned"}</span>
-              <SharedLabel count={1} uses={otherUses.get(deck.leader)} owned={owned.get(deck.leader) ?? 0} />
-              <span className="sr-only">Change leader</span>
+            <img src={shownLeader!.imageUrl} alt="" className="aspect-[5/7] w-full bg-raised object-cover" />
+            <span className="absolute inset-0 flex items-end justify-center bg-ink/60 pb-1.5 text-[11px] font-bold opacity-0 transition-opacity duration-150 group-hover/leader:opacity-100 group-focus-visible/leader:opacity-100">
+              Change
             </span>
           </button>
+        ) : (
           <button
             type="button"
-            onClick={() => onOpen(leader)}
-            aria-label={`${leader.name} card details and versions`}
-            title="Card details and versions"
-            className="btn btn-bare btn-icon shrink-0 text-muted hover:text-text"
+            onClick={() => onDialog("leader")}
+            className="absolute -top-12 left-3 flex aspect-[5/7] w-[4.5rem] flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line-strong bg-surface text-[11px] font-semibold text-muted hover:text-text"
           >
-            <Icon name="info" className="h-4 w-4" />
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => onDialog("leader")}
-          className="flex w-full items-center gap-3 rounded-md text-left hover:bg-raised"
-        >
-          <span className="flex aspect-[5/7] w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-line-strong text-muted">
             <Icon name="plus" className="h-5 w-5" />
-          </span>
-          <span className="text-sm font-semibold">Pick a leader</span>
-        </button>
-      )}
-
-      <div role="group" aria-label="Change this deck" className="mt-3 flex flex-wrap gap-1.5">
-        {rows.length > 0 && (
-          <PanelButton icon="eye" onClick={() => onDialog("preview")}>
-            Deck preview
-          </PanelButton>
+            Leader
+          </button>
         )}
-        <PanelButton icon="plus" onClick={() => onDialog("import")}>
-          Import list
-        </PanelButton>
-        {rows.length > 0 && <CopyList deck={deck} rows={rows} />}
-        {rows.length > 0 && (
-          <PanelButton icon="close" danger onClick={() => onDialog("clear")}>
-            Clear deck
-          </PanelButton>
-        )}
-      </div>
 
-      {problems.length === 0 ? (
-        <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-gain">
-          <Icon name="done" className="h-4 w-4" />
-          Complete: {DECK_SIZE} cards
-        </p>
-      ) : (
-        <ul className="mt-3 text-sm font-semibold">
-          {problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      )}
-      {rule && <p className="mt-2 text-sm text-muted">This leader&apos;s decks {rule}. Check this yourself.</p>}
+        <div className="flex min-h-14 items-start gap-1 pl-[5.25rem] pt-1.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-0.5">
+              <h2 className="min-w-0 text-lg font-black leading-tight [overflow-wrap:anywhere]">
+                <button
+                  type="button"
+                  onClick={() => onDialog("rename")}
+                  className="cursor-text rounded-sm text-left hover:underline hover:decoration-faint hover:underline-offset-4"
+                >
+                  {deck.name}
+                </button>
+              </h2>
+              <button
+                type="button"
+                onClick={() => onDialog("rename")}
+                aria-label={`Rename ${deck.name}`}
+                title="Rename"
+                className="btn btn-bare btn-icon -my-1 min-h-8! w-8! shrink-0 text-muted hover:text-text"
+              >
+                <Icon name="edit" className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {leader ? (
+              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                <DeckColors card={leader} />
+                <span className="truncate">
+                  {leaderName(shownLeader!)} · {leader.cardNumber} ·{" "}
+                  <span className={ownsLeader ? "text-gain" : ""}>{ownsLeader ? "Owned" : "Not owned"}</span>
+                </span>
+              </p>
+            ) : (
+              <p className="mt-0.5 text-xs text-muted">Pick a leader to start.</p>
+            )}
+            {leader && (
+              <SharedLabel count={1} uses={otherUses.get(deck.leader)} owned={owned.get(deck.leader) ?? 0} />
+            )}
+          </div>
+          {leader && (
+            <button
+              type="button"
+              onClick={() => onOpen(leader)}
+              aria-label={`${leader.name} card details and versions`}
+              title="Card details and versions"
+              className="btn btn-bare btn-icon -mr-1 min-h-8! w-8! shrink-0 text-muted hover:text-text"
+            >
+              <Icon name="info" className="h-4 w-4" />
+            </button>
+          )}
+        </div>
 
-      {rows.length === 0 && donSection}
+        <dl className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line text-center">
+          <Stat label="Cards" value={total} of={DECK_SIZE} tone={total === DECK_SIZE ? "good" : total > DECK_SIZE ? "bad" : undefined} />
+          <Stat label="Owned" value={have} of={total} tone={total > 0 && have === total ? "good" : undefined} />
+          <Stat label="DON!!" value={donCount} of={DON_SIZE} tone={donCount === DON_SIZE ? "good" : donCount > DON_SIZE ? "bad" : undefined} />
+        </dl>
+        <DeckMeter total={total} owned={have} className="mt-2" />
 
-      {rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">Add cards with the + buttons.</p>
-      ) : (
-        <>
-          <CostCurve rows={rows} />
-          <ul className="mt-3 divide-y divide-line border-y border-line">
-            {rows.map((r) => (
-              <DeckCardRow
-                key={r.card.cardNumber}
-                row={r}
-                uses={otherUses.get(r.card.cardNumber)}
-                totalOwned={owned.get(r.card.cardNumber) ?? 0}
-                onCount={onCount}
-                onOpen={onOpen}
-              />
+        {problems.length === 0 ? (
+          <p className="mt-2.5 flex items-center gap-1.5 text-sm font-semibold text-gain">
+            <Icon name="done" className="h-4 w-4" />
+            Ready to play
+          </p>
+        ) : (
+          <ul className="mt-2.5 space-y-0.5 text-sm">
+            {problems.map((p) => (
+              <li key={p} className="flex items-start gap-1.5">
+                <span aria-hidden="true" className="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong" />
+                {p}
+              </li>
             ))}
           </ul>
-          {donSection}
-          <DeckActions leader={leader} rows={rows} don={don} ownsLeader={ownsLeader} />
-        </>
-      )}
+        )}
+        {rule && (
+          <p className="mt-2 rounded-md bg-raised px-2.5 py-2 text-xs text-muted">
+            This leader&apos;s decks {rule}. Check this yourself.
+          </p>
+        )}
+
+        <div role="group" aria-label="Change this deck" className="mt-3 grid auto-cols-fr grid-flow-col gap-1.5">
+          {rows.length > 0 && (
+            <ToolButton icon="eye" onClick={() => onDialog("preview")}>
+              Preview
+            </ToolButton>
+          )}
+          <ToolButton icon="plus" onClick={() => onDialog("import")}>
+            Import list
+          </ToolButton>
+          {rows.length > 0 && <CopyList deck={deck} rows={rows} />}
+          {rows.length > 0 && (
+            <ToolButton icon="close" danger onClick={() => onDialog("clear")}>
+              Clear
+            </ToolButton>
+          )}
+        </div>
+
+        {rows.length === 0 ? (
+          <>
+            {donSection}
+            <EmptyDeck hasLeader={!!leader} />
+          </>
+        ) : (
+          <>
+            <CostCurve rows={rows} />
+            <DeckCards rows={rows} otherUses={otherUses} owned={owned} onCount={onCount} onOpen={onOpen} />
+            {donSection}
+            <DeckActions leader={leader} rows={rows} don={don} ownsLeader={ownsLeader} />
+          </>
+        )}
+      </div>
     </section>
+  );
+}
+
+function Stat({ label, value, of, tone }: { label: string; value: number; of: number; tone?: "good" | "bad" }) {
+  return (
+    <div className="bg-surface px-1 py-1.5">
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</dt>
+      <dd className={`text-lg font-black leading-tight ${tone === "good" ? "text-gain" : tone === "bad" ? "text-loss" : ""}`}>
+        {of === 0 ? (
+          <span className="text-muted">–</span>
+        ) : (
+          <>
+            {value}
+            <span className="text-xs font-semibold text-muted">/{of}</span>
+          </>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+/** Before any cards are in: three empty card slots. */
+function EmptyDeck({ hasLeader }: { hasLeader: boolean }) {
+  return (
+    <div className="mt-4 flex flex-col items-center py-6 text-center">
+      <div aria-hidden="true" className="flex -space-x-5">
+        {[-8, 0, 8].map((turn) => (
+          <span
+            key={turn}
+            className="aspect-[5/7] w-12 rounded-md border border-dashed border-line-strong bg-raised"
+            style={{ transform: `rotate(${turn}deg) translateY(${Math.abs(turn) / 2}px)` }}
+          />
+        ))}
+      </div>
+      <p className="mt-4 text-sm font-semibold">No cards yet</p>
+      <p className="mt-1 max-w-56 text-sm text-muted">
+        {hasLeader ? "Add cards with the + buttons, or import a list." : "Pick a leader, then add cards."}
+      </p>
+    </div>
+  );
+}
+
+function ToolButton({
+  icon,
+  danger = false,
+  onClick,
+  children,
+}: {
+  icon: IconName;
+  danger?: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`btn btn-quiet h-auto! min-h-0! flex-col gap-1! rounded-md! px-1! py-2 text-[11px]! leading-none ${
+        danger ? "text-loss!" : ""
+      }`}
+    >
+      <Icon name={icon} className="h-4 w-4" />
+      {children}
+    </button>
   );
 }
 
@@ -599,31 +686,169 @@ function DeckCardRow({
   );
 }
 
-/** How many cards the deck has at each cost. */
+const costOf = (card: CatalogCard) => Math.min(10, Number(card.cost) || 0);
+
+/** How many cards the deck has at each cost, its average cost and its counters. */
 function CostCurve({ rows }: { rows: DeckRow[] }) {
   const counts = Array.from({ length: 11 }, () => 0);
-  for (const r of rows) counts[Math.min(10, Number(r.card.cost) || 0)] += r.count;
+  let costs = 0;
+  let total = 0;
+  const counters = { 1000: 0, 2000: 0 };
+  for (const r of rows) {
+    counts[costOf(r.card)] += r.count;
+    costs += costOf(r.card) * r.count;
+    total += r.count;
+    if (r.card.counter === 1000 || r.card.counter === 2000) counters[r.card.counter] += r.count;
+  }
   const highest = Math.max(...counts);
   return (
-    <div className="mt-3">
-      <h3 className="text-xs text-muted">Cards by cost</h3>
-      <ol className="mt-1 flex gap-0.5 text-center text-xs">
+    <section aria-labelledby="deck-curve" className="mt-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 id="deck-curve" className="text-xs font-semibold uppercase tracking-wide text-muted">
+          Cost curve
+        </h3>
+        <p className="flex gap-3 text-xs text-muted">
+          <span>
+            Avg <span className="font-bold text-text">{(costs / total).toFixed(1)}</span>
+          </span>
+          <span title="Cards with a +1000 counter">
+            +1k <span className="font-bold text-text">{counters[1000]}</span>
+          </span>
+          <span title="Cards with a +2000 counter">
+            +2k <span className="font-bold text-text">{counters[2000]}</span>
+          </span>
+        </p>
+      </div>
+      <ol className="mt-2 flex gap-1 text-center text-xs">
         {counts.map((n, cost) => (
-          <li key={cost} className="flex-1" title={`Cost ${cost}: ${n}`}>
+          <li key={cost} className="flex-1" title={`Cost ${cost}${cost === 10 ? "+" : ""}: ${n}`}>
             <span className="sr-only">
               Cost {cost}: {n}
             </span>
             <span aria-hidden="true" className="flex h-16 flex-col justify-end">
-              {n > 0 && <span className="font-semibold">{n}</span>}
-              <span className="rounded-t bg-faint" style={{ height: `${(n / highest) * 70}%` }} />
+              {n > 0 && <span className="mb-0.5 text-[11px] font-bold">{n}</span>}
+              <span
+                className={`rounded-t-sm transition-[height] duration-300 ease-out ${n > 0 ? "bg-accent" : "bg-raised"}`}
+                style={{ height: n > 0 ? `${(n / highest) * 72}%` : "2px" }}
+              />
             </span>
-            <span aria-hidden="true" className="block border-t border-line pt-0.5 text-muted">
+            <span aria-hidden="true" className="block pt-1 text-[11px] text-muted">
               {cost}
+              {cost === 10 && "+"}
             </span>
           </li>
         ))}
       </ol>
-    </div>
+    </section>
+  );
+}
+
+/** The deck's cards, as rows grouped by cost or as pictures. */
+function DeckCards({
+  rows,
+  otherUses,
+  owned,
+  onCount,
+  onOpen,
+}: {
+  rows: DeckRow[];
+  otherUses: Map<string, DeckUse[]>;
+  owned: Map<string, number>;
+  onCount: (cardNumber: string, count: number) => void;
+  onOpen: (card: CatalogCard) => void;
+}) {
+  const [layout, setLayout] = useState<"list" | "cards">("list");
+  const groups = useMemo(() => {
+    const byCost = new Map<number, DeckRow[]>();
+    for (const r of rows) byCost.set(costOf(r.card), [...(byCost.get(costOf(r.card)) ?? []), r]);
+    return [...byCost];
+  }, [rows]);
+
+  return (
+    <section aria-labelledby="deck-cards" className="mt-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="deck-cards" className="text-xs font-semibold uppercase tracking-wide text-muted">
+          {rows.length} different cards
+        </h3>
+        <div role="group" aria-label="Show cards as" className="flex rounded-full border border-line bg-ink p-0.5">
+          {(["list", "cards"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={layout === value}
+              onClick={() => setLayout(value)}
+              className={`press flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold touch:h-9 ${
+                layout === value ? "bg-hover text-text" : "text-muted hover:text-text"
+              }`}
+            >
+              <Icon name={value === "list" ? "list" : "catalog"} className="h-3.5 w-3.5" />
+              {value === "list" ? "List" : "Cards"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {layout === "list" ? (
+        <div className="mt-1">
+          {groups.map(([cost, group]) => (
+            <div key={cost}>
+              <h4 className="mt-2 flex items-center gap-2 text-[11px] font-semibold text-muted">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-raised text-text">
+                  {cost}
+                  {cost === 10 && "+"}
+                </span>
+                <span className="sr-only">Cost {cost},</span>
+                {group.reduce((sum, r) => sum + r.count, 0)} cards
+                <span aria-hidden="true" className="h-px flex-1 bg-line" />
+              </h4>
+              <ul className="divide-y divide-line">
+                {group.map((r) => (
+                  <DeckCardRow
+                    key={r.card.cardNumber}
+                    row={r}
+                    uses={otherUses.get(r.card.cardNumber)}
+                    totalOwned={owned.get(r.card.cardNumber) ?? 0}
+                    onCount={onCount}
+                    onOpen={onOpen}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ul className="mt-2 grid grid-cols-4 gap-1.5">
+          {rows.map(({ card, version, count, owned: have }) => (
+            <li key={card.cardNumber}>
+              <button
+                type="button"
+                onClick={() => onOpen(card)}
+                title={version.name}
+                className="press relative block w-full rounded-md"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={version.imageUrl}
+                  alt={version.name}
+                  loading="lazy"
+                  className="aspect-[5/7] w-full rounded-md bg-raised object-cover"
+                />
+                <span className="absolute bottom-1 right-1 rounded-full bg-ink/90 px-1.5 text-sm font-black leading-snug text-text">
+                  ×{count}
+                </span>
+                {have < count && (
+                  <span
+                    title={`Own ${have} of ${count}`}
+                    className="absolute bottom-1 left-1 rounded-full bg-ink/90 px-1.5 text-[10px] font-bold leading-5 text-muted"
+                  >
+                    {have}/{count}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -647,9 +872,9 @@ function CopyList({ deck, rows }: { deck: Deck; rows: DeckRow[] }) {
   }
 
   return (
-    <PanelButton icon={copied ? "check" : "copy"} onClick={copy}>
+    <ToolButton icon={copied ? "check" : "copy"} onClick={copy}>
       {copied ? "Copied" : "Copy list"}
-    </PanelButton>
+    </ToolButton>
   );
 }
 

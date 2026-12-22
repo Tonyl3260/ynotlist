@@ -168,7 +168,17 @@ const PoolTile = memo(function PoolTile({
 }) {
   return (
     <article className={`tile [--tile-text:7rem] touch:[--tile-text:8rem] ${count > 0 ? "border-text!" : ""}`}>
-      <CardArt src={card.imageUrl} />
+      <div className="relative">
+        <CardArt src={card.imageUrl} />
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1.5 right-1.5 animate-pop-in rounded-full bg-text px-2 text-sm font-black leading-6 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.5)]"
+          >
+            ×{count}
+          </span>
+        )}
+      </div>
       <div className="mt-2 flex flex-1 flex-col">
         <button
           type="button"

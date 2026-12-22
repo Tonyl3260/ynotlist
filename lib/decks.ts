@@ -4,6 +4,7 @@ import {
   deleteField,
   doc,
   FieldPath,
+  increment,
   onSnapshot,
   orderBy,
   query,
@@ -47,6 +48,9 @@ export interface Deck {
   createdAt: number;
   /** Its place in the user's own order. Absent until they rearrange their decks after making it. */
   position?: number;
+  /** Opening hands kept and sent back on the Mulligan tab. */
+  keeps: number;
+  mulligans: number;
 }
 
 export type DeckSort = "custom" | "newest" | "oldest" | "name" | "set";
@@ -261,10 +265,18 @@ export function subscribeToDecks(
         snapshot.docs.map((d) => {
           // A new deck has no time from the server yet, so it's estimated.
           const data = d.data({ serverTimestamps: "estimate" });
-          const { name, leader, cards, versions = {}, don = {}, position } = data as Omit<Deck, "versions" | "don"> &
-            Partial<Deck>;
+          const {
+            name,
+            leader,
+            cards,
+            versions = {},
+            don = {},
+            position,
+            keeps = 0,
+            mulligans = 0,
+          } = data as Omit<Deck, "versions" | "don" | "keeps" | "mulligans"> & Partial<Deck>;
           const createdAt = (data.createdAt as Timestamp).toMillis();
-          return { id: d.id, name, leader, cards, versions, don, createdAt, position };
+          return { id: d.id, name, leader, cards, versions, don, createdAt, position, keeps, mulligans };
         })
       ),
     onError
@@ -299,6 +311,23 @@ export const setDeckLeader = (uid: string, id: string, leader: string) => update
 /** Replaces every card in the deck, but not its DON!! cards. */
 export const setDeckCards = (uid: string, id: string, leader: string, cards: Deck["cards"]) =>
   updateDoc(deckDoc(uid, id), { leader, cards });
+
+/** Counts one Keep or Mulligan choice on the Mulligan tab. */
+export const recordOpeningHand = (uid: string, id: string, choice: "keep" | "mulligan") =>
+  updateDoc(deckDoc(uid, id), choice === "keep" ? { keeps: increment(1) } : { mulligans: increment(1) });
+
+/**
+ * The exact chance that `seen` cards from a shuffled deck of `size` include at least one of `hits` cards
+ * (the hypergeometric distribution).
+ */
+export function chanceOfAtLeastOne(size: number, hits: number, seen: number): number {
+  if (hits <= 0 || seen <= 0) return 0;
+  if (seen > size - hits) return 1;
+  // The chance of none: every card seen is one of the others.
+  let none = 1;
+  for (let i = 0; i < seen; i++) none *= (size - hits - i) / (size - i);
+  return 1 - none;
+}
 
 /** Changes only this card, so edits from another device aren't overwritten. */
 export const setDeckCopies = (uid: string, id: string, cardNumber: string, count: number) =>
