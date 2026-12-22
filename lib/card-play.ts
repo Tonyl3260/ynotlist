@@ -6,6 +6,10 @@ interface CardPlay {
   types: Record<string, string>;
   /** Leader card number -> its Life. */
   life: Record<string, number>;
+  /** Card number -> its types, for the cards whose subTypes don't split cleanly on " / ". */
+  subtypes: Record<string, string[]>;
+  /** Cards whose [Trigger] is "Activate this card's [Main] effect." */
+  triggerMain: string[];
 }
 
 export type PlayKind = "character" | "event" | "stage";
@@ -35,5 +39,13 @@ export function playKindOf(play: CardPlay, card: CatalogCard): PlayKind {
 
 /** A leader's Life, or null when the data doesn't have it. */
 export const lifeOf = (play: CardPlay, leaderNumber: string): number | null => play.life[leaderNumber] ?? null;
+
+/** A card's types, exactly as the card data names them: "Former Baroque Works", "Cross Guild". */
+export const typesOf = (play: CardPlay, card: CatalogCard): string[] =>
+  play.subtypes[card.cardNumber] ??
+  (card.subTypes ?? "")
+    .split(" / ")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 export type { CardPlay };

@@ -4,6 +4,7 @@
  * ones, or a sentence saying why it can't be done.
  */
 
+import { effectsFor, TIMING_LABELS, whyNot, type LookAtTop, type Timing } from "./card-effects";
 import { playKindOf, type CardPlay } from "./card-play";
 import { getCardVersions } from "./catalog";
 
@@ -47,10 +48,18 @@ export interface GameState {
   donDeck: number;
   donActive: number;
   donRested: number;
+  /** An effect or a Trigger waiting on the player. Nothing else can be done until it's settled. */
+  pending: Pending | null;
   /** What happened, the newest last. */
   log: string[];
   nextId: number;
 }
+
+export type Pending =
+  /** Cards taken off the top of the deck by a "look at the top X" effect, top first. */
+  | { kind: "look"; source: string; timing: Timing; effect: LookAtTop; cards: string[] }
+  /** A card taken from Life that has a Trigger: use it, or add the card to the hand. */
+  | { kind: "trigger"; card: GameCard };
 
 export type BoardAction = "rest" | "untap" | "trash" | "hand" | "don";
 
@@ -105,6 +114,7 @@ export function newGame(cards: Record<string, number>, leader: string, order: Tu
     donDeck: DON_DECK_SIZE,
     donActive: 0,
     donRested: 0,
+    pending: null,
     log: [],
     nextId: 1,
   };
@@ -165,36 +175,122 @@ function startTurn(s: GameState, turn: number): GameState {
   return s;
 }
 
+/** Why nothing else can be done yet, or null. */
+function waiting(state: GameState): string | null {
+  if (state.turn === 0) return "Keep or mulligan the hand first.";
+  if (state.pending?.kind === "look") return `Finish ${cardName(state.pending.source)}'s effect first.`;
+  if (state.pending?.kind === "trigger") return `Choose what to do with ${cardName(state.pending.card.number)}'s Trigger first.`;
+  return null;
+}
+
 export function nextTurn(state: GameState): Result {
-  if (state.turn === 0) return "Keep or mulligan the hand first.";
-  return startTurn(structuredClone(state), state.turn + 1);
+  return waiting(state) ?? startTurn(structuredClone(state), state.turn + 1);
 }
 
-/** Draws 1 outside the draw step, for card effects. */
-export function drawCard(state: GameState): Result {
-  if (state.deck.length === 0) return "The deck is empty.";
-  const s = structuredClone(state);
-  const drawn = take(s, 1);
-  s.hand.push(...drawn);
-  s.log.push(`Drew ${names(drawn)}.`);
-  return s;
-}
-
-/** The top Life card goes to the hand. */
-export function takeDamage(state: GameState): Result {
-  if (state.turn === 0) return "Keep or mulligan the hand first.";
+/** The top Life card goes to the hand, or waits for a choice if it has a Trigger. */
+export function takeDamage(state: GameState, play: CardPlay): Result {
+  const busy = waiting(state);
+  if (busy) return busy;
   if (state.life.length === 0) return "No Life left. Taking damage now would lose the game.";
   const s = structuredClone(state);
   const [card, ...rest] = s.life;
   s.life = rest;
-  s.hand.push(card);
-  s.log.push(`Took damage: ${cardName(card.number)} went from Life to hand. ${rest.length} Life left.`);
+  if (effectsFor(play, card.number, "trigger").length > 0) {
+    s.pending = { kind: "trigger", card };
+    s.log.push(`Took damage: revealed ${cardName(card.number)} from Life. It has a Trigger. ${rest.length} Life left.`);
+  } else {
+    s.hand.push(card);
+    s.log.push(`Took damage: ${cardName(card.number)} went from Life to hand. ${rest.length} Life left.`);
+  }
   return s;
 }
 
-/** Plays a card from the hand, resting DON!! for its cost. */
+/** Uses the Trigger of the card taken from Life, or adds it to the hand instead. */
+export function resolveTrigger(state: GameState, play: CardPlay, use: boolean): Result {
+  if (state.pending?.kind !== "trigger") return "There's no Trigger waiting.";
+  const s = structuredClone(state);
+  const { card } = state.pending;
+  const name = cardName(card.number);
+  s.pending = null;
+  const effect = effectsFor(play, card.number, "trigger")[0];
+  if (!use || !effect) {
+    s.hand.push(card);
+    s.log.push(`Added ${name} to hand without using its Trigger.`);
+    return s;
+  }
+  // An Event is done once its Trigger is used. Anything else goes to the hand.
+  const info = deckCard(card.number);
+  const toTrash = !info || playKindOf(play, info) === "event";
+  (toTrash ? s.trash : s.hand).push(card);
+  s.log.push(`Used ${name}'s Trigger${toTrash ? ". It went to the trash" : ""}.`);
+  startEffect(s, card.number, "trigger", effect);
+  return s;
+}
+
+/** Runs an effect. A "look at the top X" one waits for the player's picks. */
+function startEffect(s: GameState, source: string, timing: Timing, effect: LookAtTop) {
+  const label = `${cardName(source)} [${TIMING_LABELS[timing]}]`;
+  const count = Math.min(effect.lookCount, s.deck.length);
+  if (count === 0) {
+    s.log.push(`${label}: the deck is empty, so there's nothing to look at.`);
+    return;
+  }
+  const cards = s.deck.slice(0, count);
+  s.deck = s.deck.slice(count);
+  s.pending = { kind: "look", source, timing, effect, cards };
+  const short = count < effect.lookCount ? ` (only ${count} left)` : "";
+  s.log.push(`${label}: looked at the top ${count}${short}: ${cards.map(cardName).join(", ")}.`);
+}
+
+/**
+ * Settles a "look at the top X" effect. `picks` and `order` are places in the looked-at cards: the picks go
+ * to the hand, and the rest go where the effect says in `order`. For the bottom, the first in `order` goes
+ * to the very bottom; for the top, the first goes on the very top.
+ */
+export function resolveLook(state: GameState, play: CardPlay, picks: number[], order: number[]): Result {
+  const pending = state.pending;
+  if (pending?.kind !== "look") return "There's no effect waiting.";
+  const { effect, cards } = pending;
+  if (new Set(picks).size !== picks.length || picks.some((i) => !(i in cards))) return "Those picks don't match the cards.";
+  if (picks.length > effect.maxPicks) return `Pick up to ${effect.maxPicks}.`;
+  for (const i of picks) {
+    const reason = whyNot(play, effect.filter, deckCard(cards[i]));
+    if (reason) return `${cardName(cards[i])} can't be picked: ${reason}.`;
+  }
+  const rest = cards.map((_, i) => i).filter((i) => !picks.includes(i));
+  if (order.length !== rest.length || [...order].sort((a, b) => a - b).join() !== rest.join()) {
+    return "Put every card that isn't picked in order.";
+  }
+
+  const s = structuredClone(state);
+  s.pending = null;
+  const picked = picks.map((i, n) => ({ id: s.nextId + n, number: cards[i], rested: false, don: 0 }));
+  s.nextId += picked.length;
+  s.hand.push(...picked);
+  const placed = order.map((i) => cards[i]);
+  const parts = [picked.length ? `added ${names(picked)} to hand` : "picked nothing"];
+  if (placed.length > 0) {
+    if (effect.rest === "bottom") {
+      s.deck = [...s.deck, ...[...placed].reverse()];
+      parts.push(`put ${placed.length} on the bottom: ${placed.map(cardName).join(", ")}${placed.length > 1 ? ", the first at the very bottom" : ""}`);
+    } else if (effect.rest === "top") {
+      s.deck = [...placed, ...s.deck];
+      parts.push(`put ${placed.length} on top: ${placed.map(cardName).join(", ")}${placed.length > 1 ? ", the first on the very top" : ""}`);
+    } else {
+      s.trash.push(...placed.map((number, n) => ({ id: s.nextId + n, number, rested: false, don: 0 })));
+      s.nextId += placed.length;
+      parts.push(`trashed ${placed.map(cardName).join(", ")}`);
+    }
+  }
+  const text = parts.join("; ");
+  s.log.push(`${cardName(pending.source)}: ${text[0].toUpperCase()}${text.slice(1)}.`);
+  return s;
+}
+
+/** Plays a card from the hand, resting DON!! for its cost. Its On Play or Main effect runs next. */
 export function playCard(state: GameState, id: number, play: CardPlay): Result {
-  if (state.turn === 0) return "Keep or mulligan the hand first.";
+  const busy = waiting(state);
+  if (busy) return busy;
   const index = state.hand.findIndex((c) => c.id === id);
   const card = state.hand[index];
   const info = card && deckCard(card.number);
@@ -230,6 +326,8 @@ export function playCard(state: GameState, id: number, play: CardPlay): Result {
     s.trash.push(played);
     s.log.push(`Used the Event ${name}${paid}. It went to the trash.`);
   }
+  const effect = effectsFor(play, card.number, kind === "event" ? "main" : "onPlay")[0];
+  if (effect && kind !== "stage") startEffect(s, card.number, kind === "event" ? "main" : "onPlay", effect);
   return s;
 }
 
@@ -262,6 +360,8 @@ export function actionsFor(state: GameState, id: number): BoardAction[] {
 }
 
 export function actOn(state: GameState, id: number, action: BoardAction): Result {
+  const busy = waiting(state);
+  if (busy) return busy;
   const s = structuredClone(state);
   const found = locate(s, id);
   if (!found) return "That card isn't in play.";

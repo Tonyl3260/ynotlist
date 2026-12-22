@@ -25,13 +25,14 @@ import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
 import { PillTabs } from "../ui/PillTabs";
 import { Select } from "../ui/Select";
+import { LookPanel, TriggerPanel } from "./EffectPanels";
 import { SoloBoard } from "./SoloBoard";
 
 /** How many turns ahead the draw odds look. */
 const LOOKAHEAD = [1, 2, 3];
 /** Used when the card data has no Life for a leader, or couldn't load. */
 const DEFAULT_LIFE = 5;
-const NO_PLAY_DATA: CardPlay = { types: {}, life: {} };
+const NO_PLAY_DATA: CardPlay = { types: {}, life: {}, subtypes: {}, triggerMain: [] };
 
 const costOf = (card: CatalogCard | null) => Math.min(10, Number(card?.cost) || 0);
 const percent = (chance: number) => `${chance >= 0.995 && chance < 1 ? ">99" : Math.round(chance * 100)}%`;
@@ -240,11 +241,29 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
                 canUndo={current.history.length > 1}
                 onRevealLife={() => setRevealLife((r) => !r)}
                 onNextTurn={() => apply(solo.nextTurn(game))}
-                onDamage={() => apply(solo.takeDamage(game))}
-                onDraw={() => apply(solo.drawCard(game))}
+                onDamage={() => apply(solo.takeDamage(game, play ?? NO_PLAY_DATA))}
                 onUndo={undo}
               />
               <Problem text={problem} />
+              {game.pending?.kind === "look" && (
+                <LookPanel
+                  // A new panel for each effect, so its picks start empty.
+                  key={current.history.length}
+                  deck={deck}
+                  look={game.pending}
+                  play={play ?? NO_PLAY_DATA}
+                  onEnlarge={setEnlarged}
+                  onDone={(picks, order) => apply(solo.resolveLook(game, play ?? NO_PLAY_DATA, picks, order))}
+                />
+              )}
+              {game.pending?.kind === "trigger" && (
+                <TriggerPanel
+                  deck={deck}
+                  card={game.pending.card}
+                  onEnlarge={setEnlarged}
+                  onChoose={(use) => apply(solo.resolveTrigger(game, play ?? NO_PLAY_DATA, use))}
+                />
+              )}
               <SoloBoard
                 deck={deck}
                 game={game}
@@ -379,7 +398,6 @@ function GameBar({
   onRevealLife,
   onNextTurn,
   onDamage,
-  onDraw,
   onUndo,
 }: {
   game: GameState;
@@ -388,7 +406,6 @@ function GameBar({
   onRevealLife: () => void;
   onNextTurn: () => void;
   onDamage: () => void;
-  onDraw: () => void;
   onUndo: () => void;
 }) {
   return (
@@ -409,16 +426,6 @@ function GameBar({
       >
         Take damage
         <span className="text-xs text-muted">{game.life.length} Life</span>
-      </button>
-      <button
-        type="button"
-        onClick={onDraw}
-        disabled={game.deck.length === 0}
-        title="Draw 1 card, for a card's effect"
-        className="btn btn-quiet"
-      >
-        <Icon name="plus" className="h-4 w-4" />
-        Draw 1
       </button>
       <div className="flex gap-2 sm:ml-auto">
         <button

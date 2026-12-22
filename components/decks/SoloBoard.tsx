@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { deckCard, deckVersion, type Deck } from "@/lib/decks";
 import { actionsFor, MAX_CHARACTERS, type BoardAction, type GameCard, type GameState } from "@/lib/solo";
 import type { CatalogCard } from "@/lib/types";
@@ -17,6 +25,21 @@ const ACTION_LABELS: Record<BoardAction, string> = {
 
 /** How long a press has to last to open the card menu on a touch screen. */
 const LONG_PRESS_MS = 450;
+const DRAG_TYPE = "application/x-solo-card";
+
+/**
+ * The playmat, laid out like a real one:
+ *
+ *   Life | Character area        (wide)
+ *   Life |      Leader  Stage  | Deck
+ *   DON!!| Cost area   (wide)   | Trash
+ *
+ * with the hand below it. --card is the width of a card on the mat, so every zone scales with the screen.
+ */
+const MAT_AREAS: CSSProperties = {
+  gridTemplateAreas: `"life chars chars" "life front deck" "don cost trash"`,
+  gridTemplateColumns: "var(--card) minmax(0, 1fr) var(--card)",
+};
 
 interface Menu {
   id: number;
@@ -25,9 +48,8 @@ interface Menu {
 }
 
 /**
- * The solo game's table: leader, Stage, Life, deck and trash on top, the Character area, the DON!! area, and
- * the hand. Clicking a card in hand plays it; dragging it onto the table does too. Right-clicking or
- * long-pressing any card opens its menu, and clicking a card in play opens it as well.
+ * The solo game's playmat and hand. Clicking a card in hand plays it, and so does dragging it onto the mat.
+ * Clicking a card in play, right-clicking or long-pressing any card opens its menu.
  */
 export function SoloBoard({
   deck,
@@ -44,177 +66,213 @@ export function SoloBoard({
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [viewing, setViewing] = useState<CatalogCard | null>(null);
-  const [trashOpen, setTrashOpen] = useState(false);
+  const [showing, setShowing] = useState<"trash" | "life" | null>(null);
   const [dropping, setDropping] = useState(false);
   const versionOf = (number: string) => deckVersion(deck, number) ?? deckCard(number);
+  const nameOf = (number: string) => versionOf(number)?.name ?? number;
   const openMenu = (id: number, x: number, y: number) => setMenu({ id, x, y });
   const menuCard = menu && findCard(game, menu.id);
 
   const press = useLongPress(openMenu);
-  const cardProps = (card: GameCard, onClick: (e: React.MouseEvent) => void) => ({
-    onClick: (e: React.MouseEvent) => {
+  const cardProps = (card: GameCard, onClick: (e: ReactMouseEvent) => void) => ({
+    onClick: (e: ReactMouseEvent) => {
       if (press.fired()) return;
       onClick(e);
     },
-    onContextMenu: (e: React.MouseEvent) => {
+    onContextMenu: (e: ReactMouseEvent) => {
       e.preventDefault();
       openMenu(card.id, e.clientX, e.clientY);
     },
     ...press.handlers(card.id),
   });
   /** A plain click on a card in play opens its menu beside it. */
-  const openBeside = (card: GameCard) => (e: React.MouseEvent) => {
+  const openBeside = (card: GameCard) => (e: ReactMouseEvent) => {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openMenu(card.id, box.right + 4, box.top);
   };
+  const inPlay = (card: GameCard, className = "w-(--card)") => (
+    <BoardCard
+      card={card}
+      image={versionOf(card.number)?.imageUrl}
+      name={nameOf(card.number)}
+      className={className}
+      {...cardProps(card, openBeside(card))}
+    />
+  );
+  const attached = [game.leader, ...game.characters].reduce((sum, c) => sum + c.don, 0);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div
         onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes("application/x-solo-card")) return;
-        e.preventDefault();
-        setDropping(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
-      }}
-      onDrop={(e) => {
-        const id = Number(e.dataTransfer.getData("application/x-solo-card"));
-        setDropping(false);
-        if (id) onPlay(id);
-      }}
-        className={`space-y-2 rounded-xl border p-2 transition-colors duration-150 sm:p-3 ${
+          if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+          e.preventDefault();
+          setDropping(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+        }}
+        onDrop={(e) => {
+          const id = Number(e.dataTransfer.getData(DRAG_TYPE));
+          setDropping(false);
+          if (id) onPlay(id);
+        }}
+        style={MAT_AREAS}
+        className={`grid gap-1.5 rounded-xl border p-1.5 transition-colors duration-150 [--card:3.1rem] sm:gap-2 sm:p-2.5 sm:[--card:4.5rem] xl:[--card:5.25rem] ${
           dropping ? "border-accent bg-accent/5" : "border-line bg-surface"
         }`}
       >
-        {/* Leader and Stage on the left; Life, deck and trash on the right. */}
-        <div className="flex flex-wrap items-start gap-2 sm:gap-3">
-          <Zone label="Leader">
-            <BoardCard
-              card={game.leader}
-              image={versionOf(game.leader.number)?.imageUrl}
-              name={versionOf(game.leader.number)?.name ?? game.leader.number}
-              className="w-16 sm:w-20"
-              {...cardProps(game.leader, openBeside(game.leader))}
-            />
-          </Zone>
-          <Zone label="Stage">
-            {game.stage ? (
-              <BoardCard
-                card={game.stage}
-                image={versionOf(game.stage.number)?.imageUrl}
-                name={versionOf(game.stage.number)?.name ?? game.stage.number}
-                className="w-16 sm:w-20"
-                {...cardProps(game.stage, openBeside(game.stage))}
-              />
+        {/* Life: face down in a column, the top card at the bottom of it, whole. */}
+        <div style={{ gridArea: "life" }} className="flex flex-col items-center gap-1">
+          <ZoneLabel>Life {game.life.length}</ZoneLabel>
+          <button
+            type="button"
+            disabled={!revealLife || game.life.length === 0}
+            onClick={() => setShowing("life")}
+            aria-label={
+              revealLife ? `Life, ${game.life.length} cards face up. Show them` : `Life, ${game.life.length} cards face down`
+            }
+            className="flex w-full flex-col items-center disabled:cursor-default"
+          >
+            {game.life.length === 0 ? (
+              <EmptySlot />
             ) : (
-              <EmptySlot className="w-16 sm:w-20" />
+              [...game.life].reverse().map((card, i) => (
+                <div
+                  key={card.id}
+                  className={`w-full ${i > 0 ? "-mt-[calc(var(--card)*1.12)]" : ""}`}
+                  style={{ zIndex: i }}
+                >
+                  {revealLife ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={versionOf(card.number)?.imageUrl}
+                      alt=""
+                      className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-md"
+                    />
+                  ) : (
+                    <CardBack />
+                  )}
+                </div>
+              ))
             )}
-          </Zone>
-          <div className="ml-auto flex flex-wrap items-start gap-2 sm:gap-3">
-            <Zone label={`Life · ${game.life.length} left`}>
-              <div className="flex items-start">
-                {game.life.length === 0 ? (
-                  <EmptySlot className="w-16 sm:w-20" />
-                ) : (
-                  game.life.map((card, i) => (
-                    <div
-                      key={card.id}
-                      className={`w-12 shrink-0 sm:w-14 ${i > 0 ? "-ml-8 sm:-ml-9" : ""}`}
-                      style={{ zIndex: game.life.length - i }}
-                    >
-                      {revealLife ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={versionOf(card.number)?.imageUrl}
-                          alt={`Life ${i + 1}: ${versionOf(card.number)?.name ?? card.number}`}
-                          title={versionOf(card.number)?.name}
-                          className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-md"
-                        />
-                      ) : (
-                        <CardBack label={i === 0 ? "Life" : ""} />
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </Zone>
-            <Zone label="Deck">
-              <div className="relative w-16 sm:w-20">
-                <CardBack label="" />
-                <span className="absolute inset-0 flex items-center justify-center text-xl font-black text-text">
-                  {game.deck.length}
-                </span>
-              </div>
-            </Zone>
-            <Zone label={`Trash · ${game.trash.length}`}>
-              <button
-                type="button"
-                onClick={() => setTrashOpen(true)}
-                disabled={game.trash.length === 0}
-                aria-label={`Trash, ${game.trash.length} cards. Show them`}
-                className="block w-16 rounded-md disabled:cursor-default sm:w-20"
-              >
-                {game.trash.length === 0 ? (
-                  <EmptySlot className="w-full" />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={versionOf(game.trash.at(-1)!.number)?.imageUrl}
-                    alt=""
-                    className="aspect-[5/7] w-full rounded-md bg-raised object-cover opacity-80 grayscale-[35%]"
-                  />
-                )}
-              </button>
-            </Zone>
-          </div>
+          </button>
         </div>
 
-        <Zone label={`Characters · ${game.characters.length}/${MAX_CHARACTERS}`}>
-          <ul className="grid grid-cols-5 gap-1.5 sm:gap-2">
+        <Zone area="chars" label="Character area" className="px-1 py-1.5 sm:p-2">
+          <ul className="relative grid grid-cols-5 gap-1 sm:gap-2" aria-label={`Characters, ${game.characters.length} of ${MAX_CHARACTERS}`}>
             {Array.from({ length: MAX_CHARACTERS }, (_, i) => {
               const card = game.characters[i];
               return (
-                <li key={card?.id ?? `empty-${i}`} className="flex aspect-square items-center justify-center">
-                  {card ? (
-                    <BoardCard
-                      card={card}
-                      image={versionOf(card.number)?.imageUrl}
-                      name={versionOf(card.number)?.name ?? card.number}
-                      className="w-[71%]"
-                      {...cardProps(card, openBeside(card))}
-                    />
-                  ) : (
-                    <EmptySlot className="w-[71%]" />
-                  )}
+                <li
+                  key={card?.id ?? `empty-${i}`}
+                  className="mx-auto flex aspect-square w-full max-w-[calc(var(--card)*1.42)] items-center justify-center"
+                >
+                  {card && inPlay(card, "w-[70%]")}
                 </li>
               );
             })}
           </ul>
         </Zone>
 
-        <DonArea game={game} />
+        {/* Leader and Stage sit together, by the deck. */}
+        <div style={{ gridArea: "front" }} className="flex items-end justify-end gap-1.5 sm:gap-2.5">
+          <div className="flex flex-col items-center gap-1">
+            <ZoneLabel>Leader</ZoneLabel>
+            <div className="flex aspect-square w-[calc(var(--card)*1.42)] items-center justify-center">
+              {inPlay(game.leader)}
+            </div>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <ZoneLabel>Stage</ZoneLabel>
+            <div className="flex aspect-square w-[calc(var(--card)*1.42)] items-center justify-center">
+              {game.stage ? inPlay(game.stage) : <EmptySlot label="Stage" />}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ gridArea: "deck" }} className="flex flex-col items-center justify-end gap-1">
+          <ZoneLabel>Deck</ZoneLabel>
+          <div className="relative w-full" aria-label={`Deck, ${game.deck.length} cards`} role="img">
+            <CardBack stacked={game.deck.length > 1} />
+            <span className="absolute inset-0 flex items-center justify-center text-lg font-black text-text sm:text-2xl">
+              {game.deck.length}
+            </span>
+          </div>
+        </div>
+
+        <div style={{ gridArea: "don" }} className="flex flex-col items-center justify-center gap-1">
+          <ZoneLabel>DON!! {game.donDeck}</ZoneLabel>
+          <div className="relative w-full" aria-label={`DON!! deck, ${game.donDeck} cards`} role="img">
+            {game.donDeck > 0 ? <DonCard big /> : <EmptySlot />}
+          </div>
+        </div>
+
+        <Zone area="cost" label="Cost area" className="flex items-center px-1.5 py-2 sm:px-3">
+          <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-1 sm:gap-1.5">
+            <ul aria-hidden="true" className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+              {Array.from({ length: game.donActive + game.donRested }, (_, i) => (
+                <li key={i} className="w-[calc(var(--card)*0.52)]">
+                  <DonCard rested={i >= game.donActive} />
+                </li>
+              ))}
+            </ul>
+            <p className="ml-auto text-[11px] leading-tight text-muted sm:text-xs">
+              <span className="font-bold text-text">{game.donActive}</span> active
+              <br />
+              <span className="font-bold text-text">{game.donRested}</span> rested
+              {attached > 0 && (
+                <>
+                  <br />
+                  <span className="font-bold text-text">{attached}</span> attached
+                </>
+              )}
+            </p>
+          </div>
+        </Zone>
+
+        <div style={{ gridArea: "trash" }} className="flex flex-col items-center justify-center gap-1">
+          <ZoneLabel>Trash {game.trash.length}</ZoneLabel>
+          <button
+            type="button"
+            onClick={() => setShowing("trash")}
+            disabled={game.trash.length === 0}
+            aria-label={`Trash, ${game.trash.length} cards. Show them`}
+            className="block w-full rounded-md disabled:cursor-default"
+          >
+            {game.trash.length === 0 ? (
+              <EmptySlot label="Trash" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={versionOf(game.trash.at(-1)!.number)?.imageUrl}
+                alt=""
+                className="aspect-[5/7] w-full rounded-md bg-raised object-cover opacity-85 grayscale-[35%]"
+              />
+            )}
+          </button>
+        </div>
       </div>
 
-      <Zone label={`Hand · ${game.hand.length}`}>
+      <section aria-label={`Hand, ${game.hand.length} cards`}>
+        <ZoneLabel>Hand {game.hand.length}</ZoneLabel>
         {game.hand.length === 0 ? (
           <p className="py-4 text-sm text-muted">No cards in hand.</p>
         ) : (
-          <ul className="flex gap-1 sm:gap-1.5">
+          <ul className="mt-1 flex gap-1 sm:gap-1.5">
             {game.hand.map((card) => {
               const version = versionOf(card.number);
               return (
-                <li key={card.id} className="drawn min-w-0 max-w-[5.5rem] flex-1">
+                <li key={card.id} className="drawn min-w-0 max-w-[6.5rem] flex-1">
                   <button
                     type="button"
-                    draggable={game.turn > 0}
+                    draggable
                     onDragStart={(e) => {
-                      e.dataTransfer.setData("application/x-solo-card", String(card.id));
+                      e.dataTransfer.setData(DRAG_TYPE, String(card.id));
                       e.dataTransfer.effectAllowed = "move";
                     }}
-                    aria-label={`Play ${version?.name ?? card.number}, cost ${deckCard(card.number)?.cost ?? 0}`}
-                    title={`${version?.name ?? card.number}: click or drag to play`}
+                    aria-label={`Play ${nameOf(card.number)}, cost ${deckCard(card.number)?.cost ?? 0}`}
+                    title={`${nameOf(card.number)}: click or drag to play`}
                     className="block w-full select-none rounded-md transition-transform duration-150 [-webkit-touch-callout:none] hover:-translate-y-1"
                     {...cardProps(card, () => onPlay(card.id))}
                   >
@@ -231,13 +289,13 @@ export function SoloBoard({
             })}
           </ul>
         )}
-      </Zone>
+      </section>
 
       {menu && menuCard && (
         <CardMenu
           x={menu.x}
           y={menu.y}
-          title={versionOf(menuCard.number)?.name ?? menuCard.number}
+          title={nameOf(menuCard.number)}
           actions={actionsFor(game, menu.id)}
           canAttach={game.donActive > 0}
           onPick={(action) => {
@@ -254,19 +312,32 @@ export function SoloBoard({
       {viewing && (
         <Modal title={viewing.name} width="sm:max-w-md" onClose={() => setViewing(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={viewing.imageUrl} alt={viewing.name} className="mx-auto aspect-[5/7] w-full max-w-sm rounded-xl bg-raised object-cover" />
+          <img
+            src={viewing.imageUrl}
+            alt={viewing.name}
+            className="mx-auto aspect-[5/7] w-full max-w-sm rounded-xl bg-raised object-cover"
+          />
         </Modal>
       )}
-      {trashOpen && (
-        <Modal title="Trash" description={`${game.trash.length} cards, the newest first`} width="sm:max-w-2xl" onClose={() => setTrashOpen(false)}>
-          <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-            {[...game.trash].reverse().map((card) => (
+      {showing && (
+        <Modal
+          title={showing === "trash" ? "Trash" : "Life"}
+          description={
+            showing === "trash"
+              ? `${game.trash.length} cards, the newest first`
+              : `${game.life.length} cards, the top first: the next one taken is on the left`
+          }
+          width="sm:max-w-2xl"
+          onClose={() => setShowing(null)}
+        >
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {(showing === "trash" ? [...game.trash].reverse() : game.life).map((card) => (
               <li key={card.id}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={versionOf(card.number)?.imageUrl}
-                  alt={versionOf(card.number)?.name ?? card.number}
-                  title={versionOf(card.number)?.name}
+                  alt={nameOf(card.number)}
+                  title={nameOf(card.number)}
                   className="aspect-[5/7] w-full rounded-md bg-raised object-cover"
                 />
               </li>
@@ -280,31 +351,83 @@ export function SoloBoard({
 
 function findCard(game: GameState, id: number): GameCard | null {
   return (
-    [game.leader, ...(game.stage ? [game.stage] : []), ...game.characters, ...game.hand].find((c) => c.id === id) ?? null
+    [game.leader, ...(game.stage ? [game.stage] : []), ...game.characters, ...game.hand].find((c) => c.id === id) ??
+    null
   );
 }
 
-function Zone({ label, children }: { label: string; children: ReactNode }) {
+function ZoneLabel({ children }: { children: ReactNode }) {
   return (
-    <section aria-label={label} className="min-w-0">
-      <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</h3>
+    <p className="text-center text-[10px] font-semibold uppercase tracking-wide text-muted sm:text-[11px]">{children}</p>
+  );
+}
+
+/** A wide zone of the mat with its name written large behind the cards, as on a playmat. */
+function Zone({
+  area,
+  label,
+  className,
+  children,
+}: {
+  area: string;
+  label: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={label}
+      style={{ gridArea: area }}
+      className={`relative min-w-0 overflow-hidden rounded-lg border border-line bg-raised/40 ${className}`}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center text-center text-base font-black uppercase tracking-[0.2em] text-text/[0.07] sm:text-3xl"
+      >
+        {label}
+      </span>
       {children}
     </section>
   );
 }
 
-function EmptySlot({ className }: { className: string }) {
-  return <div aria-hidden="true" className={`aspect-[5/7] rounded-md border border-dashed border-line ${className}`} />;
-}
-
-/** The back of a card, for Life and the deck. */
-function CardBack({ label }: { label: string }) {
+function EmptySlot({ label }: { label?: string }) {
   return (
     <div
       aria-hidden="true"
-      className="flex aspect-[5/7] w-full items-end justify-center rounded-md border border-line-strong/60 bg-raised bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.04)_6px_12px)] pb-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-md"
+      className="flex aspect-[5/7] w-(--card) items-center justify-center rounded-md border border-dashed border-line text-[9px] font-black uppercase tracking-widest text-text/15 sm:text-[11px]"
     >
       {label}
+    </div>
+  );
+}
+
+/** The back of a card, for Life and the deck. */
+function CardBack({ stacked = false }: { stacked?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`aspect-[5/7] w-full rounded-md border border-line-strong/60 bg-raised bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.04)_6px_12px)] ${
+        stacked ? "shadow-[2px_2px_0_var(--color-line-strong),4px_4px_0_var(--color-line)]" : "shadow-md"
+      }`}
+    />
+  );
+}
+
+/** A DON!! card: active upright, rested sideways. The big one is the DON!! deck. */
+function DonCard({ rested = false, big = false }: { rested?: boolean; big?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex aspect-[5/7] w-full items-center justify-center rounded-[4px] border font-black italic transition-transform duration-200 ${
+        big ? "text-xs sm:text-base" : "text-[7px] sm:text-[9px]"
+      } ${
+        rested
+          ? "rotate-90 scale-[0.8] border-line bg-surface text-muted"
+          : "border-accent/50 bg-accent/15 text-link shadow-sm"
+      } ${big ? "shadow-[2px_2px_0_var(--color-line-strong),4px_4px_0_var(--color-line)]" : ""}`}
+    >
+      DON!!
     </div>
   );
 }
@@ -321,8 +444,8 @@ function BoardCard({
   image: string | undefined;
   name: string;
   className: string;
-  onClick: (e: React.MouseEvent) => void;
-  onContextMenu: (e: React.MouseEvent) => void;
+  onClick: (e: ReactMouseEvent) => void;
+  onContextMenu: (e: ReactMouseEvent) => void;
   onPointerDown: (e: ReactPointerEvent) => void;
   onPointerUp: () => void;
   onPointerLeave: () => void;
@@ -335,7 +458,7 @@ function BoardCard({
       aria-haspopup="menu"
       title={name}
       className={`relative block shrink-0 select-none rounded-md transition-transform duration-200 ease-out [-webkit-touch-callout:none] ${
-        card.rested ? "rotate-90 scale-[0.71]" : ""
+        card.rested ? "rotate-90" : ""
       } ${className}`}
       {...handlers}
     >
@@ -347,47 +470,6 @@ function BoardCard({
         </span>
       )}
     </button>
-  );
-}
-
-/** The DON!! deck, and the cost area's active and rested DON!!. */
-function DonArea({ game }: { game: GameState }) {
-  const tokens = [
-    ...Array.from({ length: game.donActive }, () => false),
-    ...Array.from({ length: game.donRested }, () => true),
-  ];
-  const attached = [game.leader, ...game.characters].reduce((sum, c) => sum + c.don, 0);
-  return (
-    <section aria-label="DON!!" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-raised/50 px-2.5 py-2">
-      <div className="flex items-center gap-2 text-xs">
-        <span className="font-semibold uppercase tracking-wide text-muted">DON!!</span>
-        <span className="rounded-full bg-raised px-2 py-0.5" title="DON!! cards not yet in play">
-          Deck <span className="font-bold">{game.donDeck}</span>
-        </span>
-      </div>
-      <ul aria-hidden="true" className="flex flex-wrap gap-1">
-        {tokens.map((rested, i) => (
-          <li
-            key={i}
-            className={`flex h-6 w-9 items-center justify-center rounded-[4px] border text-[9px] font-black transition-transform duration-200 ${
-              rested ? "rotate-90 scale-75 border-line bg-surface text-muted" : "border-accent/60 bg-accent/15 text-link"
-            }`}
-          >
-            DON
-          </li>
-        ))}
-      </ul>
-      <p className="text-xs text-muted">
-        <span className="font-bold text-text">{game.donActive}</span> active ·{" "}
-        <span className="font-bold text-text">{game.donRested}</span> rested
-        {attached > 0 && (
-          <>
-            {" "}
-            · <span className="font-bold text-text">{attached}</span> attached
-          </>
-        )}
-      </p>
-    </section>
   );
 }
 
@@ -439,13 +521,7 @@ function CardMenu({
   }, [x, y]);
 
   return (
-    <div
-      ref={ref}
-      role="menu"
-      aria-label={title}
-      className="floating z-50 w-48"
-      style={{ left: place.left, top: place.top }}
-    >
+    <div ref={ref} role="menu" aria-label={title} className="floating z-50 w-48" style={{ left: place.left, top: place.top }}>
       <p className="truncate px-2.5 pb-1 pt-1.5 text-xs font-semibold text-muted">{title}</p>
       {actions.map((action) => (
         <button
