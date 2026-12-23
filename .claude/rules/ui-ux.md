@@ -96,4 +96,3 @@ Use a pattern only where the app already has, or the task calls for, that compon
 - Animate transform, opacity, and clip-path where possible. Keep blur small and brief. To close gaps in lists, prefer layout (FLIP) animations over animating height.
 - Under prefers-reduced-motion, replace movement with simple fades.
 - **Keep the focus ring:** never remove an outline without a clear :focus-visible replacement. Keep keyboard navigation and screen reader labels working.
-- Do not start the emulator, launch the app, or run test scripts. After the edits, stop and say what command to run and what to test manually.

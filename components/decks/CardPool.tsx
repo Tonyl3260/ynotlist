@@ -173,7 +173,7 @@ const PoolTile = memo(function PoolTile({
         {count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute bottom-1.5 right-1.5 animate-pop-in rounded-full bg-text px-2 text-sm font-black leading-6 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.5)]"
+            className="absolute bottom-1.5 right-1.5 animate-pop-in rounded-full bg-text px-2 text-sm font-black leading-6 text-ink shadow-card"
           >
             ×{count}
           </span>

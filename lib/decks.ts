@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
   writeBatch,
-  type Timestamp,
+  Timestamp,
   type Unsubscribe,
 } from "firebase/firestore";
 import { DON_RARITY } from "./blocks";
@@ -341,3 +341,13 @@ export const setDeckVersion = (uid: string, id: string, cardNumber: string, prod
   updateDoc(deckDoc(uid, id), new FieldPath("versions", cardNumber), productId ?? deleteField());
 
 export const deleteDeck = (uid: string, id: string) => deleteDoc(deckDoc(uid, id));
+
+/** Puts a deleted deck back as it was, with the same ID, for Undo. */
+export function restoreDeck(uid: string, deck: Deck): Promise<void> {
+  const { id, createdAt, position, ...data } = deck;
+  return setDoc(deckDoc(uid, id), {
+    ...data,
+    ...(position === undefined ? {} : { position }),
+    createdAt: Timestamp.fromMillis(createdAt),
+  });
+}

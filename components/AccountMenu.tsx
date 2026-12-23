@@ -59,7 +59,7 @@ export function AccountMenu() {
         title={label}
         onClick={() => setOpen((o) => !o)}
         // The ::after makes the tap area 44px without moving the menu off the avatar's edge.
-        className="relative h-9 w-9 shrink-0 rounded-full after:absolute after:-inset-1 after:rounded-full *:transition-transform *:duration-150 hover:*:scale-105 active:*:scale-95"
+        className="relative h-9 w-9 shrink-0 rounded-full after:absolute after:-inset-1 after:rounded-full *:transition-transform *:duration-(--duration-press) hover:*:scale-105 active:*:scale-95"
       >
         <Avatar name={displayName} photoUrl={photoUrl} />
         {unread > 0 && <UnreadCount count={unread} className="absolute -right-1.5 -top-1" />}
@@ -120,7 +120,7 @@ function AccountMenuPanel({ onDone }: { onDone: (action?: () => void) => void })
     <ThemeChoices
       focusCurrent={submenu === "open-focused"}
       className={inline ? "pl-6.5" : ""}
-      onPick={(theme) => onDone(() => setTheme(theme))}
+      onPick={(theme, from) => onDone(() => setTheme(theme, from))}
     />
   );
 
@@ -164,7 +164,7 @@ function AccountMenuPanel({ onDone }: { onDone: (action?: () => void) => void })
         <span className="flex-1">Appearance</span>
         <Icon
           name="chevron"
-          className={`h-4 w-4 text-muted transition-transform duration-150 ${
+          className={`h-4 w-4 text-muted transition-transform duration-(--duration-press) ${
             inline && isSubmenuOpen ? "" : "-rotate-90"
           }`}
         />
@@ -231,7 +231,8 @@ function ThemeChoices({
 }: {
   focusCurrent: boolean;
   className: string;
-  onPick: (theme: Theme) => void;
+  /** `from` is where it was picked, for the wipe. */
+  onPick: (theme: Theme, from: { x: number; y: number }) => void;
 }) {
   const currentRef = useRef<HTMLButtonElement>(null);
   const [current] = useState(readTheme);
@@ -247,7 +248,13 @@ function ThemeChoices({
         role="menuitemradio"
         aria-checked={value === current}
         onPointerEnter={focusOnHover}
-        onClick={() => onPick(value)}
+        onClick={(e) => {
+          // A key press has no pointer position, so the wipe starts from the row.
+          const box = e.currentTarget.getBoundingClientRect();
+          const from =
+            e.detail === 0 ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: e.clientX, y: e.clientY };
+          onPick(value, from);
+        }}
         className={ROW}
       >
         <span className="flex-1">{label}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useMemo, useState, type HTMLAttributes, type ReactNode } from "react";
 import { saveCardOrder, updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
 import {
@@ -13,6 +14,7 @@ import {
   resolveCatalogCard,
 } from "@/lib/catalog";
 import { NO_FILTERS, useCollection, usePageFilters } from "@/lib/collection-context";
+import { collapseOut } from "@/lib/motion";
 import { cardSearch } from "@/lib/search";
 import { sortCards } from "@/lib/sort";
 import { formatMoney } from "@/lib/tcgplayer";
@@ -196,7 +198,29 @@ export default function CollectionPage({
 
   const openCard = openId ? (cards.find((c) => c.id === openId) ?? null) : null;
   const handleOpen = useCallback((card: Card) => setOpenId(card.id), []);
-  const handleDelete = useCallback((card: Card) => void actions.remove(card), [actions]);
+  // Takes it out right away, with Undo on the toast.
+  const handleDelete = useCallback(
+    (card: Card) => {
+      const name = card.name || "Untitled card";
+      const tile = document.querySelector(`[data-card="${card.id}"]`)?.closest(".card-grid > *");
+      collapseOut(tile, () =>
+        actions.remove(card).catch(() =>
+          showToast({ message: `${name} wasn't deleted. Check your connection and try again.` })
+        )
+      );
+      showToast({
+        message: card.status === "completed" ? `Removed every copy of ${name}.` : `Deleted ${name}.`,
+        action: {
+          label: "Undo",
+          onAction: () =>
+            void actions.restore(card).catch(() =>
+              showToast({ message: `${name} couldn't be brought back. Check your connection and try again.` })
+            ),
+        },
+      });
+    },
+    [actions, showToast]
+  );
 
   async function saveReview(updates: PrintingUpdate[]) {
     setReviewOpen(false);
@@ -305,7 +329,17 @@ export default function CollectionPage({
     );
   } else {
     content = (
-      <EmptyState title="No cards yet">Tap + on any card in Discover to add one you own.</EmptyState>
+      <EmptyState
+        title="No cards yet"
+        action={
+          <Link href="/" className="btn btn-add">
+            <Icon name="catalog" className="h-4 w-4" />
+            Go to Discover
+          </Link>
+        }
+      >
+        This is where the cards you own go, with what they&apos;re worth. Tap + on any card in Discover to add one.
+      </EmptyState>
     );
   }
 

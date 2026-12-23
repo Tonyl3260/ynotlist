@@ -162,7 +162,7 @@ export function TileAmount({
         onCommit={onChange}
         label="Copies to add"
         // 16px on phones stops iOS from zooming in on focus.
-        className="relative z-20 h-8 w-9 rounded-md border border-line bg-raised text-sm font-semibold hover:bg-hover touch:text-base"
+        className="relative z-20 h-8 w-9 rounded-md border border-line bg-raised text-sm font-semibold hover:bg-hover touch:h-11 touch:text-base"
       />
       {children}
     </div>

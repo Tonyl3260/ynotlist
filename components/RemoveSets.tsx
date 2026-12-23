@@ -55,7 +55,7 @@ function SetTile({ set, picked, onPick }: { set: SetGroup; picked: Set<string>; 
   const all = count === set.cards.length;
   return (
     <li
-      className={`rounded-lg bg-raised ring-inset transition-shadow duration-150 ${
+      className={`rounded-lg bg-raised ring-inset transition-shadow duration-(--duration-press) ${
         count > 0 ? "ring-2 ring-loss" : "ring-1 ring-line"
       }`}
     >
@@ -165,7 +165,7 @@ function RemoveSetsDialog({ cards, onClose }: { cards: Card[]; onClose: () => vo
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p role="status" className="min-w-0 text-sm">
             {toRemove.length === 0 ? (
-              <span className="text-muted">Nothing picked yet</span>
+              <span className="text-muted">Pick a set or some cards to remove</span>
             ) : confirming ? (
               <>
                 <span className="font-semibold">Remove {count}?</span>{" "}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useProfile } from "@/lib/profile-context";
 import { SHARE_LISTS, shareUrl } from "@/lib/share";
 import { useToast } from "@/lib/toast-context";
+import { IconSwap } from "./ui/icons";
 import { Switch } from "./ui/Switch";
 
 /** The sharing link and what's on it. Every change here saves right away. */
@@ -61,8 +62,17 @@ export function ShareSettings() {
               onFocus={(e) => e.currentTarget.select()}
               className="field min-w-0 flex-1"
             />
-            <button type="button" onClick={() => copy(shareUrl(shareId))} className="btn btn-primary">
-              {copied ? "Copied" : "Copy link"}
+            <button
+              type="button"
+              onClick={() => copy(shareUrl(shareId))}
+              className={`btn btn-primary ${copied ? "pulse" : ""}`}
+            >
+              <IconSwap off="copy" on="check" isOn={copied} className="h-4 w-4" />
+              {/* Both labels take up the space, so the button keeps its width. */}
+              <span className="grid">
+                <span className={`[grid-area:1/1] ${copied ? "invisible" : ""}`}>Copy link</span>
+                <span className={`[grid-area:1/1] ${copied ? "" : "invisible"}`}>Copied</span>
+              </span>
             </button>
             <a href={shareUrl(shareId)} target="_blank" rel="noopener" className="btn btn-quiet">
               Open

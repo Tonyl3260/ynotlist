@@ -6,6 +6,7 @@ import {
   addVersionToCompleted,
   chooseVersion,
   deleteCard,
+  restoreCard,
   deleteCardsBatch,
   editCard,
   mergeIntoBase,
@@ -81,6 +82,8 @@ export interface CardActions {
   /** Tracks another version in Playset. */
   chooseVersion: (card: Card, to: CatalogCard) => Promise<void>;
   remove: (card: Card) => Promise<void>;
+  /** Undoes remove: the card comes back as it was. */
+  restore: (card: Card) => Promise<void>;
   removeMany: (cards: Card[]) => Promise<void>;
   moveToWishlist: (cards: Card[]) => Promise<void>;
   /** Applies approved Playset merges. */
@@ -359,6 +362,13 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         await deleteCard(uid, card.id);
         // Those copies aren't owned anymore, so Playset needs them again.
         if (card.status === "completed" && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others));
+      },
+      async restore(card) {
+        const others = countedOf(card).filter((c) => c.id !== card.id);
+        await restoreCard(uid, card);
+        if (card.status === "completed" && !card.excludeFromPlayset) {
+          await reconcileMissing(card, sumOwned(others) + card.copiesAcquired);
+        }
       },
       async setExcluded(entries, excluded) {
         const [card] = entries;

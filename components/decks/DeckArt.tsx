@@ -71,9 +71,9 @@ export function DeckMeter({ total, owned, className = "" }: { total: number; own
         <span className="h-full w-full bg-loss" />
       ) : (
         <>
-          <span className="h-full bg-gain transition-[width] duration-300 ease-out" style={{ width: pct(owned) }} />
+          <span className="h-full bg-gain transition-[width] duration-(--duration-move) ease-out" style={{ width: pct(owned) }} />
           <span
-            className="h-full bg-line-strong transition-[width] duration-300 ease-out"
+            className="h-full bg-line-strong transition-[width] duration-(--duration-move) ease-out"
             style={{ width: pct(total - owned) }}
           />
         </>

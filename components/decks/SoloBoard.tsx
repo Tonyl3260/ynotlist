@@ -118,7 +118,7 @@ export function SoloBoard({
           if (id) onPlay(id);
         }}
         style={MAT_AREAS}
-        className={`grid gap-1.5 rounded-xl border p-1.5 transition-colors duration-150 [--card:3.1rem] sm:gap-2 sm:p-2.5 sm:[--card:4.5rem] xl:[--card:5.25rem] ${
+        className={`grid gap-1.5 rounded-xl border p-1.5 transition-colors duration-(--duration-press) [--card:3.1rem] sm:gap-2 sm:p-2.5 sm:[--card:4.5rem] xl:[--card:5.25rem] ${
           dropping ? "border-accent bg-accent/5" : "border-line bg-surface"
         }`}
       >
@@ -148,7 +148,7 @@ export function SoloBoard({
                     <img
                       src={versionOf(card.number)?.imageUrl}
                       alt=""
-                      className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-md"
+                      className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-card"
                     />
                   ) : (
                     <CardBack />
@@ -273,7 +273,7 @@ export function SoloBoard({
                     }}
                     aria-label={`Play ${nameOf(card.number)}, cost ${deckCard(card.number)?.cost ?? 0}`}
                     title={`${nameOf(card.number)}: click or drag to play`}
-                    className="block w-full select-none rounded-md transition-transform duration-150 [-webkit-touch-callout:none] hover:-translate-y-1"
+                    className="block w-full select-none rounded-md transition-transform duration-(--duration-press) [-webkit-touch-callout:none] hover:-translate-y-1"
                     {...cardProps(card, () => onPlay(card.id))}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -281,7 +281,7 @@ export function SoloBoard({
                       src={version?.imageUrl}
                       alt=""
                       draggable={false}
-                      className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-md"
+                      className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-card"
                     />
                   </button>
                 </li>
@@ -408,7 +408,7 @@ function CardBack({ stacked = false }: { stacked?: boolean }) {
     <div
       aria-hidden="true"
       className={`aspect-[5/7] w-full rounded-md border border-line-strong/60 bg-raised bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.04)_6px_12px)] ${
-        stacked ? "shadow-[2px_2px_0_var(--color-line-strong),4px_4px_0_var(--color-line)]" : "shadow-md"
+        stacked ? "shadow-[0_2px_0_var(--color-line-strong),0_4px_0_var(--color-line)]" : "shadow-card"
       }`}
     />
   );
@@ -419,13 +419,13 @@ function DonCard({ rested = false, big = false }: { rested?: boolean; big?: bool
   return (
     <div
       aria-hidden="true"
-      className={`flex aspect-[5/7] w-full items-center justify-center rounded-[4px] border font-black italic transition-transform duration-200 ${
+      className={`flex aspect-[5/7] w-full items-center justify-center rounded-[4px] border font-black italic transition-transform duration-(--duration-menu) ${
         big ? "text-xs sm:text-base" : "text-[7px] sm:text-[9px]"
       } ${
         rested
           ? "rotate-90 scale-[0.8] border-line bg-surface text-muted"
           : "border-accent/50 bg-accent/15 text-link shadow-sm"
-      } ${big ? "shadow-[2px_2px_0_var(--color-line-strong),4px_4px_0_var(--color-line)]" : ""}`}
+      } ${big ? "shadow-[0_2px_0_var(--color-line-strong),0_4px_0_var(--color-line)]" : ""}`}
     >
       DON!!
     </div>
@@ -457,13 +457,13 @@ function BoardCard({
       aria-label={`${name}${card.rested ? ", rested" : ""}${card.don ? `, ${card.don} DON!! attached` : ""}. Actions`}
       aria-haspopup="menu"
       title={name}
-      className={`relative block shrink-0 select-none rounded-md transition-transform duration-200 ease-out [-webkit-touch-callout:none] ${
+      className={`relative block shrink-0 select-none rounded-md transition-transform duration-(--duration-menu) ease-out [-webkit-touch-callout:none] ${
         card.rested ? "rotate-90" : ""
       } ${className}`}
       {...handlers}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image} alt="" draggable={false} className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-md" />
+      <img src={image} alt="" draggable={false} className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-card" />
       {card.don > 0 && (
         <span className="absolute -right-1.5 -top-1.5 rounded-full bg-accent px-1.5 text-[11px] font-black leading-5 text-on-accent shadow">
           +{card.don}

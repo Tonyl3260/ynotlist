@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Odometer } from "./ui/Odometer";
 
 export interface Stat {
   value: string;
@@ -47,7 +48,9 @@ export function PageHeader({ title, titleAction, onTitleClick, titleClickLabel, 
           {stats.map((s) => (
             <div key={s.label} className="flex flex-row-reverse items-baseline gap-1.5">
               <dt className="text-muted">{s.label}</dt>
-              <dd className="text-base font-bold">{s.value}</dd>
+              <dd className="text-base font-bold">
+                <Odometer value={s.value} />
+              </dd>
             </div>
           ))}
         </dl>

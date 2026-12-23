@@ -32,7 +32,8 @@ export function BaseMergeModal({ plan, onConfirm, onClose }: BaseMergeModalProps
       width="sm:max-w-2xl"
       onClose={onClose}
       footer={(close) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {approved.length === 0 && <p className="mr-auto text-sm text-muted">Tick a card to update it.</p>}
           <button type="button" onClick={close} className="btn btn-bare">
             Cancel
           </button>

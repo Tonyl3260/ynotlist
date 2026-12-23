@@ -28,7 +28,7 @@ export function PriceLink({ printing, link, cardName }: PriceLinkProps) {
       rel="noopener noreferrer"
       aria-label={`${link.label}: ${cardName}`}
       title={link.label}
-      className="relative z-10 -mr-1 flex min-h-6 items-center gap-1 rounded-full px-1 text-xs text-muted transition-colors duration-150 hover:bg-hover hover:text-text touch:-ml-1 touch:mr-0 touch:min-h-11 touch:justify-between"
+      className="relative z-10 -mr-1 flex min-h-6 items-center gap-1 rounded-full px-1 text-xs text-muted transition-colors duration-(--duration-press) hover:bg-hover hover:text-text touch:-ml-1 touch:mr-0 touch:min-h-11 touch:justify-between"
     >
       {text}
       <Icon name="external" className="h-3.5 w-3.5" />

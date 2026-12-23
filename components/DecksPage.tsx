@@ -3,7 +3,7 @@
 import { FirebaseError } from "firebase/app";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCollection } from "@/lib/collection-context";
 import { createDeck, DECK_SIZE, subscribeToDecks, type Deck } from "@/lib/decks";
 import { plainTitle } from "@/lib/portfolio";
@@ -50,6 +50,24 @@ export default function DecksPage() {
   // Kept while a deck is open.
   const [filters, setFilters] = useState(NO_DECK_FILTERS);
   useEffect(() => subscribeToDecks(uid, setDecks, setError), [uid]);
+
+  // Coming back from a deck lands where the list was, not at the top.
+  const isOpen = !!id && !!decks?.some((d) => d.id === id);
+  const listScroll = useRef(0);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (isOpen) return;
+    const save = () => {
+      // Opening a deck scrolls to the top; that isn't the list's place.
+      if (!new URLSearchParams(window.location.search).has("id")) listScroll.current = window.scrollY;
+    };
+    window.addEventListener("scroll", save, { passive: true });
+    return () => window.removeEventListener("scroll", save);
+  }, [isOpen]);
+  useLayoutEffect(() => {
+    if (!isOpen && wasOpen.current) window.scrollTo({ top: listScroll.current, behavior: "instant" });
+    wasOpen.current = isOpen;
+  }, [isOpen]);
 
   function create(leader: CatalogCard, cards: Deck["cards"] = {}) {
     setDialog(null);

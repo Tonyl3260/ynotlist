@@ -115,23 +115,22 @@ export function CardFormModal({ card, onSave, onClose }: CardFormModalProps) {
 
         <div className="space-y-4 text-sm">
           <label className="block">
-            Name
+            Name <span className="text-muted">(optional)</span>
             <input
               ref={nameInputRef}
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Optional"
               className="field mt-1"
             />
           </label>
           <label className="block">
-            Card number
+            Card number <span className="text-muted">(optional)</span>
             <input
               type="text"
               value={cardNumber}
               onChange={(e) => setCardNumber(e.target.value)}
-              placeholder="OP01-001 (optional)"
+              placeholder="e.g. OP01-001"
               className="field mt-1"
             />
           </label>
@@ -152,15 +151,18 @@ export function CardFormModal({ card, onSave, onClose }: CardFormModalProps) {
             />
           </div>
           <label className="block">
-            Notes
+            Notes <span className="text-muted">(optional)</span>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               onKeyDown={handleNotesKeyDown}
-              placeholder="Optional (Shift+Enter for a new line)"
+              aria-describedby={`${formId}-notes-hint`}
               rows={2}
               className="field mt-1"
             />
+            <span id={`${formId}-notes-hint`} className="mt-1 block text-xs text-muted">
+              Shift+Enter starts a new line.
+            </span>
           </label>
         </div>
       </form>

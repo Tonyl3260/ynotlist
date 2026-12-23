@@ -33,9 +33,8 @@ import { useToast } from "@/lib/toast-context";
 import type { CatalogCard } from "@/lib/types";
 import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { CatalogPopout } from "../CatalogPopout";
-import { ConfirmDialog } from "../ConfirmDialog";
 import { PageHeader } from "../PageHeader";
-import { Icon, type IconName } from "../ui/icons";
+import { Icon, IconSwap, type IconName } from "../ui/icons";
 import { PillTabs } from "../ui/PillTabs";
 import { CardPool } from "./CardPool";
 import { DeckColors } from "./DeckColors";
@@ -49,7 +48,7 @@ import { LeaderPicker } from "./LeaderPicker";
 const sumPrices = (copies: [CatalogCard | null, number][]) =>
   copies.reduce((sum, [card, count]) => sum + (card?.marketPrice ?? 0) * count, 0);
 
-type DeckDialog = "preview" | "don" | "rename" | "leader" | "import" | "clear";
+type DeckDialog = "preview" | "don" | "rename" | "leader" | "import";
 
 export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
   const { uid } = useCollection();
@@ -80,6 +79,16 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
     [uid, deck.id, orWarn]
   );
   const setDon = (cardNumber: string, count: number) => orWarn(setDeckDon(uid, deck.id, cardNumber, count));
+  // Right away, with Undo on the toast. The leader and DON!! cards stay.
+  function clearDeck() {
+    const { leader: was, cards } = deck;
+    orWarn(setDeckCards(uid, deck.id, was, {}));
+    showToast({
+      message: `Took all ${total} cards out of ${deck.name}.`,
+      action: { label: "Undo", onAction: () => orWarn(setDeckCards(uid, deck.id, was, cards)) },
+    });
+  }
+  const openDialog = (next: DeckDialog | "clear") => (next === "clear" ? clearDeck() : setDialog(next));
 
   return (
     <>
@@ -103,7 +112,8 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
           { value: formatMoney(sumPrices([[leaderVersion, 1], ...[...rows, ...don].map((r): [CatalogCard, number] => [r.version, r.count])])), label: "total" },
         ]}
         actions={
-          <Link href="/decks" className="btn btn-quiet">
+          // The list puts itself back where it was scrolled to.
+          <Link href="/decks" scroll={false} className="btn btn-quiet">
             All decks
           </Link>
         }
@@ -135,7 +145,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
           )}
         </div>
         <div
-          className={`lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)] lg:self-start lg:overflow-y-auto ${
+          className={`lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100svh-5.5rem)] lg:self-start lg:overflow-y-auto ${
             view === "deck" ? "" : "max-lg:hidden"
           }`}
         >
@@ -150,7 +160,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
             onCount={setCount}
             onDon={setDon}
             onOpen={openFromDeck}
-            onDialog={setDialog}
+            onDialog={openDialog}
           />
         </div>
       </div>
@@ -213,18 +223,6 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
             orWarn(setDeckCards(uid, deck.id, newLeader.cardNumber, cards));
           }}
           onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === "clear" && (
-        <ConfirmDialog
-          title="Clear this deck?"
-          message={`All ${total} cards will be taken out. The leader and DON!! cards stay. This can't be undone.`}
-          confirmLabel="Clear deck"
-          onConfirm={() => {
-            setDialog(null);
-            orWarn(setDeckCards(uid, deck.id, deck.leader, {}));
-          }}
-          onCancel={() => setDialog(null)}
         />
       )}
     </>
@@ -352,7 +350,7 @@ function DeckPanel({
   onCount: (cardNumber: string, count: number) => void;
   onDon: (cardNumber: string, count: number) => void;
   onOpen: (card: CatalogCard) => void;
-  onDialog: (dialog: DeckDialog) => void;
+  onDialog: (dialog: DeckDialog | "clear") => void;
 }) {
   const problems = deckProblems(rows, leader, don);
   const donCount = don.reduce((sum, r) => sum + r.count, 0);
@@ -401,11 +399,11 @@ function DeckPanel({
             onClick={() => onDialog("leader")}
             aria-label={`Leader: ${leader.name}. Change leader`}
             title="Change leader"
-            className="group/leader absolute -top-12 left-3 w-[4.5rem] overflow-hidden rounded-md shadow-[0_6px_18px_rgb(0_0_0/0.55)] ring-1 ring-white/10"
+            className="group/leader absolute -top-12 left-3 w-[4.5rem] overflow-hidden rounded-md shadow-card ring-1 ring-white/10"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={shownLeader!.imageUrl} alt="" className="aspect-[5/7] w-full bg-raised object-cover" />
-            <span className="absolute inset-0 flex items-end justify-center bg-ink/60 pb-1.5 text-[11px] font-bold opacity-0 transition-opacity duration-150 group-hover/leader:opacity-100 group-focus-visible/leader:opacity-100">
+            <span className="absolute inset-0 flex items-end justify-center bg-ink/60 pb-1.5 text-[11px] font-bold opacity-0 transition-opacity duration-(--duration-press) group-hover/leader:opacity-100 group-focus-visible/leader:opacity-100">
               Change
             </span>
           </button>
@@ -572,14 +570,17 @@ function EmptyDeck({ hasLeader }: { hasLeader: boolean }) {
   );
 }
 
+/** `done` swaps the icon for a check and pulses once, after it really worked. */
 function ToolButton({
   icon,
   danger = false,
+  done = false,
   onClick,
   children,
 }: {
   icon: IconName;
   danger?: boolean;
+  done?: boolean;
   onClick: () => void;
   children: string;
 }) {
@@ -587,11 +588,11 @@ function ToolButton({
     <button
       type="button"
       onClick={onClick}
-      className={`btn btn-quiet h-auto! min-h-0! flex-col gap-1! rounded-md! px-1! py-2 text-[11px]! leading-none ${
+      className={`btn btn-quiet h-auto! min-h-11! flex-col gap-1! rounded-md! px-1! py-2 text-xs! leading-none ${
         danger ? "text-loss!" : ""
-      }`}
+      } ${done ? "pulse" : ""}`}
     >
-      <Icon name={icon} className="h-4 w-4" />
+      <IconSwap off={icon} on="check" isOn={done} className="h-4 w-4" />
       {children}
     </button>
   );
@@ -728,7 +729,7 @@ function CostCurve({ rows }: { rows: DeckRow[] }) {
             <span aria-hidden="true" className="flex h-16 flex-col justify-end">
               {n > 0 && <span className="mb-0.5 text-[11px] font-bold">{n}</span>}
               <span
-                className={`rounded-t-sm transition-[height] duration-300 ease-out ${n > 0 ? "bg-accent" : "bg-raised"}`}
+                className={`rounded-t-sm transition-[height] duration-(--duration-move) ease-out ${n > 0 ? "bg-accent" : "bg-raised"}`}
                 style={{ height: n > 0 ? `${(n / highest) * 72}%` : "2px" }}
               />
             </span>
@@ -777,7 +778,7 @@ function DeckCards({
               type="button"
               aria-pressed={layout === value}
               onClick={() => setLayout(value)}
-              className={`press flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold touch:h-9 ${
+              className={`press flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold touch:h-11 touch:px-4 ${
                 layout === value ? "bg-hover text-text" : "text-muted hover:text-text"
               }`}
             >
@@ -872,7 +873,7 @@ function CopyList({ deck, rows }: { deck: Deck; rows: DeckRow[] }) {
   }
 
   return (
-    <ToolButton icon={copied ? "check" : "copy"} onClick={copy}>
+    <ToolButton icon="copy" done={copied} onClick={copy}>
       {copied ? "Copied" : "Copy list"}
     </ToolButton>
   );

@@ -529,7 +529,7 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
 function VersionTile({ version: v, isShown, onPick }: { version: CatalogCard; isShown: boolean; onPick: () => void }) {
   return (
     <li
-      className={`rounded-lg border p-1.5 transition-colors duration-150 ${
+      className={`rounded-lg border p-1.5 transition-colors duration-(--duration-press) ${
         isShown ? "border-text bg-raised" : "border-line hover:bg-raised"
       }`}
     >

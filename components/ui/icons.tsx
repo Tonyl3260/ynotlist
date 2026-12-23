@@ -61,7 +61,34 @@ export function Icon({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={PATHS[name]} />
+      <path d={PATHS[name]} pathLength={1} />
     </svg>
+  );
+}
+
+/**
+ * Two icons in one spot: `on` decides which shows, and they crossfade with a
+ * little blur instead of popping. Nothing around them moves.
+ */
+export function IconSwap({
+  on,
+  off,
+  isOn,
+  className = "h-5 w-5",
+}: {
+  on: IconName;
+  off: IconName;
+  isOn: boolean;
+  className?: string;
+}) {
+  return (
+    <span className="icon-swap" aria-hidden="true">
+      <span data-off={isOn ? "" : undefined}>
+        <Icon name={off} className={className} />
+      </span>
+      <span data-off={isOn ? undefined : ""}>
+        <Icon name={on} className={className} />
+      </span>
+    </span>
   );
 }

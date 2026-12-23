@@ -77,7 +77,7 @@ export function Modal({
           <h2 id={titleId} className="text-xl font-bold leading-tight">
             {title}
           </h2>
-          {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+          {description && <p className="mt-1 max-w-[65ch] text-sm text-muted">{description}</p>}
         </div>
         <button type="button" onClick={requestClose} aria-label="Close" className="btn btn-bare btn-icon -mr-2">
           <Icon name="close" />

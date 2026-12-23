@@ -77,7 +77,7 @@ export function LookPanel({
     <section
       ref={ref}
       aria-label={`${cardName(look.source)} effect`}
-      className="mb-3 scroll-mt-20 rounded-xl border border-accent/50 bg-surface p-3 shadow-lg sm:p-4"
+      className="mb-3 scroll-mt-20 rounded-xl border border-accent/50 bg-surface p-3 shadow-floating sm:p-4"
     >
       <p className="text-xs font-semibold uppercase tracking-wide text-link">
         {cardName(look.source)} · {TIMING_LABELS[look.timing]}
@@ -106,12 +106,12 @@ export function LookPanel({
                 aria-pressed={picked}
                 onClick={() => toggle(i)}
                 aria-label={`${version?.name ?? number}${reason ? `. Can't pick: ${reason}` : picked ? ". Picked" : ". Pick"}`}
-                className={`relative block w-full rounded-md transition duration-150 ${
+                className={`relative block w-full rounded-md transition duration-(--duration-press) ${
                   reason ? "cursor-not-allowed opacity-40 grayscale" : "hover:-translate-y-1"
                 } ${picked ? "-translate-y-1 ring-2 ring-accent ring-offset-2 ring-offset-surface" : ""}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={version?.imageUrl} alt="" className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-md" />
+                <img src={version?.imageUrl} alt="" className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-card" />
                 {picked && (
                   <span className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-on-accent shadow">
                     <Icon name="check" className="h-3.5 w-3.5" />
@@ -122,7 +122,7 @@ export function LookPanel({
                 type="button"
                 onClick={() => version && onEnlarge(version)}
                 aria-label={`Enlarge ${version?.name ?? number}`}
-                className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink/60 text-text/80 backdrop-blur-sm hover:text-text touch:h-8 touch:w-8"
+                className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink/60 text-text/80 backdrop-blur-sm hover:text-text touch:h-9 touch:w-9 touch:after:absolute touch:after:-inset-1"
               >
                 <Icon name="eye" className="h-3.5 w-3.5" />
               </button>
@@ -147,7 +147,7 @@ export function LookPanel({
               <button
                 type="button"
                 onClick={() => setRest(shuffle(rest.map(String)).map(Number))}
-                className="btn btn-quiet h-8 px-3 text-xs touch:h-10"
+                className="btn btn-quiet h-8 px-3 text-xs touch:h-11"
               >
                 Random order
               </button>
@@ -163,7 +163,7 @@ export function LookPanel({
                   style={{ order: drag.orderOf(String(i)) }}
                   onPointerDown={(e) => drag.startDrag(e, String(i))}
                   className={`flex select-none items-center gap-2 rounded-md border bg-raised/50 py-1 pl-1 pr-2 ${
-                    drag.draggingId === String(i) ? "z-10 cursor-grabbing border-line-strong shadow-lg" : "border-line"
+                    drag.draggingId === String(i) ? "z-10 cursor-grabbing border-line-strong shadow-lift" : "border-line"
                   } ${rest.length > 1 ? "cursor-grab" : ""}`}
                 >
                   {rest.length > 1 && (
@@ -172,7 +172,7 @@ export function LookPanel({
                       data-grip
                       aria-label={`Move ${version?.name ?? cards[i]}, now ${place(n).toLowerCase()}. Drag it, or use the arrow keys.`}
                       onKeyDown={(e) => drag.moveWithKeys(e, String(i))}
-                      className="flex h-8 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted hover:text-text touch:h-10 touch:w-10"
+                      className="flex h-8 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted hover:text-text touch:h-11 touch:w-11"
                     >
                       <Icon name="grip" className="h-4 w-4" />
                     </button>
@@ -219,7 +219,7 @@ export function TriggerPanel({
     <section
       ref={ref}
       aria-label={`${name} Trigger`}
-      className="mb-3 flex scroll-mt-20 gap-3 rounded-xl border border-accent/50 bg-surface p-3 shadow-lg sm:p-4"
+      className="mb-3 flex scroll-mt-20 gap-3 rounded-xl border border-accent/50 bg-surface p-3 shadow-floating sm:p-4"
     >
       <button
         type="button"
@@ -228,7 +228,7 @@ export function TriggerPanel({
         className="w-20 shrink-0 rounded-md sm:w-24"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={version?.imageUrl} alt="" className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-md" />
+        <img src={version?.imageUrl} alt="" className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-card" />
       </button>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wide text-link">Trigger</p>

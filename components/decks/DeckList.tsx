@@ -21,7 +21,7 @@ import { Select } from "../ui/Select";
 import { formatMoney } from "@/lib/tcgplayer";
 import { DeckMeter, LeaderBanner, leaderName } from "./DeckArt";
 import { DeckColors } from "./DeckColors";
-import { DeleteDeck, RenameDeck } from "./DeckDialogs";
+import { RenameDeck, useDeleteDeck } from "./DeckDialogs";
 import { DeckPreview } from "./DeckPreview";
 import { useDragOrder } from "../use-drag-order";
 
@@ -54,6 +54,7 @@ export function DeckList({
   // By ID, so an open dialog always shows the deck as it is now.
   const [action, setAction] = useState<{ type: DeckAction; deckId: string } | null>(null);
   const closeAction = () => setAction(null);
+  const deleteWithUndo = useDeleteDeck();
   const actionDeck = action && decks.find((d) => d.id === action.deckId);
 
   const setOptions = useMemo(() => {
@@ -129,11 +130,11 @@ export function DeckList({
               data-item={d.id}
               style={{ order: drag.orderOf(d.id) }}
               onPointerDown={(e) => drag.startDrag(e, d.id)}
-              className={`group relative flex flex-col rounded-lg border bg-surface transition-[border-color,box-shadow] duration-150 ${
+              className={`group relative flex flex-col rounded-lg border bg-surface transition-[border-color,box-shadow] duration-(--duration-press) ${
                 canMove ? "select-none" : ""
               } ${
                 drag.draggingId === d.id
-                  ? "z-20 cursor-grabbing border-line-strong shadow-lg"
+                  ? "z-20 cursor-grabbing border-line-strong shadow-lift"
                   : "border-line hover:border-line-strong"
               }`}
             >
@@ -152,7 +153,11 @@ export function DeckList({
               <DeckTile
                 deck={d}
                 owned={owned}
-                onAction={(type) => setAction({ type, deckId: d.id })}
+                onAction={(type) =>
+                  type === "delete"
+                    ? deleteWithUndo(d, document.querySelector(`[data-item="${d.id}"]`))
+                    : setAction({ type, deckId: d.id })
+                }
               />
             </li>
           ))}
@@ -169,9 +174,6 @@ export function DeckList({
         />
       )}
       {actionDeck && action.type === "rename" && <RenameDeck deck={actionDeck} onClose={closeAction} />}
-      {actionDeck && action.type === "delete" && (
-        <DeleteDeck deck={actionDeck} onDelete={closeAction} onClose={closeAction} />
-      )}
     </>
   );
 }
@@ -201,7 +203,7 @@ function DeckTile({
     <>
       <LeaderBanner
         card={leader}
-        className="h-24 rounded-t-[inherit] [&>img]:transition-transform [&>img]:duration-500 [&>img]:ease-out group-hover:[&>img]:scale-[1.42]"
+        className="h-24 rounded-t-[inherit] [&>img]:transition-transform [&>img]:duration-(--duration-move) [&>img]:ease-out group-hover:[&>img]:scale-[1.42]"
       />
       <div className="flex flex-1 flex-col px-3 pb-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -209,7 +211,7 @@ function DeckTile({
           src={leader?.imageUrl}
           alt=""
           draggable={false}
-          className="absolute left-3 top-13 aspect-[5/7] w-14 rounded-md bg-raised object-cover shadow-[0_6px_16px_rgb(0_0_0/0.5)] ring-1 ring-white/10"
+          className="absolute left-3 top-13 aspect-[5/7] w-14 rounded-md bg-raised object-cover shadow-card ring-1 ring-white/10"
         />
         <div className="-mt-3 flex min-h-11 items-end gap-0.5 pl-17">
           <Link href={`/decks?id=${deck.id}`} draggable={false} className="tile-open block min-w-0">
@@ -249,15 +251,16 @@ function DeckTile({
           <DeckMeter total={total} owned={have} className="mt-1.5" />
         </div>
       </div>
-      <div className="flex border-t border-line p-1">
+      {/* Delete sits apart, in red, so it isn't hit for Preview. */}
+      <div className="flex gap-2 border-t border-line p-1">
         {ACTIONS.map(({ type, label, icon }) => (
           <button
             key={type}
             type="button"
             onClick={() => onAction(type)}
             aria-label={`${label} ${deck.name}`}
-            className={`btn btn-bare relative z-10 min-h-8! flex-1 px-1! text-xs! touch:min-h-11! ${
-              type === "delete" ? "hover:text-loss!" : ""
+            className={`btn relative z-10 min-h-8! px-3! text-xs! touch:min-h-11! ${
+              type === "delete" ? "btn-danger-quiet" : "btn-bare flex-1"
             }`}
           >
             <Icon name={icon} className="h-3.5 w-3.5" />

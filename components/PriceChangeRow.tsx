@@ -23,7 +23,7 @@ export function PriceChangeRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-3 rounded-lg border border-line bg-surface p-2 pr-3 text-left text-sm transition-colors duration-150 hover:bg-raised"
+        className="flex w-full items-center gap-3 rounded-lg border border-line bg-surface p-2 pr-3 text-left text-sm transition-colors duration-(--duration-press) hover:bg-raised"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

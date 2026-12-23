@@ -52,7 +52,8 @@ export function PrintingReviewModal({ review, onConfirm, onCancel }: PrintingRev
       width="sm:max-w-2xl"
       onClose={onCancel}
       footer={(close) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {updates.length === 0 && <p className="mr-auto text-sm text-muted">Pick a printing for at least one card.</p>}
           <button type="button" onClick={close} className="btn btn-bare">
             Cancel
           </button>

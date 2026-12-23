@@ -353,18 +353,18 @@ function OpeningHand({
         {game.hand.map((card, i) => {
           const version = deckVersion(deck, card.number);
           return (
-            <li key={card.id} className="drawn min-w-0 max-w-32 flex-1" style={{ animationDelay: `${i * 70}ms` }}>
+            <li key={card.id} className="drawn min-w-0 max-w-32 flex-1" style={{ "--i": i } as React.CSSProperties}>
               <button
                 type="button"
                 onClick={() => version && onEnlarge(version)}
                 aria-label={`${version?.name ?? card.number}, card ${i + 1} of ${game.hand.length}. Enlarge`}
-                className="block w-full rounded-md transition-transform duration-150 hover:-translate-y-1"
+                className="block w-full rounded-md transition-transform duration-(--duration-press) hover:-translate-y-1"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={version?.imageUrl}
                   alt=""
-                  className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-lg"
+                  className="aspect-[5/7] w-full rounded-md bg-raised object-cover shadow-card"
                 />
               </button>
               <p className="mt-1 truncate text-[0.625rem] text-muted sm:text-xs">{card.number}</p>
@@ -570,14 +570,14 @@ function HandStats({ deck, game, order }: { deck: Deck; game: GameState | null; 
               </>
             )}
           </p>
-          <div role="group" aria-label="Cost" className="mt-2 flex flex-wrap gap-1">
+          <div role="group" aria-label="Cost" className="mt-2 flex flex-wrap gap-1 touch:gap-2">
             {costs.map((c) => (
               <button
                 key={c}
                 type="button"
                 aria-pressed={c === cost}
                 onClick={() => setCost(c)}
-                className={`press h-7 min-w-7 rounded-full px-2 text-xs font-bold touch:h-9 touch:min-w-9 ${
+                className={`press h-7 min-w-7 rounded-full px-2 text-xs font-bold touch:h-11 touch:min-w-11 ${
                   c === cost ? "bg-text text-ink" : "bg-raised text-muted hover:text-text"
                 }`}
               >

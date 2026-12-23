@@ -28,10 +28,12 @@ export function ImportDeck({
   const canImport = leader !== null && list.leaders.length <= 1 && total > 0;
 
   const notes: string[] = [];
-  if (!isEmpty) {
+  if (isEmpty) notes.push("Paste a list to import it.");
+  else {
     if (list.leaders.length > 1) {
       notes.push(`A deck has one leader, but this has ${list.leaders.map((c) => c.cardNumber).join(" and ")}.`);
     } else if (!leader) notes.push("The list needs a leader, like 1xOP17-099.");
+    else if (total === 0) notes.push("The list needs at least one card besides the leader.");
     if (list.unknown.length > 0) notes.push(`Not in the card data, so left out: ${list.unknown.join(", ")}.`);
     if (list.unreadable.length > 0) notes.push(`Couldn't read: ${list.unreadable.join(", ")}.`);
     if (list.reduced.length > 0) notes.push(`Over the limit, so lowered: ${list.reduced.join(", ")}.`);
@@ -80,7 +82,7 @@ export function ImportDeck({
           </p>
         )}
         {notes.map((n) => (
-          <p key={n} className="text-loss">
+          <p key={n} className={isEmpty ? "text-muted" : "text-loss"}>
             {n}
           </p>
         ))}

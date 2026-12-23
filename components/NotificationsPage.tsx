@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { deleteNews, markNewsRead, type News } from "@/lib/announcements";
 import { deleteMessage, markRead, type Message, type WatchedCard } from "@/lib/market-watch";
@@ -54,7 +55,15 @@ export default function NotificationsPage() {
       />
       <div className="w-full max-w-3xl">
         {inbox.length === 0 ? (
-          <EmptyState title="No notifications yet">
+          <EmptyState
+            title="No notifications yet"
+            action={
+              <Link href="/watch" className="btn btn-quiet">
+                <Icon name="eye" className="h-4 w-4" />
+                Open Market Watch
+              </Link>
+            }
+          >
             Open a card and choose Market watch. You&apos;ll get a notification here when its price drops below the one you
             set.
           </EmptyState>

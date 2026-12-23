@@ -48,7 +48,7 @@ export function Select({ label, value, options, onChange, align, icon, className
         className={
           icon
             ? `btn btn-quiet shrink-0 max-sm:w-11 max-sm:px-0! ${className}`
-            : `field flex items-center gap-2 rounded-full! px-4! text-left transition-colors duration-150 hover:bg-hover! ${className}`
+            : `field flex items-center gap-2 rounded-full! px-4! text-left transition-colors duration-(--duration-press) hover:bg-hover! ${className}`
         }
       >
         {icon ? (
@@ -128,7 +128,7 @@ export function MultiSelect({
             setOpen(true);
           }
         }}
-        className={`field flex items-center gap-2 rounded-full! px-4! text-left transition-colors duration-150 hover:bg-hover! ${className}`}
+        className={`field flex items-center gap-2 rounded-full! px-4! text-left transition-colors duration-(--duration-press) hover:bg-hover! ${className}`}
       >
         <span className="min-w-0 flex-1 truncate">{summary}</span>
         <Icon name="chevron" className="h-4 w-4 text-muted" />

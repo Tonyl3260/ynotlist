@@ -197,7 +197,8 @@ function SyncDialog({
               cost={toAdd.reduce((sum, c) => sum + (c.marketPrice ?? 0) * c.copiesWanted, 0)}
               unpriced={toAdd.filter((c) => c.marketPrice === null).length}
             />
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex items-center gap-2">
+              {toAdd.length === 0 && <p className="text-sm text-muted">Tick the cards to add.</p>}
               <button type="button" onClick={() => setCheckedCards(null)} className="btn btn-bare">
                 Back
               </button>
@@ -279,7 +280,8 @@ function SyncDialog({
             cost={sum("estimatedCost")}
             unpriced={sum("missingPriceCount")}
           />
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex items-center gap-2">
+            {chosen.length === 0 && <p className="text-sm text-muted">Pick at least one set.</p>}
             <button type="button" onClick={close} className="btn btn-bare">
               Cancel
             </button>

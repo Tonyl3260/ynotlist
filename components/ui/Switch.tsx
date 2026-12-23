@@ -22,12 +22,12 @@ export function Switch({ checked, onToggle, label, ariaLabel = label, title, sta
     >
       <span
         aria-hidden="true"
-        className={`flex h-5 w-9 items-center rounded-full border p-0.5 transition-colors duration-150 ${
+        className={`flex h-5 w-9 items-center rounded-full border p-0.5 transition-colors duration-(--duration-press) ${
           checked ? "border-text bg-text" : "border-line-strong bg-ink"
         }`}
       >
         <span
-          className={`h-3.5 w-3.5 rounded-full transition-transform duration-150 ease-out ${
+          className={`h-3.5 w-3.5 rounded-full transition-transform duration-(--duration-spring) ease-spring ${
             checked ? "translate-x-4 bg-ink" : "bg-muted"
           }`}
         />

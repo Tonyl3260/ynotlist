@@ -238,7 +238,7 @@ function LeaderRow({
         type="button"
         onClick={() => onPick(leader.id)}
         aria-current={isSelected ? "true" : undefined}
-        className={`relative flex w-full items-center gap-2.5 py-1.5 pl-3 pr-3 text-left text-sm transition-colors duration-150 touch:py-2 ${
+        className={`relative flex w-full items-center gap-2.5 py-1.5 pl-3 pr-3 text-left text-sm transition-colors duration-(--duration-press) touch:py-2 ${
           isSelected ? "bg-raised" : "hover:bg-raised/60"
         }`}
       >

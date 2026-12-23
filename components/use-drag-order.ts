@@ -1,14 +1,42 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
+import { duration, easing, reducedMotion } from "@/lib/motion";
 
 /** How far the mouse moves before it's a drag and not a click. */
 const DRAG_PX = 6;
 /** Dragging this close to the top or bottom of the window scrolls it. */
 const EDGE_PX = 90;
 const SCROLL_PX = 12;
+/** A picked-up item grows this much. */
+const LIFT = 1.03;
 
 const isInside = ({ left, right, top, bottom }: DOMRect, x: number, y: number) =>
   x >= left && x <= right && y >= top && y <= bottom;
+
+const slides = new WeakMap<HTMLElement, Animation>();
+
+/**
+ * Runs `change`, which moves elements, and slides each one from where it was
+ * on screen to its new place. A slide still running is picked up from where
+ * it got to, so quick moves never jump.
+ */
+function slide(elements: HTMLElement[], change: () => void, how: { duration: number; easing: string }) {
+  if (reducedMotion()) {
+    change();
+    return;
+  }
+  const before = new Map(elements.map((el) => [el, el.getBoundingClientRect()]));
+  change();
+  for (const el of elements) {
+    slides.get(el)?.cancel();
+    const from = before.get(el)!;
+    const to = el.getBoundingClientRect();
+    const dx = from.left - to.left;
+    const dy = from.top - to.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+    slides.set(el, el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], how));
+  }
+}
 
 /**
  * Dragging the items of a grid into a new order. A mouse can drag an item from
@@ -58,32 +86,66 @@ export function useDragOrder<T extends { id: string }>(items: T[], enabled: bool
     let y = startY;
     let frame = 0;
 
+    const others = tiles.filter((t) => t !== tile);
+    const neighbors = { duration: duration("move"), easing: easing("out") };
+
     function step() {
       const scroll = y < EDGE_PX ? -SCROLL_PX : y > window.innerHeight - EDGE_PX ? SCROLL_PX : 0;
       if (scroll) window.scrollBy({ top: scroll, behavior: "instant" });
-      const overId = tiles.find((t) => t !== tile && isInside(t.getBoundingClientRect(), x, y))?.dataset.item;
-      if (overId && ids.includes(overId)) {
+      const overId = others.find((t) => isInside(t.getBoundingClientRect(), x, y))?.dataset.item;
+      if (overId && ids.includes(overId) && ids.indexOf(overId) !== ids.indexOf(id)) {
         const to = ids.indexOf(overId);
         ids = ids.filter((i) => i !== id);
         ids.splice(to, 0, id);
-        // Right away, so the tile is measured in its new place below.
-        flushSync(() => setOrder(ids));
+        // Right away, so the tile is measured in its new place below. The
+        // others slide over to open its gap.
+        slide(others, () => flushSync(() => setOrder(ids)), neighbors);
       }
       tile.style.transform = "";
       const slot = tile.getBoundingClientRect();
-      tile.style.transform = `translate(${x - startX + box.left - slot.left}px, ${y - startY + box.top - slot.top}px)`;
+      tile.style.transform = `translate(${x - startX + box.left - slot.left}px, ${y - startY + box.top - slot.top}px) scale(${LIFT})`;
       frame = requestAnimationFrame(step);
     }
 
-    function stop(save: boolean) {
+    /** `leaving` is the list going away mid-drag: nothing to animate, and no flushSync in its cleanup. */
+    function stop(save: boolean, leaving = false) {
       listeners.abort();
       stopDrag.current = null;
       if (!frame) return;
       cancelAnimationFrame(frame);
+      if (leaving) {
+        tile.style.transform = "";
+        delete tile.dataset.dragging;
+        return;
+      }
+      const keep = save && ids.join() !== before.join();
+      // Settles into its slot with a small overshoot, from wherever it was let go.
+      const held = tile.style.transform;
+      const from = tile.getBoundingClientRect();
       tile.style.transform = "";
-      setDraggingId(null);
-      if (save && ids.join() !== before.join()) onSave(ids);
-      else setOrder(null);
+      delete tile.dataset.dragging;
+      const settle = () =>
+        flushSync(() => {
+          setDraggingId(null);
+          if (!keep) setOrder(null);
+        });
+      slide(others, settle, neighbors);
+      if (keep) onSave(ids);
+      if (!reducedMotion()) {
+        const to = tile.getBoundingClientRect();
+        // Center to center, as the scale grows from the middle.
+        const dx = from.left - to.left + (from.width - to.width) / 2;
+        const dy = from.top - to.top + (from.height - to.height) / 2;
+        const offset = held.replace(/translate\([^)]*\)/, `translate(${dx}px, ${dy}px)`);
+        tile.style.zIndex = "20";
+        tile
+          .animate([{ transform: offset }, { transform: "none" }], {
+            duration: duration("spring"),
+            easing: easing("spring"),
+          })
+          .finished.catch(() => {})
+          .finally(() => (tile.style.zIndex = ""));
+      }
       // Letting go also clicks, which would open the item.
       const block = (click: Event) => {
         click.preventDefault();
@@ -101,12 +163,13 @@ export function useDragOrder<T extends { id: string }>(items: T[], enabled: bool
       y = p.clientY;
       if (frame || Math.hypot(x - startX, y - startY) < DRAG_PX) return;
       setDraggingId(id);
+      tile.dataset.dragging = "";
       frame = requestAnimationFrame(step);
     });
     listen("pointerup", () => stop(true));
     listen("pointercancel", () => stop(false));
     window.addEventListener("keydown", (k) => k.key === "Escape" && stop(false), options);
-    stopDrag.current = () => stop(false);
+    stopDrag.current = () => stop(false, true);
   }
 
   function moveWithKeys(e: KeyboardEvent, id: string) {

@@ -68,7 +68,7 @@ export function WatchedCardRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-hover"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left transition-colors duration-(--duration-press) hover:bg-hover"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

@@ -38,7 +38,7 @@ export function PlaysetMeter({
         // Color only, no transform: there are thousands of these in a long list.
         <span
           key={i}
-          className={`flex-1 rounded-full transition-colors duration-150 ${i < filled ? "bg-gain" : "bg-slot"}`}
+          className={`flex-1 rounded-full transition-colors duration-(--duration-press) ${i < filled ? "bg-gain" : "bg-slot"}`}
         />
       ))}
     </div>

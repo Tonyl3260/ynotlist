@@ -1,7 +1,7 @@
-import { deleteDeck, renameDeck, type Deck } from "@/lib/decks";
+import { deleteDeck, renameDeck, restoreDeck, type Deck } from "@/lib/decks";
 import { useCollection } from "@/lib/collection-context";
+import { collapseOut } from "@/lib/motion";
 import { useToast } from "@/lib/toast-context";
-import { ConfirmDialog } from "../ConfirmDialog";
 import { PortfolioName } from "../portfolio/HoldingDialogs";
 
 /* Shared by the list of decks and the deck itself. */
@@ -20,21 +20,28 @@ export function RenameDeck({ deck, onClose }: { deck: Deck; onClose: () => void 
   );
 }
 
-/** `onDelete` runs right before the deck is deleted. */
-export function DeleteDeck({ deck, onDelete, onClose }: { deck: Deck; onDelete: () => void; onClose: () => void }) {
+/**
+ * Deletes a deck right away, with Undo on the toast. Only the deck goes:
+ * cards on the other pages stay. `item` is its tile, which fades out.
+ */
+export function useDeleteDeck() {
   const { uid } = useCollection();
   const { showToast } = useToast();
-  return (
-    <ConfirmDialog
-      title={`Delete ${deck.name}?`}
-      message="Only the deck is deleted. Cards on your other pages stay as they are. This can't be undone."
-      onConfirm={() => {
-        onDelete();
-        deleteDeck(uid, deck.id).catch(() =>
-          showToast({ message: "That didn't save. Check your connection and try again." })
-        );
-      }}
-      onCancel={onClose}
-    />
-  );
+  return (deck: Deck, item?: Element | null) => {
+    collapseOut(item, () =>
+      deleteDeck(uid, deck.id).catch(() =>
+        showToast({ message: `${deck.name} wasn't deleted. Check your connection and try again.` })
+      )
+    );
+    showToast({
+      message: `Deleted ${deck.name}.`,
+      action: {
+        label: "Undo",
+        onAction: () =>
+          void restoreDeck(uid, deck).catch(() =>
+            showToast({ message: `${deck.name} couldn't be brought back. Check your connection and try again.` })
+          ),
+      },
+    });
+  };
 }

@@ -66,8 +66,9 @@ export function AppNav() {
                   key={p.href}
                   href={p.href}
                   aria-current={isCurrent ? "page" : undefined}
-                  className={`flex items-center gap-1.5 whitespace-nowrap px-1.5 text-sm font-semibold transition-colors duration-150 lg:px-2 ${
-                    isCurrent ? "text-link" : "text-muted hover:text-text"
+                  // The bar under it says which page this is, not only the color.
+                  className={`relative flex items-center gap-1.5 whitespace-nowrap px-1.5 text-sm font-semibold transition-colors duration-(--duration-press) after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:rounded-full lg:px-2 ${
+                    isCurrent ? "text-link after:bg-accent" : "text-muted hover:text-text"
                   }`}
                 >
                   <Icon name={p.icon} className="h-5 w-5 max-xl:hidden" />
@@ -106,11 +107,18 @@ export function AppNav() {
               key={p.href}
               href={p.href}
               aria-current={isCurrent ? "page" : undefined}
-              className={`flex h-16 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold transition-colors duration-150 active:bg-raised ${
+              className={`flex h-16 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold transition-colors duration-(--duration-press) ${
                 isCurrent ? "text-link" : "text-muted"
               }`}
             >
-              <Icon name={p.icon} className="h-6 w-6" />
+              {/* Filled behind the icon on the current page; pressing one fills it too. */}
+              <span
+                className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-(--duration-press) ${
+                  isCurrent ? "bg-raised" : "[a:active>&]:bg-raised"
+                }`}
+              >
+                <Icon name={p.icon} className="h-6 w-6" />
+              </span>
               {p.shortLabel ?? p.label}
             </Link>
           );

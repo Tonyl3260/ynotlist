@@ -8,6 +8,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   writeBatch,
   type Unsubscribe,
@@ -276,6 +277,12 @@ export async function editCard(
 
 export async function deleteCard(uid: string, cardId: string): Promise<void> {
   await deleteDoc(cardDoc(uid, cardId));
+}
+
+/** Puts a deleted card back exactly as it was, with the same ID, for Undo. */
+export async function restoreCard(uid: string, card: Card): Promise<void> {
+  const { id, ...data } = card;
+  await setDoc(cardDoc(uid, id), pruneUndefined(data));
 }
 
 export async function moveCard(uid: string, cardId: string, section: Section): Promise<void> {

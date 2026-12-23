@@ -6,9 +6,17 @@ import "./globals.css";
 
 const lato = Lato({ variable: "--font-lato", subsets: ["latin"], weight: ["400", "700", "900"] });
 
+const description = "Track your One Piece TCG collection, buylist and decks, with prices from TCGplayer.";
+
 export const metadata: Metadata = {
-  title: "Ynotlist",
-  description: "Personal TCG wishlist tracker",
+  // Vercel's production address, so shared previews link to the real site.
+  metadataBase: process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+    : null,
+  title: { default: "Ynotlist", template: "%s · Ynotlist" },
+  description,
+  openGraph: { type: "website", siteName: "Ynotlist", title: "Ynotlist", description },
+  twitter: { card: "summary_large_image", title: "Ynotlist", description },
 };
 
 export const viewport: Viewport = {
@@ -23,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="flex min-h-dvh flex-col">
+      <body className="flex min-h-svh flex-col">
         <AppRoot>{children}</AppRoot>
       </body>
     </html>
