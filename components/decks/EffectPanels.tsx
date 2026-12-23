@@ -77,7 +77,7 @@ export function LookPanel({
     <section
       ref={ref}
       aria-label={`${cardName(look.source)} effect`}
-      className="mb-3 scroll-mt-20 rounded-xl border border-accent/50 bg-surface p-3 shadow-floating sm:p-4"
+      className="mb-3 scroll-mt-[calc(5rem+var(--safe-top))] rounded-xl border border-accent/50 bg-surface p-3 shadow-floating sm:p-4"
     >
       <p className="text-xs font-semibold uppercase tracking-wide text-link">
         {cardName(look.source)} · {TIMING_LABELS[look.timing]}
@@ -219,7 +219,7 @@ export function TriggerPanel({
     <section
       ref={ref}
       aria-label={`${name} Trigger`}
-      className="mb-3 flex scroll-mt-20 gap-3 rounded-xl border border-accent/50 bg-surface p-3 shadow-floating sm:p-4"
+      className="mb-3 flex scroll-mt-[calc(5rem+var(--safe-top))] gap-3 rounded-xl border border-accent/50 bg-surface p-3 shadow-floating sm:p-4"
     >
       <button
         type="button"

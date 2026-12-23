@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { CollectionProvider } from "@/lib/collection-context";
 import { MarketWatchProvider } from "@/lib/market-watch-context";
 import { ProfileProvider } from "@/lib/profile-context";
+import { registerServiceWorker } from "@/lib/pwa";
 import { watchTheme } from "@/lib/theme";
 import { ToastProvider } from "@/lib/toast-context";
 import { AppNav } from "./AppNav";
@@ -27,7 +28,7 @@ function Gate({ children }: { children: ReactNode }) {
           <CardFormProvider>
             <a
               href="#main"
-              className="btn btn-primary fixed left-3 top-2 z-50 -translate-y-16 focus:translate-y-0"
+              className="btn btn-primary fixed left-3 top-[calc(0.5rem+var(--safe-top))] z-50 -translate-y-16 focus:translate-y-0"
             >
               Skip to cards
             </a>
@@ -48,6 +49,7 @@ function Gate({ children }: { children: ReactNode }) {
 
 export default function AppFrame({ children }: { children: ReactNode }) {
   useEffect(watchTheme, []);
+  useEffect(registerServiceWorker, []);
   // Sharing links work without signing in.
   const isPublic = usePathname() === "/share";
   return (

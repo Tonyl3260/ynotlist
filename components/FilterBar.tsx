@@ -79,7 +79,7 @@ export function FilterBar({
   }
 
   return (
-    <div className="sticky top-12 z-20 -mx-3 mb-2 bg-ink px-3 py-2 sm:top-14 sm:-mx-6 sm:mb-3 sm:px-6 lg:-mx-8 lg:px-8">
+    <div className="sticky top-[calc(3rem+var(--safe-top))] z-20 -mx-3 mb-2 bg-ink px-3 py-2 sm:top-[calc(3.5rem+var(--safe-top))] sm:-mx-6 sm:mb-3 sm:px-6 lg:-mx-8 lg:px-8">
       <div className="flex items-center gap-2">
         <SearchBox
           id={searchId}

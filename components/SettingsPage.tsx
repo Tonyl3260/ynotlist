@@ -14,6 +14,7 @@ import {
 } from "@/lib/username";
 import { EmptyState } from "./CardGrid";
 import { EmailSettings } from "./EmailSettings";
+import { InstallSettings } from "./InstallApp";
 import { Loader } from "./Loader";
 import { PageHeader } from "./PageHeader";
 import { ProfilePicture } from "./ProfilePicture";
@@ -45,6 +46,7 @@ export default function SettingsPage() {
           <SettingsForm savedBlocks={blockDefaults} />
           <EmailSettings />
           <ShareSettings />
+          <InstallSettings />
         </div>
       ) : (
         <Loader />

@@ -49,13 +49,20 @@ function errorText(err: unknown): string {
 
 /** Sign in, sign up and password reset. Shown on every page until someone is signed in. */
 export function SignIn() {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } = useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, redirectError } = useAuth();
   const [mode, setMode] = useState<Mode>("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(redirectError ? errorText(redirectError) : "");
+  // Back from Google with an error, when signing in from the home screen app.
+  // It can arrive after this screen shows.
+  const [shownRedirectError, setShownRedirectError] = useState(redirectError);
+  if (redirectError !== shownRedirectError) {
+    setShownRedirectError(redirectError);
+    if (redirectError) setError(errorText(redirectError));
+  }
   const [sentTo, setSentTo] = useState("");
   const text = TEXT[mode];
 
@@ -89,7 +96,7 @@ export function SignIn() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-12">
+    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-12 pt-[calc(3rem+var(--safe-top))]">
       <CardFan className="w-64 sm:w-80" />
       <div className="text-center">
         <h1>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Lato } from "next/font/google";
 import { AppRoot } from "@/components/AppRoot";
+import { INSTALL_SCRIPT } from "@/lib/install-script";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -17,6 +18,9 @@ export const metadata: Metadata = {
   description,
   openGraph: { type: "website", siteName: "Ynotlist", title: "Ynotlist", description },
   twitter: { card: "summary_large_image", title: "Ynotlist", description },
+  // Opened from an iPhone's home screen: full screen, with the page running up
+  // under a see-through status bar (the header pads for it with --safe-top).
+  appleWebApp: { capable: true, title: "Ynotlist", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
@@ -30,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${lato.variable} antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
       </head>
       <body className="flex min-h-svh flex-col">
         <AppRoot>{children}</AppRoot>

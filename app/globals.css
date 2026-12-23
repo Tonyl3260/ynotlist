@@ -13,6 +13,9 @@
 
 @layer base {
   html {
+    /* The iPhone status bar's height when opened from the home screen (the
+       page runs up under it); 0 in a browser tab. Anything stuck to the top pads for it. */
+    --safe-top: env(safe-area-inset-top, 0px);
     color-scheme: dark;
     /* Opening a dialog hides the scrollbar; keep its space so nothing shifts. */
     scrollbar-gutter: stable;

@@ -46,7 +46,7 @@ export default function SharePage() {
   const loaded = result?.id === id ? result : null;
   return (
     <main className="mx-auto flex w-full max-w-[110rem] flex-1 flex-col px-3 pb-12 sm:px-6 lg:px-8">
-      <div className="-mx-3 flex h-12 items-center border-b border-line px-3 sm:-mx-6 sm:h-14 sm:px-6 lg:-mx-8 lg:px-8">
+      <div className="-mx-3 box-content flex h-12 items-center border-b pt-(--safe-top) border-line px-3 sm:-mx-6 sm:h-14 sm:px-6 lg:-mx-8 lg:px-8">
         <Link href="/" aria-label="Ynotlist home" className="rounded-sm">
           <Brand />
         </Link>

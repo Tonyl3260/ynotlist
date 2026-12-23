@@ -5,8 +5,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useAuth } from "@/lib/auth-context";
 import { useMarketWatch } from "@/lib/market-watch-context";
 import { useProfile } from "@/lib/profile-context";
+import { useInstallWay } from "@/lib/pwa";
 import { readTheme, setTheme, type Theme } from "@/lib/theme";
 import { Avatar } from "./Avatar";
+import { IosStepsDialog, useInstall } from "./InstallApp";
 import { Floating } from "./ui/Floating";
 import { Icon, type IconName } from "./ui/icons";
 
@@ -47,6 +49,7 @@ export function AccountMenu() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const [iosSteps, setIosSteps] = useState(false);
 
   return (
     <>
@@ -72,15 +75,26 @@ export function AccountMenu() {
               buttonRef.current?.focus();
               action?.();
             }}
+            onIosSteps={() => setIosSteps(true)}
           />
         </Floating>
       )}
+      {iosSteps && <IosStepsDialog onClose={() => setIosSteps(false)} />}
     </>
   );
 }
 
-function AccountMenuPanel({ onDone }: { onDone: (action?: () => void) => void }) {
+function AccountMenuPanel({
+  onDone,
+  onIosSteps,
+}: {
+  onDone: (action?: () => void) => void;
+  /** Opens the iPhone install steps, which outlive the menu. */
+  onIosSteps: () => void;
+}) {
   const { signOut } = useAuth();
+  const installWay = useInstallWay();
+  const install = useInstall();
   const { displayName, username, photoUrl } = useProfile();
   const { unread } = useMarketWatch();
   const router = useRouter();
@@ -184,6 +198,11 @@ function AccountMenuPanel({ onDone }: { onDone: (action?: () => void) => void })
       <Row icon="gear" onSelect={() => onDone(() => router.push("/settings"))}>
         Settings
       </Row>
+      {installWay && (
+        <Row icon="install" onSelect={() => onDone(installWay === "prompt" ? install : onIosSteps)}>
+          Install app
+        </Row>
+      )}
       <Divider />
       <Row icon="signOut" danger onSelect={() => onDone(() => void signOut())}>
         Sign out

@@ -179,7 +179,7 @@ export function Matchups({ decks }: { decks: Deck[] }) {
           </p>
         </section>
 
-        <section ref={detailRef} aria-label={`${selected.name} matchups`} className="scroll-mt-16">
+        <section ref={detailRef} aria-label={`${selected.name} matchups`} className="scroll-mt-[calc(4rem+var(--safe-top))]">
           <LeaderDetail
             key={selected.id}
             leader={selected}

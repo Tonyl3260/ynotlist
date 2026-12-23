@@ -119,7 +119,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
         }
       />
 
-      <div className="sticky top-12 z-20 -mx-3 bg-ink px-3 py-2 sm:top-14 sm:-mx-6 sm:px-6 lg:hidden">
+      <div className="sticky top-[calc(3rem+var(--safe-top))] z-20 -mx-3 bg-ink px-3 py-2 sm:top-[calc(3.5rem+var(--safe-top))] sm:-mx-6 sm:px-6 lg:hidden">
         <PillTabs
           label="View"
           value={view}
@@ -145,7 +145,7 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
           )}
         </div>
         <div
-          className={`lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100svh-5.5rem)] lg:self-start lg:overflow-y-auto ${
+          className={`lg:sticky lg:top-[calc(4.5rem+var(--safe-top))] lg:max-h-[calc(100svh-5.5rem-var(--safe-top))] lg:self-start lg:overflow-y-auto ${
             view === "deck" ? "" : "max-lg:hidden"
           }`}
         >

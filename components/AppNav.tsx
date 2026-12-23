@@ -51,7 +51,7 @@ export function AppNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-line bg-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-ink pt-(--safe-top)">
         <div className="mx-auto flex h-12 max-w-[110rem] items-center gap-4 px-3 sm:h-14 sm:px-6 lg:px-8">
           <div className="flex-1 sm:max-md:hidden">
             <Link href="/" aria-label="Ynotlist home" className="inline-flex min-h-11 items-center rounded-sm">
