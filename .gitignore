@@ -63,8 +63,9 @@ screenshots/
 test-results/
 playwright-report/
 
-# claude code rules and local state (not shared)
-.claude/
+# claude code local state (not shared); .claude/rules/ is shared
+.claude/*
+!.claude/rules/
 .agents/
 CLAUDE.md
 CLAUDE.local.md
