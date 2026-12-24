@@ -38,7 +38,8 @@ function Gate({ children }: { children: ReactNode }) {
             <main
               id="main"
               tabIndex={-1}
-              className="mx-auto w-full max-w-[110rem] flex-1 px-3 pb-24 outline-none sm:px-6 sm:pb-12 lg:px-8"
+              // On phones, room for the tab bar (4rem, its border, and the home indicator's inset) plus a gap.
+              className="mx-auto w-full max-w-[110rem] flex-1 px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 sm:pb-12 lg:px-8"
             >
               {children}
             </main>

@@ -13,8 +13,9 @@
 
 @layer base {
   html {
-    /* The see-through status bar's height in the iPhone home screen app,
-       covered by the strip in layout.tsx; 0 in a browser tab. */
+    /* Whatever covers the top of the page, such as a notch in landscape or a
+       see-through status bar. 0 in a browser tab and in the home screen app,
+       whose status bar is opaque (layout.tsx). */
     --safe-top: env(safe-area-inset-top, 0px);
     color-scheme: dark;
     /* Opening a dialog hides the scrollbar; keep its space so nothing shifts. */
