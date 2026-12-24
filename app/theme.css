@@ -12,6 +12,8 @@
  */
 @theme {
   --color-ink: #0a0a0a;
+  /* Behind the iPhone status bar in the home screen app, in both themes: its text is white. */
+  --color-status-bar: #0a0a0a;
   --color-surface: #171717;
   --color-raised: #262626;
   --color-hover: #333333;

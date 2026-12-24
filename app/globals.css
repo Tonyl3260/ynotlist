@@ -13,8 +13,8 @@
 
 @layer base {
   html {
-    /* The iPhone status bar's height when opened from the home screen (the
-       page runs up under it); 0 in a browser tab. Anything stuck to the top pads for it. */
+    /* The iPhone status bar's height when opened from the home screen, where
+       the page could run up under it; 0 in a browser tab. */
     --safe-top: env(safe-area-inset-top, 0px);
     color-scheme: dark;
     /* Opening a dialog hides the scrollbar; keep its space so nothing shifts. */
@@ -26,11 +26,26 @@
     overflow: hidden;
   }
   body {
+    /* Everything starts below the status bar. Anything stuck to the top adds --safe-top too. */
+    padding-top: var(--safe-top);
     background: var(--color-ink);
     color: var(--color-text);
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     -webkit-tap-highlight-color: transparent;
+  }
+  /* Fills the status bar's area with the dark page background, so content
+     scrolling up passes under it and nothing shows behind the clock. Covers
+     the page but not dialogs and menus, which sit in the top layer. 0 tall in
+     a browser tab. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 45;
+    height: var(--safe-top);
+    background: var(--color-status-bar);
+    pointer-events: none;
   }
   button:not(:disabled),
   label:has(input[type="checkbox"]:not(:disabled)) {

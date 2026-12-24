@@ -26,9 +26,11 @@ function Gate({ children }: { children: ReactNode }) {
         <SharePublisher />
         <MarketWatchProvider uid={user.uid}>
           <CardFormProvider>
+            {/* For keyboards. Hidden in place rather than moved off screen, so a
+                taller status bar can't bring it into view; a tap never shows it. */}
             <a
               href="#main"
-              className="btn btn-primary fixed left-3 top-[calc(0.5rem+var(--safe-top))] z-50 -translate-y-16 focus:translate-y-0"
+              className="btn btn-primary pointer-events-none fixed left-3 top-[calc(0.5rem+var(--safe-top))] z-50 opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
             >
               Skip to cards
             </a>

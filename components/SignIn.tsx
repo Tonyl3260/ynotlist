@@ -96,7 +96,7 @@ export function SignIn() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-12 pt-[calc(3rem+var(--safe-top))]">
+    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-12">
       <CardFan className="w-64 sm:w-80" />
       <div className="text-center">
         <h1>
