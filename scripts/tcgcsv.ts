@@ -70,6 +70,8 @@ export interface TcgSet {
   products: Product[];
   prices: Price[];
   priceDate: string;
+  /** "2024-05-03" */
+  releasedOn: string;
 }
 
 /** TCGCSV is limiting or blocking requests. Asking again right away only makes it worse. */
@@ -208,6 +210,7 @@ export async function loadTcgSets(): Promise<TcgSet[]> {
       products: products.results,
       prices: prices.results,
       priceDate: prices.build.slice(0, 10),
+      releasedOn: publishedOn.slice(0, 10),
     });
   }
   return sets;

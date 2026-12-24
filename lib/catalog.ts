@@ -1,4 +1,5 @@
 import cardsData from "@/data/cards.json";
+import setReleases from "@/data/set-releases.json";
 import {
   CARD_RARITIES,
   DON_RARITY,
@@ -402,9 +403,7 @@ export function summarizeSetProgress(userCards: Card[]): SetProgress[] {
     set.copies += copies;
     if (copies === TARGET_OWNED_COPIES) set.playsets++;
   }
-  return [...bySet.values()].sort(
-    (a, b) => setGroupRank(a.setCode) - setGroupRank(b.setCode) || setCodeNumber(b.setCode) - setCodeNumber(a.setCode)
-  );
+  return [...bySet.values()].sort((a, b) => compareSetCodes(a.setCode, b.setCode));
 }
 
 /**
@@ -440,8 +439,11 @@ export interface MissingPlayablesSetSummary {
   missingPriceCount: number;
 }
 
-// Group order for the sync set picker: OP, EB, PRB, then ST, then anything
-// else. Newest-first within each group, by the numeric part of the code.
+/** When each set came out, by the code in card numbers: "EB01" -> "2024-05-03". Written by scripts/fetch-cards.ts. */
+const RELEASED: Record<string, string | undefined> = setReleases;
+
+// Sets out on the same day (a booster and its starter decks) go OP, EB, PRB,
+// then ST. Codes with no release (DON!!, promos) come after every set.
 const SET_GROUP_ORDER = ["OP", "EB", "PRB", "ST"];
 
 function setGroupRank(setCode: string): number {
@@ -455,35 +457,45 @@ function setCodeNumber(setCode: string): number {
 }
 
 /**
- * Sorts by newest release first, using the set implied by the card's own
- * number (not when it was added to any list): OP, EB, PRB, then ST groups
- * — same order as the Sync set picker — newest (highest) number first
- * within each group, e.g. OP18 before OP17, ST14 before ST01. Cards with
- * no cardNumber sort last.
+ * Sets by release date, newest first, or oldest first with `oldest`: EB01
+ * (May 2024) comes between OP07 and OP06, not after every OP set. Codes with
+ * no release date go last either way.
+ */
+export function compareSetCodes(codeA: string, codeB: string, oldest = false): number {
+  const [dateA, dateB] = [RELEASED[codeA], RELEASED[codeB]];
+  if (dateA !== dateB) {
+    if (!dateA) return 1;
+    if (!dateB) return -1;
+    return oldest ? dateA.localeCompare(dateB) : dateB.localeCompare(dateA);
+  }
+  const byNumber = setCodeNumber(codeB) - setCodeNumber(codeA);
+  return setGroupRank(codeA) - setGroupRank(codeB) || (oldest ? -byNumber : byNumber);
+}
+
+/**
+ * Newest set first, by when the set in the card's own number came out (not
+ * when it was added to any list), the same order as the set pickers. Cards
+ * with no cardNumber sort last.
  */
 export function compareBySetRecency(a: Pick<Card, "cardNumber">, b: Pick<Card, "cardNumber">): number {
   if (!a.cardNumber && !b.cardNumber) return 0;
   if (!a.cardNumber) return 1;
   if (!b.cardNumber) return -1;
-  const codeA = setPrefixFromCardNumber(a.cardNumber);
-  const codeB = setPrefixFromCardNumber(b.cardNumber);
-  return setGroupRank(codeA) - setGroupRank(codeB) || setCodeNumber(codeB) - setCodeNumber(codeA);
+  return compareSetCodes(setPrefixFromCardNumber(a.cardNumber), setPrefixFromCardNumber(b.cardNumber));
 }
 
-/** The reverse within each group: OP01 first. Groups stay in the same order, and cards with no number last. */
+/** Oldest set first: OP01 and the first starter decks. Cards with no number still last. */
 export function compareBySetAge(a: Pick<Card, "cardNumber">, b: Pick<Card, "cardNumber">): number {
   if (!a.cardNumber || !b.cardNumber) return compareBySetRecency(a, b);
-  const codeA = setPrefixFromCardNumber(a.cardNumber);
-  const codeB = setPrefixFromCardNumber(b.cardNumber);
-  return setGroupRank(codeA) - setGroupRank(codeB) || setCodeNumber(codeA) - setCodeNumber(codeB);
+  return compareSetCodes(setPrefixFromCardNumber(a.cardNumber), setPrefixFromCardNumber(b.cardNumber), true);
 }
 
 /**
  * Groups missing playables by the set implied by the card's own number
  * (setPrefixFromCardNumber) — not its release set — so a card is counted
  * under exactly one set bucket even if its canonical printing happens to
- * come from a differently-set row. Sorted OP, EB, PRB, ST, newest first
- * within each group, with the PROTECTED_GROUP_CODE pseudo-group last.
+ * come from a differently-set row. Newest release first (compareSetCodes),
+ * with the PROTECTED_GROUP_CODE pseudo-group last.
  *
  * A block set to excludeBlock=true drops its cards from this summary
  * entirely, except protected numbers, which get pulled into the
@@ -519,7 +531,7 @@ export function summarizeMissingPlayablesBySets(
     .sort((a, b) => {
       if (a.setCode === PROTECTED_GROUP_CODE) return 1;
       if (b.setCode === PROTECTED_GROUP_CODE) return -1;
-      return setGroupRank(a.setCode) - setGroupRank(b.setCode) || setCodeNumber(b.setCode) - setCodeNumber(a.setCode);
+      return compareSetCodes(a.setCode, b.setCode);
     });
 }
 
@@ -592,7 +604,6 @@ export function groupCardsBySets(userCards: Card[], allCards = userCards): SetGr
     .sort(
       (a, b) =>
         Number(a.setCode === PROTECTED_GROUP_CODE) - Number(b.setCode === PROTECTED_GROUP_CODE) ||
-        setGroupRank(a.setCode) - setGroupRank(b.setCode) ||
-        setCodeNumber(b.setCode) - setCodeNumber(a.setCode)
+        compareSetCodes(a.setCode, b.setCode)
     );
 }

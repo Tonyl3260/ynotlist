@@ -1,7 +1,8 @@
 /**
  * Builds the card catalog: data/cards.json, data/card-text.json and
- * data/cards.csv (scripts/catalog-files.ts says what goes in which), and
- * data/card-play.json for the solo game (scripts/card-play.ts).
+ * data/cards.csv (scripts/catalog-files.ts says what goes in which),
+ * data/card-play.json for the solo game (scripts/card-play.ts), and
+ * data/set-releases.json, when each set came out.
  *
  * - TCGCSV (scripts/tcgcsv.ts) decides which cards and versions exist, with
  *   their name, number, rarity, set, image, price and link.
@@ -30,7 +31,7 @@ import { buildPrintingKey, hasAltArtTag, isOwnSetRelease, pickBasePrinting } fro
 import type { ExtraCard } from "../lib/types";
 import { writeCardPlay } from "./card-play";
 import { CARD_TEXT_PATH, CARDS_PATH, writeCatalog, type FullCatalogCard } from "./catalog-files";
-import { listPrintings, loadTcgSets, type Details } from "./tcgcsv";
+import { listPrintings, loadTcgSets, type Details, type TcgSet } from "./tcgcsv";
 
 const RARITIES = [...CARD_RARITIES];
 
@@ -43,6 +44,7 @@ const RAW_SET_CARDS_PATH = "data/raw-allSetCards.json";
 const RAW_ST_CARDS_PATH = "data/raw-allSTCards.json";
 const OUTPUT_CSV_PATH = "data/cards.csv";
 const EXTRA_CARDS_PATH = "data/extra-cards.json";
+const SET_RELEASES_PATH = "data/set-releases.json";
 
 /** The parts of an optcgapi row that are used. */
 interface RawCard {
@@ -133,8 +135,28 @@ function printList(title: string, lines: string[]) {
   for (const line of lines) console.log(`  ${line}`);
 }
 
+/**
+ * When each set came out, by the set code in card numbers, so sets can be
+ * sorted by release (lib/catalog.ts) rather than by type and number. A joint
+ * release like OP15-EB04 dates both codes; a code out in more than one keeps
+ * the first date.
+ */
+function writeSetReleases(sets: TcgSet[]) {
+  const releases = new Map<string, string>();
+  for (const set of sets) {
+    for (const code of set.code.match(/(OP|EB|PRB|ST)\d{2}/g) ?? []) {
+      const known = releases.get(code);
+      if (!known || set.releasedOn < known) releases.set(code, set.releasedOn);
+    }
+  }
+  const inOrder = [...releases].sort(([a, dateA], [b, dateB]) => dateA.localeCompare(dateB) || a.localeCompare(b));
+  writeFileSync(SET_RELEASES_PATH, JSON.stringify(Object.fromEntries(inOrder), null, 2) + "\n");
+  console.log(`Wrote ${releases.size} release dates to ${SET_RELEASES_PATH}`);
+}
+
 async function main() {
   const tcgSets = await loadTcgSets();
+  writeSetReleases(tcgSets);
   const rawRows = [
     ...(await fetchOrLoadCached(SET_CARDS_URL, RAW_SET_CARDS_PATH)),
     ...(await fetchOrLoadCached(ST_CARDS_URL, RAW_ST_CARDS_PATH)),
