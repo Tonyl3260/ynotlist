@@ -59,8 +59,8 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
   const [open, setOpen] = useState<{ card: CatalogCard; inDeck: boolean } | null>(null);
   const openFromPool = useCallback((card: CatalogCard) => setOpen({ card, inDeck: false }), []);
   const openFromDeck = (card: CatalogCard) => setOpen({ card, inDeck: true });
-  // Phones show one at a time.
-  const [view, setView] = useState<"add" | "deck">("add");
+  // Phones show one at a time, starting with the deck itself.
+  const [view, setView] = useState<"add" | "deck">("deck");
 
   const leader = deckCard(deck.leader);
   const leaderVersion = deckVersion(deck, deck.leader);
@@ -124,8 +124,8 @@ export function DeckEditor({ deck, decks }: { deck: Deck; decks: Deck[] }) {
           label="View"
           value={view}
           options={[
-            { value: "add", label: "Add cards" },
             { value: "deck", label: `Deck (${total}/${DECK_SIZE})` },
+            { value: "add", label: "Add cards" },
           ]}
           onChange={setView}
         />
