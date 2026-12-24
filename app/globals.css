@@ -13,8 +13,9 @@
 
 @layer base {
   html {
-    /* The iPhone status bar's height when opened from the home screen, where
-       the page could run up under it; 0 in a browser tab. */
+    /* The height of anything over the top of the page, such as a see-through
+       status bar. 0 with the solid one the home screen app uses (layout.tsx),
+       and in a browser tab; the rules below keep the page clear of it if not. */
     --safe-top: env(safe-area-inset-top, 0px);
     color-scheme: dark;
     /* Opening a dialog hides the scrollbar; keep its space so nothing shifts. */

@@ -18,10 +18,10 @@ export const metadata: Metadata = {
   description,
   openGraph: { type: "website", siteName: "Ynotlist", title: "Ynotlist", description },
   twitter: { card: "summary_large_image", title: "Ynotlist", description },
-  // Opened from an iPhone's home screen: full screen, with a see-through status
-  // bar whose text is white. The page starts below it and a dark strip fills
-  // its area (body and body::before in globals.css).
-  appleWebApp: { capable: true, title: "Ynotlist", statusBarStyle: "black-translucent" },
+  // Opened from an iPhone's home screen: full screen, under a solid black status
+  // bar with white text. Not "black-translucent": the page would run up under
+  // the status bar, and iOS blurs whatever is there, the top of the header included.
+  appleWebApp: { capable: true, title: "Ynotlist", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
