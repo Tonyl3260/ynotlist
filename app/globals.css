@@ -13,9 +13,8 @@
 
 @layer base {
   html {
-    /* The height of anything over the top of the page, such as a see-through
-       status bar. 0 with the solid one the home screen app uses (layout.tsx),
-       and in a browser tab; the rules below keep the page clear of it if not. */
+    /* The see-through status bar's height in the iPhone home screen app,
+       covered by the strip in layout.tsx; 0 in a browser tab. */
     --safe-top: env(safe-area-inset-top, 0px);
     color-scheme: dark;
     /* Opening a dialog hides the scrollbar; keep its space so nothing shifts. */
@@ -34,19 +33,6 @@
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     -webkit-tap-highlight-color: transparent;
-  }
-  /* Fills the status bar's area with the dark page background, so content
-     scrolling up passes under it and nothing shows behind the clock. Covers
-     the page but not dialogs and menus, which sit in the top layer. 0 tall in
-     a browser tab. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0 0 auto;
-    z-index: 45;
-    height: var(--safe-top);
-    background: var(--color-status-bar);
-    pointer-events: none;
   }
   button:not(:disabled),
   label:has(input[type="checkbox"]:not(:disabled)) {
