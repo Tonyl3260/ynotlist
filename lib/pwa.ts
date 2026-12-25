@@ -28,6 +28,20 @@ function isIos(): boolean {
 }
 
 /**
+ * True for the browser inside an app such as Instagram or LinkedIn. Google can
+ * refuse to sign anyone in there. On iPhones, those leave "Safari" out of their
+ * name, but so does the home screen app, which is fine.
+ */
+export function isInAppBrowser(): boolean {
+  if (isStandalone()) return false;
+  const agent = navigator.userAgent;
+  return (
+    /FBAN|FBAV|Instagram|LinkedInApp|Snapchat|musical_ly|BytedanceWebview|\bLine\/|; wv\)/.test(agent) ||
+    (/iPhone|iPad|iPod/.test(agent) && !/Safari\//.test(agent))
+  );
+}
+
+/**
  * How this device can install the app: "prompt" for a button that asks the
  * browser, "ios" for the Share menu steps, or null (installed already, or the
  * browser can't).

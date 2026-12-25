@@ -26,7 +26,7 @@ import { isStandalone } from "./pwa";
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  /** Why the trip to Google and back failed, when signing in from the home screen app. */
+  /** Why the trip to Google and back in the same window failed. */
   redirectError: unknown;
   /** Also makes the account, the first time. */
   signInWithGoogle: () => Promise<void>;
@@ -40,14 +40,13 @@ interface AuthContextValue {
 }
 
 /**
- * From the home screen, a popup opens in a separate browser that on an iPhone
- * can't hand the sign-in back. Going to Google and back in the same window
- * works, but only when Firebase's sign-in page is on this site (the /__/auth
- * rewrite in next.config.ts, with NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN set to this
- * site's address): from firebaseapp.com, Safari hides the result from the app.
+ * Whether signing in can go to Google and back in the same window. It works
+ * only when Firebase's sign-in page is on this site (the /__/auth rewrite in
+ * next.config.ts, with NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN set to this site's
+ * address): from firebaseapp.com, Safari hides the result from the app.
  */
-function usesRedirect(): boolean {
-  return isStandalone() && auth.config.authDomain === location.host;
+function canRedirect(): boolean {
+  return auth.config.authDomain === location.host;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -64,16 +63,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     // Back from Google (see signInWithGoogle). A success signs in through
     // onAuthStateChanged; only a failure needs showing.
-    if (usesRedirect()) getRedirectResult(auth).catch(setRedirectError);
+    if (canRedirect()) getRedirectResult(auth).catch(setRedirectError);
     return unsubscribe;
   }, []);
 
   async function signInWithGoogle() {
     setRedirectError(null);
-    if (usesRedirect()) {
+    // From the home screen, a popup opens in a separate browser that on an
+    // iPhone can't hand the sign-in back.
+    if (isStandalone() && canRedirect()) {
       await signInWithRedirect(auth, googleProvider);
-    } else {
+      return;
+    }
+    try {
       await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const blocked = err instanceof FirebaseError && err.code === "auth/popup-blocked";
+      if (!blocked || !canRedirect()) throw err;
+      await signInWithRedirect(auth, googleProvider);
     }
   }
 

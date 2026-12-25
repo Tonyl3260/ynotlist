@@ -3,6 +3,7 @@
 import { FirebaseError } from "firebase/app";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { isInAppBrowser } from "@/lib/pwa";
 import { Wordmark } from "./AppNav";
 import { CardFan } from "./Logo";
 
@@ -56,7 +57,7 @@ export function SignIn() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(redirectError ? errorText(redirectError) : "");
-  // Back from Google with an error, when signing in from the home screen app.
+  // Back from Google with an error, after signing in without a popup.
   // It can arrive after this screen shows.
   const [shownRedirectError, setShownRedirectError] = useState(redirectError);
   if (redirectError !== shownRedirectError) {
@@ -64,6 +65,7 @@ export function SignIn() {
     if (redirectError) setError(errorText(redirectError));
   }
   const [sentTo, setSentTo] = useState("");
+  const [inApp] = useState(isInAppBrowser);
   const text = TEXT[mode];
 
   function switchTo(next: Mode) {
@@ -121,6 +123,12 @@ export function SignIn() {
             >
               {mode === "signUp" ? "Sign up with Google" : "Sign in with Google"}
             </button>
+            {inApp && (
+              <p className="text-sm text-muted">
+                Google may not work inside this app. If it doesn&apos;t, open this page in Chrome or Safari, or use your
+                email.
+              </p>
+            )}
             <div className="flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
               or
             </div>
