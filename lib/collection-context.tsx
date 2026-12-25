@@ -109,18 +109,39 @@ interface CollectionContextValue {
   /** Alts from the Wishlist don't count toward playsets. Applies to copies added while it's on. */
   excludeAlts: boolean;
   setExcludeAlts: (on: boolean) => void;
+  /** Discover shows only chase cards. */
+  chaseOnly: boolean;
+  setChaseOnly: (on: boolean) => void;
   sort: SortOption;
   setSort: (sort: SortOption) => void;
 }
 
 const EXCLUDE_ALTS_KEY = "ynotlist:exclude-alts";
+const CHASE_ONLY_KEY = "ynotlist:chase-only";
 
-function readExcludeAlts(): boolean {
+function readSwitch(key: string): boolean {
   try {
-    return localStorage.getItem(EXCLUDE_ALTS_KEY) === "true";
+    return localStorage.getItem(key) === "true";
   } catch {
     return false;
   }
+}
+
+/** An on/off setting that this browser remembers. */
+function useSavedSwitch(key: string): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => readSwitch(key));
+  const save = useCallback(
+    (next: boolean) => {
+      setOn(next);
+      try {
+        localStorage.setItem(key, String(next));
+      } catch {
+        // Storage unavailable (e.g. private browsing): it still applies for this visit.
+      }
+    },
+    [key]
+  );
+  return [on, save];
 }
 
 const CollectionContext = createContext<CollectionContextValue | undefined>(undefined);
@@ -136,15 +157,8 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
     []
   );
   const [sort, setSort] = useState<SortOption>("newest");
-  const [excludeAlts, setExcludeAltsState] = useState(readExcludeAlts);
-  const setExcludeAlts = useCallback((on: boolean) => {
-    setExcludeAltsState(on);
-    try {
-      localStorage.setItem(EXCLUDE_ALTS_KEY, String(on));
-    } catch {
-      // Storage unavailable (e.g. private browsing): it still applies for this visit.
-    }
-  }, []);
+  const [excludeAlts, setExcludeAlts] = useSavedSwitch(EXCLUDE_ALTS_KEY);
+  const [chaseOnly, setChaseOnly] = useSavedSwitch(CHASE_ONLY_KEY);
 
   // Lets the actions below read current cards without being recreated on
   // every change, so memoized tiles don't all re-render.
@@ -423,10 +437,12 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       setFilters,
       excludeAlts,
       setExcludeAlts,
+      chaseOnly,
+      setChaseOnly,
       sort,
       setSort,
     }),
-    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, sort]
+    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, sort]
   );
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;

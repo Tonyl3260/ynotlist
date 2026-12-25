@@ -39,6 +39,17 @@ export function hasAltArtTag(cardName: string): boolean {
   return ART_TAG_PATTERN.test(cardName);
 }
 
+/**
+ * Tags whose cards have their own art but that the rest of the app counts as
+ * regular printings. "Dash Pack" isn't here: most of those reuse the normal art.
+ */
+const EXTRA_CHASE_ART_PATTERN = /\([^()]*\b(?:Heroine\s*Leader|Pandaman\s*Art|Regionals)\b[^()]*\)/i;
+
+/** Like hasAltArtTag, plus the versions above. Used by Discover's "Chase cards". */
+export function hasChaseArtTag(cardName: string): boolean {
+  return hasAltArtTag(cardName) || EXTRA_CHASE_ART_PATTERN.test(cardName);
+}
+
 /** The kinds of special version to filter by. */
 export type ArtVersion = "AA" | "SP" | "Manga";
 

@@ -95,6 +95,36 @@ export function FilterSection({ title, children }: { title: string; children: Re
   );
 }
 
+/** One on/off pill, for a filter that sits outside the Filters panel. Teal with a check when on. */
+export function TogglePill({
+  label,
+  title,
+  on,
+  onToggle,
+}: {
+  label: string;
+  title?: string;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={title}
+      onClick={onToggle}
+      className={`btn shrink-0 ${on ? "btn-add" : "btn-quiet"}`}
+    >
+      {on ? (
+        <Icon name="done" className="h-4 w-4" />
+      ) : (
+        <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-line-strong" />
+      )}
+      {label}
+    </button>
+  );
+}
+
 /** Pills to pick one from. Pressing the picked one turns it off. */
 export function FilterPills({
   label,

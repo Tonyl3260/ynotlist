@@ -20,12 +20,13 @@ import { CatalogPopout } from "./CatalogPopout";
 import { FilterBar } from "./FilterBar";
 import { CardFan } from "./Logo";
 import { PageHeader } from "./PageHeader";
+import { TogglePill } from "./ui/Filters";
 
 // Sorting by set keeps this order within a set.
 const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeCompare(b.cardNumber));
 
 export default function CatalogPageContent() {
-  const { actions, sort, setSort, excludeAlts } = useCollection();
+  const { actions, sort, setSort, excludeAlts, chaseOnly, setChaseOnly } = useCollection();
   const [filters, setFilters] = usePageFilters("catalog");
   // Typing stays quick: the box shows each letter at once, and the cards catch up after.
   const deferredFilters = useDeferredValue(filters);
@@ -40,11 +41,12 @@ export default function CatalogPageContent() {
         set: deferredFilters.set,
         color: deferredFilters.color,
         subTypes: [],
+        chaseOnly,
       }),
-    [deferredFilters]
+    [deferredFilters, chaseOnly]
   );
   const sorted = useMemo(() => sortCards(filtered, sort, (c) => c.marketPrice), [filtered, sort]);
-  const { count, sentinel } = useProgressiveList(sorted.length, JSON.stringify([deferredFilters, sort]));
+  const { count, sentinel } = useProgressiveList(sorted.length, JSON.stringify([deferredFilters, sort, chaseOnly]));
 
   const { ownedByVersion, wishlisted } = useOwnedCopies();
   const addOwned = useCallback(
@@ -70,6 +72,14 @@ export default function CatalogPageContent() {
         sort={sort}
         onSortChange={setSort}
         searchId={DISCOVER_SEARCH_ID}
+        pill={
+          <TogglePill
+            label="Chase cards"
+            title="Shows only SRs, SECs, alt arts and promos"
+            on={chaseOnly}
+            onToggle={() => setChaseOnly(!chaseOnly)}
+          />
+        }
       />
 
       {filtered.length === 0 ? (
@@ -77,12 +87,21 @@ export default function CatalogPageContent() {
           title="No cards match"
           icon={<CardFan className="mb-5 h-24" />}
           action={
-            <button type="button" onClick={() => setFilters(NO_FILTERS)} className="btn btn-quiet">
+            <button
+              type="button"
+              onClick={() => {
+                setFilters(NO_FILTERS);
+                setChaseOnly(false);
+              }}
+              className="btn btn-quiet"
+            >
               Clear search and filters
             </button>
           }
         >
-          Try a different name, number or set.
+          {chaseOnly
+            ? "Chase cards is on, so regular commons, uncommons, rares and leaders are hidden."
+            : "Try a different name, number or set."}
         </EmptyState>
       ) : (
         <>

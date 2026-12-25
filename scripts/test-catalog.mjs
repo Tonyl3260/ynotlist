@@ -14,6 +14,7 @@ import {
   getCanonicalCards,
   getMissingPlayables,
   isAltVersion,
+  isChaseCard,
   planBaseMerges,
   planPrintingReview,
   resolveCatalogCard,
@@ -429,5 +430,24 @@ assert.deepEqual(groupsOf(["OP08-118", "OP05-069", "OP05-119", "OP09-118"]), { O
 assert.deepEqual(groupsOf(["OP08-118", "OP05-069", "OP05-001"]), { OP05: 2, [PROTECTED_GROUP_CODE]: 1 }, "a set with other cards keeps its own group");
 assert.deepEqual(groupsOf(["OP05-069"], ["OP05-069", "OP05-001"]), { OP05: 1 }, "filtering doesn't change a card's group");
 console.log("PASS: older sets with only manga rares share one group");
+
+// isChaseCard — Discover's "Chase cards"
+const chase = (name, rarity, set = "OP09") => isChaseCard({ name, rarity, set });
+for (const rarity of ["SR", "SEC", "PR"]) assert.ok(chase("Sabo (120)", rarity), `every ${rarity} is a chase card`);
+assert.ok(chase("Sabo (120) (Reprint)", "SR"), "in any version");
+assert.ok(chase("DON!! Card", "DON!!", "PROMO"), "anything in the promo set is a chase card");
+for (const tag of ["Alternate Art", "Parallel", "Super Alternate Art", "Red Super Alternate Art", "Super Leader Alternate Art", "SP", "TR", "Wanted Poster", "Manga", "Full Art", "Heroine Leader", "Pandaman Art", "CS26-27 Regionals Season 2 Top 64"]) {
+  for (const rarity of ["C", "UC", "R", "L"]) assert.ok(chase(`X (001) (${tag})`, rarity), `${tag} ${rarity} is a chase card`);
+}
+for (const name of ["X", "X (001)", "Nami (OP15-108)", "Mr.3 (Galdino)", "X (Reprint)", "X (Jolly Roger Foil)"]) {
+  for (const rarity of ["C", "UC", "R", "L"]) assert.ok(!chase(name, rarity), `${name} ${rarity} isn't a chase card`);
+}
+const luffys = { query: "luffy", rarity: ["L"], set: [], color: ["Red"], subTypes: [] };
+assert.deepEqual(
+  filterCatalog(catalogCards, { ...luffys, chaseOnly: true }),
+  filterCatalog(catalogCards, luffys).filter(isChaseCard),
+  "works together with the search and other filters"
+);
+console.log("PASS: chase cards are SRs, SECs, promos and alt arts");
 
 console.log("\nAll catalog logic checks passed.");

@@ -16,6 +16,7 @@ import {
 import { setPrefixFromCardNumber } from "./excluded-sets";
 import {
   hasAltArtTag,
+  hasChaseArtTag,
   isOwnSetRelease,
   pickBasePrinting,
   plainName,
@@ -82,9 +83,22 @@ export interface CatalogFilters {
   /** Any of these colors match. */
   color: string[];
   subTypes: string[];
+  /** Only chase cards (isChaseCard). */
+  chaseOnly?: boolean;
 }
 
 export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: [], set: [], color: [], subTypes: [] };
+
+/** Every SR, SEC and promo, plus any alt art of another rarity. Leaves out regular commons, uncommons, rares, leaders and DON!! cards. */
+export function isChaseCard(card: Pick<CatalogCard, "name" | "rarity" | "set">): boolean {
+  return (
+    card.rarity === "SR" ||
+    card.rarity === "SEC" ||
+    card.rarity === PROMO_RARITY ||
+    card.set === PROMO_SET ||
+    hasChaseArtTag(card.name)
+  );
+}
 
 /** Extra words the search finds a card by: its set written like TCGplayer's titles, so a pasted one works, and its kind. */
 function searchWords(c: CatalogCard): string {
@@ -95,6 +109,7 @@ function searchWords(c: CatalogCard): string {
 export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
   const matches = cardSearch(filters.query);
   return cards.filter((c) => {
+    if (filters.chaseOnly && !isChaseCard(c)) return false;
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;
     if (filters.color.length > 0 && !colorsOf(c).some((col) => filters.color.includes(col))) return false;

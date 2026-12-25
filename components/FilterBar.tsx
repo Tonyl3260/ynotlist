@@ -39,6 +39,8 @@ interface FilterBarProps {
   hasPriceChangeSort?: boolean;
   /** Adds "My order", for a page with its own drag order. */
   hasCustomSort?: boolean;
+  /** A pill beside the Filters button. On phones, the buttons then get a row of their own under the search. */
+  pill?: ReactNode;
   /** Extra controls at the end of the filters. */
   extra?: ReactNode;
 }
@@ -55,6 +57,7 @@ export function FilterBar({
   hasHideBase = false,
   hasPriceChangeSort = false,
   hasCustomSort = false,
+  pill,
   extra,
 }: FilterBarProps) {
   const sortOptions = [
@@ -80,13 +83,14 @@ export function FilterBar({
 
   return (
     <div className="sticky top-[calc(3rem+var(--safe-top))] z-20 -mx-3 mb-2 bg-ink px-3 py-2 sm:top-[calc(3.5rem+var(--safe-top))] sm:-mx-6 sm:mb-3 sm:px-6 lg:-mx-8 lg:px-8">
-      <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 ${pill ? "max-sm:flex-wrap" : ""}`}>
         <SearchBox
           id={searchId}
           value={filters.search}
           onChange={(search) => set({ search })}
           placeholder="Name, number or set"
           label="Search by name, number or set"
+          className={pill ? "max-sm:basis-full" : ""}
         />
         <Select
           label="Sort by"
@@ -140,6 +144,7 @@ export function FilterBar({
           )}
           {extra}
         </FiltersButton>
+        {pill}
       </div>
       <FilterChips chips={chips} onClear={clear} />
     </div>
