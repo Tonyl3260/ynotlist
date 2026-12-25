@@ -85,14 +85,15 @@ export interface CatalogFilters {
   subTypes: string[];
   /** Only chase cards (isChaseCard). */
   chaseOnly?: boolean;
+  /** With chaseOnly, shows every SR too. */
+  chaseWithSr?: boolean;
 }
 
 export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: [], set: [], color: [], subTypes: [] };
 
-/** Every SR, SEC and promo, plus any alt art of another rarity. Leaves out regular commons, uncommons, rares, leaders and DON!! cards. */
+/** Every SEC and promo, plus any alt art of another rarity. Leaves out regular commons, uncommons, rares, SRs, leaders and DON!! cards. */
 export function isChaseCard(card: Pick<CatalogCard, "name" | "rarity" | "set">): boolean {
   return (
-    card.rarity === "SR" ||
     card.rarity === "SEC" ||
     card.rarity === PROMO_RARITY ||
     card.set === PROMO_SET ||
@@ -109,7 +110,7 @@ function searchWords(c: CatalogCard): string {
 export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
   const matches = cardSearch(filters.query);
   return cards.filter((c) => {
-    if (filters.chaseOnly && !isChaseCard(c)) return false;
+    if (filters.chaseOnly && !isChaseCard(c) && !(filters.chaseWithSr && c.rarity === "SR")) return false;
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;
     if (filters.color.length > 0 && !colorsOf(c).some((col) => filters.color.includes(col))) return false;

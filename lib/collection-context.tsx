@@ -112,12 +112,16 @@ interface CollectionContextValue {
   /** Discover shows only chase cards. */
   chaseOnly: boolean;
   setChaseOnly: (on: boolean) => void;
+  /** Adds every SR to the chase cards. Only matters while chaseOnly is on. */
+  chaseWithSr: boolean;
+  setChaseWithSr: (on: boolean) => void;
   sort: SortOption;
   setSort: (sort: SortOption) => void;
 }
 
 const EXCLUDE_ALTS_KEY = "ynotlist:exclude-alts";
 const CHASE_ONLY_KEY = "ynotlist:chase-only";
+const CHASE_WITH_SR_KEY = "ynotlist:chase-with-sr";
 
 function readSwitch(key: string): boolean {
   try {
@@ -159,6 +163,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
   const [sort, setSort] = useState<SortOption>("newest");
   const [excludeAlts, setExcludeAlts] = useSavedSwitch(EXCLUDE_ALTS_KEY);
   const [chaseOnly, setChaseOnly] = useSavedSwitch(CHASE_ONLY_KEY);
+  const [chaseWithSr, setChaseWithSr] = useSavedSwitch(CHASE_WITH_SR_KEY);
 
   // Lets the actions below read current cards without being recreated on
   // every change, so memoized tiles don't all re-render.
@@ -439,10 +444,12 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       setExcludeAlts,
       chaseOnly,
       setChaseOnly,
+      chaseWithSr,
+      setChaseWithSr,
       sort,
       setSort,
     }),
-    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, sort]
+    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr, sort]
   );
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;

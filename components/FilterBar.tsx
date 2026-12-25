@@ -43,6 +43,8 @@ interface FilterBarProps {
   pill?: ReactNode;
   /** Extra controls at the end of the filters. */
   extra?: ReactNode;
+  /** The extra controls that are on. "Clear all" turns them off too. */
+  extraChips?: FilterChip[];
 }
 
 /** Search, sort and filters, in one row that stays under the nav. */
@@ -59,6 +61,7 @@ export function FilterBar({
   hasCustomSort = false,
   pill,
   extra,
+  extraChips = [],
 }: FilterBarProps) {
   const sortOptions = [
     ...(hasCustomSort ? [CUSTOM_SORT_OPTION] : []),
@@ -66,7 +69,10 @@ export function FilterBar({
     ...(hasPriceChangeSort ? PRICE_CHANGE_SORT_OPTIONS : []),
   ];
   const set = (patch: Partial<ListFilters>) => onChange({ ...filters, ...patch });
-  const clear = () => onChange({ ...NO_FILTERS, search: filters.search });
+  const clear = () => {
+    onChange({ ...NO_FILTERS, search: filters.search });
+    extraChips.forEach((c) => c.onRemove());
+  };
   const chips: FilterChip[] = [];
   for (const r of filters.rarity) {
     chips.push({ label: r, onRemove: () => set({ rarity: filters.rarity.filter((v) => v !== r) }) });
@@ -80,6 +86,7 @@ export function FilterBar({
   if (hasHideBase && filters.hideBase) {
     chips.push({ label: "No base cards", onRemove: () => set({ hideBase: false }) });
   }
+  chips.push(...extraChips);
 
   return (
     <div className="sticky top-[calc(3rem+var(--safe-top))] z-20 -mx-3 mb-2 bg-ink px-3 py-2 sm:top-[calc(3.5rem+var(--safe-top))] sm:-mx-6 sm:mb-3 sm:px-6 lg:-mx-8 lg:px-8">
