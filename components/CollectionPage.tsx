@@ -140,8 +140,9 @@ export default function CollectionPage({
     return sortCards(filtered, sort, (c) => resolveCatalogCard(c)?.marketPrice ?? null, {
       changeOf: (c) => changeOf(resolveCatalogCard(c)?.productId)?.percent ?? null,
       positionOf: (c) => c.position,
+      addedAtOf: tab === "completed" ? undefined : (c) => c.createdAt?.toMillis() ?? null,
     });
-  }, [tabCards, filters, sort, changeOf]);
+  }, [tab, tabCards, filters, sort, changeOf]);
 
   const { count, sentinel } = useProgressiveList(visibleCards.length, JSON.stringify([filters, sort]));
   const shown = useMemo(() => visibleCards.slice(0, count), [visibleCards, count]);
@@ -429,6 +430,7 @@ export default function CollectionPage({
           onSortChange={setSort}
           hasHideBase={tab === "completed"}
           hasPriceChangeSort
+          hasDateAddedSort={tab !== "completed"}
           hasCustomSort={tab === "aa_wishlist"}
           extra={
             tab === "playables" && (

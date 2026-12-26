@@ -10,20 +10,37 @@ export type SortOption =
   | "change-desc"
   /** Biggest drop first (percent change). */
   | "change-asc"
+  /** Buylist only: when the card was put on the list. */
+  | "added-desc"
+  | "added-asc"
   /** Wishlist only: the user's own drag order. */
   | "custom";
 
+export const isDateAddedSort = (sort: SortOption): boolean => sort === "added-desc" || sort === "added-asc";
+
 /**
  * Sorts cards for a page. Cards that tie keep their order, and ones with no
- * price (or no change, or no position) go last.
+ * price (or no change, or no position) go last. The sort is shared by every
+ * page, so date added means newest set on a page without dates.
  */
 export function sortCards<T extends { name?: string; cardNumber?: string }>(
   list: T[],
   sort: SortOption,
   priceOf: (card: T) => number | null,
-  extra: { changeOf?: (card: T) => number | null; positionOf?: (card: T) => number | undefined } = {}
+  extra: {
+    changeOf?: (card: T) => number | null;
+    positionOf?: (card: T) => number | undefined;
+    /** In milliseconds. Null for a card that's still saving, which counts as the newest. */
+    addedAtOf?: (card: T) => number | null;
+  } = {}
 ): T[] {
   const sorted = [...list];
+  if (isDateAddedSort(sort)) {
+    const { addedAtOf } = extra;
+    if (!addedAtOf) return sorted.sort(compareBySetRecency);
+    const timeOf = (card: T) => addedAtOf(card) ?? Number.MAX_SAFE_INTEGER;
+    return sorted.sort((a, b) => (sort === "added-desc" ? timeOf(b) - timeOf(a) : timeOf(a) - timeOf(b)));
+  }
   if (sort === "newest") return sorted.sort(compareBySetRecency);
   if (sort === "oldest") return sorted.sort(compareBySetAge);
   if (sort === "name-asc") return sorted.sort((a, b) => (a.name || "").localeCompare(b.name || ""));

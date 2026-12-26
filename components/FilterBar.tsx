@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { catalogColors, catalogSets } from "@/lib/catalog";
 import { NO_FILTERS, type ListFilters } from "@/lib/collection-context";
-import type { SortOption } from "@/lib/sort";
+import { isDateAddedSort, type SortOption } from "@/lib/sort";
 import { ColorDot } from "./ColorDot";
 import { FilterChips, FiltersButton, FilterSection, MultiFilterPills, type FilterChip } from "./ui/Filters";
 import { SearchBox } from "./ui/SearchBox";
@@ -21,6 +21,10 @@ const PRICE_CHANGE_SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "change-desc", label: "Price change: rising" },
   { value: "change-asc", label: "Price change: dropping" },
 ];
+const DATE_ADDED_SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: "added-desc", label: "Date added (newest first)" },
+  { value: "added-asc", label: "Date added (oldest first)" },
+];
 const CUSTOM_SORT_OPTION: { value: SortOption; label: string } = { value: "custom", label: "My order" };
 const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
 
@@ -37,6 +41,8 @@ interface FilterBarProps {
   hasHideBase?: boolean;
   /** Adds sorting by how much a card's price rose or fell over the last week. */
   hasPriceChangeSort?: boolean;
+  /** Adds sorting by when a card was put on the list. */
+  hasDateAddedSort?: boolean;
   /** Adds "My order", for a page with its own drag order. */
   hasCustomSort?: boolean;
   /** A pill beside the Filters button. On phones, the buttons then get a row of their own under the search. */
@@ -58,6 +64,7 @@ export function FilterBar({
   searchId,
   hasHideBase = false,
   hasPriceChangeSort = false,
+  hasDateAddedSort = false,
   hasCustomSort = false,
   pill,
   extra,
@@ -65,6 +72,7 @@ export function FilterBar({
 }: FilterBarProps) {
   const sortOptions = [
     ...(hasCustomSort ? [CUSTOM_SORT_OPTION] : []),
+    ...(hasDateAddedSort ? DATE_ADDED_SORT_OPTIONS : []),
     ...SORT_OPTIONS,
     ...(hasPriceChangeSort ? PRICE_CHANGE_SORT_OPTIONS : []),
   ];
@@ -101,7 +109,8 @@ export function FilterBar({
         />
         <Select
           label="Sort by"
-          value={sort}
+          // Without dates, sortCards goes by newest set instead.
+          value={isDateAddedSort(sort) && !hasDateAddedSort ? "newest" : sort}
           options={sortOptions}
           onChange={(value) => onSortChange(value as SortOption)}
           align="end"

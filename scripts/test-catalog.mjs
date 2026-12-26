@@ -27,6 +27,7 @@ import { classifyCardNumberForBlocks, isTrackedCard, PROTECTED_GROUP_CODE, SPECI
 import { movingCards } from "../lib/movers.ts";
 import { artVersion, hasAltArtTag, hasVersionTag, pickBasePrinting, plainName, stripVersionTags, versionKey } from "../lib/printings.ts";
 import { cardSearch } from "../lib/search.ts";
+import { sortCards } from "../lib/sort.ts";
 import { getTcgplayerLink } from "../lib/tcgplayer.ts";
 import { listPrintings } from "./tcgcsv.ts";
 
@@ -430,6 +431,23 @@ assert.deepEqual(groupsOf(["OP08-118", "OP05-069", "OP05-119", "OP09-118"]), { O
 assert.deepEqual(groupsOf(["OP08-118", "OP05-069", "OP05-001"]), { OP05: 2, [PROTECTED_GROUP_CODE]: 1 }, "a set with other cards keeps its own group");
 assert.deepEqual(groupsOf(["OP05-069"], ["OP05-069", "OP05-001"]), { OP05: 1 }, "filtering doesn't change a card's group");
 console.log("PASS: older sets with only manga rares share one group");
+
+// sortCards — date added, on the Buylist
+const addedCards = [
+  { name: "saving", cardNumber: "OP09-001", at: null },
+  { name: "old", cardNumber: "OP10-001", at: 1 },
+  { name: "new", cardNumber: "OP09-002", at: 3 },
+  { name: "tie", cardNumber: "OP09-003", at: 3 },
+];
+const byDateAdded = (sort) => sortCards(addedCards, sort, () => null, { addedAtOf: (c) => c.at }).map((c) => c.name);
+assert.deepEqual(byDateAdded("added-desc"), ["saving", "new", "tie", "old"]);
+assert.deepEqual(byDateAdded("added-asc"), ["old", "new", "tie", "saving"]);
+assert.deepEqual(
+  sortCards(addedCards, "added-asc", () => null),
+  sortCards(addedCards, "newest", () => null),
+  "a page without dates goes by newest set"
+);
+console.log("PASS: cards sort by date added");
 
 // isChaseCard — Discover's "Chase cards"
 const chase = (name, rarity, set = "OP09") => isChaseCard({ name, rarity, set });
