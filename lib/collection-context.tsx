@@ -115,13 +115,18 @@ interface CollectionContextValue {
   /** Adds every SR to the chase cards. Only matters while chaseOnly is on. */
   chaseWithSr: boolean;
   setChaseWithSr: (on: boolean) => void;
+  /** Shared by every page. Never "custom", which is the Wishlist's own: see wishlistMyOrder. */
   sort: SortOption;
   setSort: (sort: SortOption) => void;
+  /** The Wishlist shows the user's own drag order instead of the shared sort. */
+  wishlistMyOrder: boolean;
+  setWishlistMyOrder: (on: boolean) => void;
 }
 
 const EXCLUDE_ALTS_KEY = "ynotlist:exclude-alts";
 const CHASE_ONLY_KEY = "ynotlist:chase-only";
 const CHASE_WITH_SR_KEY = "ynotlist:chase-with-sr";
+const WISHLIST_MY_ORDER_KEY = "ynotlist:wishlist-my-order";
 
 function readSwitch(key: string): boolean {
   try {
@@ -164,6 +169,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
   const [excludeAlts, setExcludeAlts] = useSavedSwitch(EXCLUDE_ALTS_KEY);
   const [chaseOnly, setChaseOnly] = useSavedSwitch(CHASE_ONLY_KEY);
   const [chaseWithSr, setChaseWithSr] = useSavedSwitch(CHASE_WITH_SR_KEY);
+  const [wishlistMyOrder, setWishlistMyOrder] = useSavedSwitch(WISHLIST_MY_ORDER_KEY);
 
   // Lets the actions below read current cards without being recreated on
   // every change, so memoized tiles don't all re-render.
@@ -448,8 +454,10 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       setChaseWithSr,
       sort,
       setSort,
+      wishlistMyOrder,
+      setWishlistMyOrder,
     }),
-    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr, sort]
+    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr, sort, wishlistMyOrder, setWishlistMyOrder]
   );
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;

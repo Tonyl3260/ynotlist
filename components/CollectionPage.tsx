@@ -16,7 +16,7 @@ import {
 import { NO_FILTERS, useCollection, usePageFilters } from "@/lib/collection-context";
 import { collapseOut } from "@/lib/motion";
 import { cardSearch } from "@/lib/search";
-import { sortCards } from "@/lib/sort";
+import { sortCards, type SortOption } from "@/lib/sort";
 import { formatMoney } from "@/lib/tcgplayer";
 import { useToast } from "@/lib/toast-context";
 import { remainingCopies, type Card } from "@/lib/types";
@@ -97,7 +97,13 @@ export default function CollectionPage({
   tabs: ReactNode;
   panel: HTMLAttributes<HTMLDivElement>;
 }) {
-  const { uid, cards, loading, error, actions, sort, setSort } = useCollection();
+  const { uid, cards, loading, error, actions, sort: sharedSort, setSort, wishlistMyOrder, setWishlistMyOrder } =
+    useCollection();
+  const sort: SortOption = tab === "aa_wishlist" && wishlistMyOrder ? "custom" : sharedSort;
+  function changeSort(next: SortOption) {
+    if (tab === "aa_wishlist") setWishlistMyOrder(next === "custom");
+    if (next !== "custom") setSort(next);
+  }
   const [filters, setFilters] = usePageFilters(tab);
   const { openEdit } = useCardForm();
   const { showToast } = useToast();
@@ -120,6 +126,14 @@ export default function CollectionPage({
     [tab, tabCards]
   );
 
+  // An order that was just dropped, shown until the cards come back with it saved (or not saved).
+  const [dropped, setDropped] = useState<Map<string, number> | null>(null);
+  const [seenCards, setSeenCards] = useState(cards);
+  if (cards !== seenCards) {
+    setSeenCards(cards);
+    setDropped(null);
+  }
+
   const visibleCards = useMemo(() => {
     const matches = cardSearch(filters.search);
     const hasCatalogFilter = filters.rarity.length > 0 || filters.set.length > 0 || filters.color.length > 0;
@@ -139,20 +153,30 @@ export default function CollectionPage({
     });
     return sortCards(filtered, sort, (c) => resolveCatalogCard(c)?.marketPrice ?? null, {
       changeOf: (c) => changeOf(resolveCatalogCard(c)?.productId)?.percent ?? null,
-      positionOf: (c) => c.position,
+      positionOf: (c) => dropped?.get(c.id) ?? c.position,
       addedAtOf: tab === "completed" ? undefined : (c) => c.createdAt?.toMillis() ?? null,
     });
-  }, [tab, tabCards, filters, sort, changeOf]);
+  }, [tab, tabCards, filters, sort, changeOf, dropped]);
 
-  const { count, sentinel } = useProgressiveList(visibleCards.length, JSON.stringify([filters, sort]));
+  // Dropping a card on the Wishlist can change its sort, which mustn't shorten the list you're looking at.
+  const { count, sentinel } = useProgressiveList(
+    visibleCards.length,
+    JSON.stringify(tab === "aa_wishlist" ? [filters] : [filters, sort])
+  );
   const shown = useMemo(() => visibleCards.slice(0, count), [visibleCards, count]);
 
-  // Only the Wishlist, sorted by "My order" with nothing filtered out, can be dragged.
+  // Only the Wishlist, with nothing filtered out, can be dragged. Dropping a
+  // card makes what's on screen "My order", whatever it was sorted by.
   const hasActiveFilter =
     !!filters.search.trim() || filters.rarity.length > 0 || filters.color.length > 0 || filters.set.length > 0 || filters.hideBase;
-  const canDrag = tab === "aa_wishlist" && sort === "custom" && !hasActiveFilter && shown.length > 1;
+  const canDrag = tab === "aa_wishlist" && !hasActiveFilter && shown.length > 1;
   const drag = useDragOrder(shown, canDrag, (ids) => {
-    saveCardOrder(uid, shown, ids).catch(() =>
+    // Cards further down that aren't on the page yet keep their place after these.
+    const moved = new Set(ids);
+    const all = [...ids, ...visibleCards.filter((c) => !moved.has(c.id)).map((c) => c.id)];
+    setDropped(new Map(all.map((id, i) => [id, i])));
+    setWishlistMyOrder(true);
+    saveCardOrder(uid, visibleCards, all).catch(() =>
       showToast({ message: "The new order didn't save. Check your connection and try again." })
     );
   });
@@ -264,7 +288,7 @@ export default function CollectionPage({
                 data-item={card.id}
                 style={{ order: drag.orderOf(card.id) }}
                 onPointerDown={(e) => drag.startDrag(e, card.id)}
-                className={`relative ${drag.draggingId === card.id ? "z-20" : ""}`}
+                className={`relative select-none ${drag.draggingId === card.id ? "z-20" : ""}`}
               >
                 <button
                   type="button"
@@ -427,7 +451,7 @@ export default function CollectionPage({
           sets={missingSets}
           onChange={setFilters}
           sort={sort}
-          onSortChange={setSort}
+          onSortChange={changeSort}
           hasHideBase={tab === "completed"}
           hasPriceChangeSort
           hasDateAddedSort={tab !== "completed"}

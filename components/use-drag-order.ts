@@ -10,8 +10,8 @@ const SCROLL_PX = 12;
 /** A picked-up item grows this much. */
 const LIFT = 1.03;
 
-const isInside = ({ left, right, top, bottom }: DOMRect, x: number, y: number) =>
-  x >= left && x <= right && y >= top && y <= bottom;
+/** What a mouse can't drag an item by. The button that opens a tile covers all of it, so that one can. */
+const CONTROLS = "button:not(.tile-open), a:not(.tile-open), input";
 
 const slides = new WeakMap<HTMLElement, Animation>();
 
@@ -73,7 +73,7 @@ export function useDragOrder<T extends { id: string }>(items: T[], enabled: bool
     const target = e.target as HTMLElement;
     const isGrip = !!target.closest("[data-grip]");
     if (!enabled || stopDrag.current || e.button !== 0 || !e.isPrimary) return;
-    if (!isGrip && (e.pointerType !== "mouse" || target.closest("button"))) return;
+    if (!isGrip && (e.pointerType !== "mouse" || target.closest(CONTROLS))) return;
 
     const tile = e.currentTarget;
     const tiles = [...tile.parentElement!.children] as HTMLElement[];
@@ -92,7 +92,15 @@ export function useDragOrder<T extends { id: string }>(items: T[], enabled: bool
     function step() {
       const scroll = y < EDGE_PX ? -SCROLL_PX : y > window.innerHeight - EDGE_PX ? SCROLL_PX : 0;
       if (scroll) window.scrollBy({ top: scroll, behavior: "instant" });
-      const overId = others.find((t) => isInside(t.getBoundingClientRect(), x, y))?.dataset.item;
+      // Checked against the slots themselves, not where tiles are on screen: one
+      // still sliding away from the pointer would swap straight back.
+      tile.style.transform = "";
+      const home = tile.getBoundingClientRect();
+      const overId = others.find((t) => {
+        const left = home.left + t.offsetLeft - tile.offsetLeft;
+        const top = home.top + t.offsetTop - tile.offsetTop;
+        return x >= left && x <= left + t.offsetWidth && y >= top && y <= top + t.offsetHeight;
+      })?.dataset.item;
       if (overId && ids.includes(overId) && ids.indexOf(overId) !== ids.indexOf(id)) {
         const to = ids.indexOf(overId);
         ids = ids.filter((i) => i !== id);
@@ -101,7 +109,6 @@ export function useDragOrder<T extends { id: string }>(items: T[], enabled: bool
         // others slide over to open its gap.
         slide(others, () => flushSync(() => setOrder(ids)), neighbors);
       }
-      tile.style.transform = "";
       const slot = tile.getBoundingClientRect();
       tile.style.transform = `translate(${x - startX + box.left - slot.left}px, ${y - startY + box.top - slot.top}px) scale(${LIFT})`;
       frame = requestAnimationFrame(step);
@@ -188,7 +195,11 @@ export function useDragOrder<T extends { id: string }>(items: T[], enabled: bool
   return {
     draggingId,
     /** CSS `order` for an item. Undefined when the list is already in order. */
-    orderOf: (id: string) => order?.indexOf(id),
+    orderOf: (id: string) => {
+      const at = order?.indexOf(id);
+      // One that loaded in during the drag goes after the rest.
+      return at === -1 ? order!.length : at;
+    },
     startDrag,
     moveWithKeys,
   };
