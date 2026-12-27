@@ -87,8 +87,10 @@ export function Floating({
     };
   }, [anchorRef, onClose, followsAnchor, place]);
 
+  // Safari doesn't focus a tapped button, but the nearest focusable thing around
+  // it. Without tabIndex that's the page, which would close this before the click.
   return (
-    <div ref={ref} popover="manual" className={`floating ${className}`}>
+    <div ref={ref} popover="manual" tabIndex={-1} className={`floating outline-none ${className}`}>
       {children}
     </div>
   );

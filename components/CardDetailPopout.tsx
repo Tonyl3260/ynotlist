@@ -167,10 +167,11 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
               entries={saved.completedOf(otherVersion)}
               actions={saved.actions}
               onWant={
-                saved.card.section === "aa_wishlist" && saved.card.status === "active"
+                saved.card.section === "aa_wishlist" || saved.card.status === "completed"
                   ? (copies) => void saved.actions.addMoreToWishlist(otherVersion, copies)
                   : undefined
               }
+              wantedIn={saved.card.status === "completed" ? "Wishlist" : "Buylist"}
               onUse={
                 saved.card.section === "playables" && saved.card.status === "active"
                   ? () => {
@@ -182,7 +183,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
               onBack={() => setOtherVersion(null)}
             />
           )}
-          {saved && !otherVersion && <SavedControls {...saved} />}
+          {saved && !otherVersion && <SavedControls {...saved} printing={openedPrinting} />}
           {catalog && printing && (
             <CatalogCardControls key={catalogCardId(printing)} version={printing} catalog={catalog} />
           )}
@@ -285,10 +286,14 @@ function SavedMeter({
 
 function SavedControls({
   card,
+  printing,
   actions,
   onEdit,
   onDelete,
-}: Pick<SavedCardControls, "card" | "actions" | "onEdit" | "onDelete">) {
+}: Pick<SavedCardControls, "card" | "actions" | "onEdit" | "onDelete"> & {
+  /** Null for a card with no match in the catalog, which can't be added to the Wishlist from here. */
+  printing: CatalogCard | null;
+}) {
   const [amount, setAmount] = useState(1);
   const [pending, setPending] = useState(false);
   const isCompleted = card.status === "completed";
@@ -309,15 +314,36 @@ function SavedControls({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3 max-sm:gap-x-3">
         {isCompleted ? (
-          <div>
-            <p className="mb-1 text-sm text-muted">Copies of this version</p>
-            <Stepper
-              label="Copies of this version"
-              value={card.copiesAcquired}
-              min={0}
-              onStep={(v) => void actions.setCompletedCount(card, v)}
-            />
-          </div>
+          <>
+            <div>
+              <p className="mb-1 text-sm text-muted">Copies of this version</p>
+              <Stepper
+                label="Copies of this version"
+                value={card.copiesAcquired}
+                min={0}
+                onStep={(v) => void actions.setCompletedCount(card, v)}
+              />
+            </div>
+            {printing && (
+              <div>
+                <p className="mb-1 text-sm text-muted">More copies you want</p>
+                <div className="flex flex-wrap gap-2">
+                  <Stepper label="More copies you want" value={amount} min={1} onStep={setAmount} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void actions.addMoreToWishlist(printing, amount);
+                      setAmount(1);
+                    }}
+                    className="btn btn-add"
+                  >
+                    <Icon name="heart" className="h-4 w-4" />
+                    Add {amount} to Wishlist
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <>
             <div>
@@ -458,6 +484,7 @@ function OtherVersionControls({
   entries,
   actions,
   onWant,
+  wantedIn,
   onUse,
   onBack,
 }: {
@@ -467,6 +494,8 @@ function OtherVersionControls({
   actions: CardActions;
   /** Adds this version to the Wishlist too. */
   onWant?: (copies: number) => void;
+  /** What the button for that calls the list. */
+  wantedIn: "Wishlist" | "Buylist";
   /** Tracks this version in Playset instead. */
   onUse?: () => void;
   onBack: () => void;
@@ -478,7 +507,7 @@ function OtherVersionControls({
         {onWant &&
           ((copies) => (
             <button type="button" onClick={() => onWant(copies)} className="btn btn-add">
-              Add {copies} to Buylist
+              Add {copies} to {wantedIn}
             </button>
           ))}
       </AddCopies>
