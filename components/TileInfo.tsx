@@ -72,8 +72,8 @@ export function TileInfo({
 
 /**
  * Market price, which opens the card on TCGplayer, its change over the last
- * week, and the tile's round button. Every part has a fixed height and it
- * sits at the bottom, so prices line up across a row.
+ * week, and the tile's round button. Follows the card's details closely; any
+ * spare height in a row of tiles goes below it.
  */
 export function TilePrice({
   price,
@@ -104,9 +104,9 @@ export function TilePrice({
   );
   const priceClass = "relative flex h-5 w-fit max-w-full items-center gap-0.5 font-bold touch:text-sm touch:tracking-tight";
   return (
-    // On phones, where tiles are narrow, the button and its amount get their own row.
-    <div className="mt-auto flex items-center justify-between gap-1 pt-2 touch:flex-col touch:items-stretch touch:gap-0 touch:pt-1.5">
-      <div className="min-w-0 flex-1">
+    // On phones, where tiles are narrow, the button and its amount get their own row, at the bottom of the tile.
+    <div className="flex items-center justify-between gap-1 pt-1.5 touch:flex-1 touch:flex-col touch:items-stretch">
+      <div className="min-w-0 flex-1 touch:flex-none">
         {link ? (
           <a
             href={link.url}
@@ -124,7 +124,7 @@ export function TilePrice({
         )}
         <p
           title={change ? `Change over the last ${CHANGE_DAYS} days` : undefined}
-          className={`flex h-7 flex-wrap content-start gap-x-1 overflow-hidden text-[0.6875rem] leading-3.5 ${changeTone(change?.amount ?? 0)}`}
+          className={`flex min-h-3.5 flex-wrap content-start gap-x-1 overflow-hidden text-[0.6875rem] leading-3.5 ${changeTone(change?.amount ?? 0)}`}
         >
           {change && (
             <>
@@ -155,7 +155,7 @@ export function TileAmount({
   children: ReactNode;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1.5 touch:gap-2">
+    <div className="flex shrink-0 items-center gap-1.5 touch:mt-auto touch:gap-2">
       <QuantityInput
         value={value}
         min={1}

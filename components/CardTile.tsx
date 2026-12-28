@@ -3,7 +3,7 @@
 import { memo, useState } from "react";
 import { resolveCatalogCard } from "@/lib/catalog";
 import type { CardActions } from "@/lib/collection-context";
-import { formatMoney, getTcgplayerLink } from "@/lib/tcgplayer";
+import { getTcgplayerLink } from "@/lib/tcgplayer";
 import { cardImageSrc, remainingCopies, type Card } from "@/lib/types";
 import type { PriceChange } from "@/lib/use-price-changes";
 import { CardArt } from "./CardArt";
@@ -131,11 +131,6 @@ export const CardTile = memo(function CardTile({
           </TileAmount>
         )}
       </TilePrice>
-      {isCompleted && (
-        <p className="mt-1 flex flex-wrap justify-between gap-x-2 border-t border-line pt-2 text-xs text-muted touch:text-[0.6875rem]">
-          Total <span className="font-semibold text-text">{price === null ? "No price" : formatMoney(price * card.copiesAcquired)}</span>
-        </p>
-      )}
     </article>
   );
 });

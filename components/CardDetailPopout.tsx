@@ -152,7 +152,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
             <div className="space-y-4 rounded-lg border border-line p-4">
               {saved && !otherVersion && (
                 <>
-                  <SavedMeter {...saved} />
+                  {saved.card.status !== "completed" && <SavedMeter {...saved} />}
                   <SavedControls {...saved} printing={openedPrinting} />
                 </>
               )}
@@ -221,10 +221,13 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
 }
 
 /** One line of the controls: what it is on the left, the control on the right. */
-function ControlRow({ label, children }: { label: string; children: ReactNode }) {
+function ControlRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <p className="text-sm">{label}</p>
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold">{label}</p>
+        {hint && <p className="text-muted">{hint}</p>}
+      </div>
       {children}
     </div>
   );
@@ -271,23 +274,13 @@ function VersionOwned({ count }: { count: number }) {
   return <p className="mb-1.5 text-sm font-semibold">You own {count} of this version</p>;
 }
 
+/** For Buylist cards. Collection's count is part of its controls. */
 function SavedMeter({
   card,
   ownedCopies,
-  playsetOwned,
   versionOwned,
   otherOwned,
-}: Pick<SavedCardControls, "card" | "ownedCopies" | "playsetOwned" | "versionOwned" | "otherOwned">) {
-  if (card.status === "completed") {
-    // Without a number there's no playset to count towards.
-    if (!card.cardNumber) return <VersionOwned count={card.copiesAcquired} />;
-    return (
-      <div>
-        <VersionOwned count={versionOwned} />
-        <p className="text-sm font-semibold">{playsetLabel(playsetOwned, targetCopies(card.cardNumber))}</p>
-      </div>
-    );
-  }
+}: Pick<SavedCardControls, "card" | "ownedCopies" | "versionOwned" | "otherOwned">) {
   const meter = meterFor(card, ownedCopies);
   return (
     <div>
@@ -307,11 +300,12 @@ function SavedMeter({
 
 function SavedControls({
   card,
+  playsetOwned,
   printing,
   actions,
   onEdit,
   onDelete,
-}: Pick<SavedCardControls, "card" | "actions" | "onEdit" | "onDelete"> & {
+}: Pick<SavedCardControls, "card" | "playsetOwned" | "actions" | "onEdit" | "onDelete"> & {
   /** Null for a card with no match in the catalog, which can't be added to the Wishlist from here. */
   printing: CatalogCard | null;
 }) {
@@ -335,27 +329,48 @@ function SavedControls({
     <div className="space-y-4">
       {isCompleted ? (
         <>
-          <ControlRow label="Copies of this version">
-            <Stepper
-              label="Copies of this version"
-              value={card.copiesAcquired}
-              min={0}
-              onStep={(v) => void actions.setCompletedCount(card, v)}
-            />
-          </ControlRow>
+          <div className="space-y-2">
+            <ControlRow
+              label="You own"
+              hint={[
+                // Without a number there's no playset to count towards.
+                card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
+                printing?.marketPrice != null && `Worth\u00a0${formatMoney(printing.marketPrice * card.copiesAcquired)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              <Stepper
+                label="Copies of this version"
+                value={card.copiesAcquired}
+                min={0}
+                onStep={(v) => void actions.setCompletedCount(card, v)}
+              />
+            </ControlRow>
+            {isAltVersion(card) && (
+              <div className="-mx-2">
+                <Switch
+                  spread
+                  label="Exclude from playset"
+                  checked={!!card.excludeFromPlayset}
+                  onToggle={() => void actions.setExcluded([card], !card.excludeFromPlayset)}
+                  stateText={card.excludeFromPlayset ? "On" : "Off"}
+                />
+              </div>
+            )}
+          </div>
           {printing && (
-            <div className="space-y-3 border-t border-line pt-4">
-              <ControlRow label="More copies you want">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
+              <p className="text-sm font-semibold">Want more?</p>
+              <div className="flex flex-wrap gap-2 max-sm:w-full">
                 <Stepper label="More copies you want" value={amount} min={1} onStep={setAmount} />
-              </ControlRow>
-              <div className={ACTIONS}>
                 <button
                   type="button"
                   onClick={() => {
                     void actions.addMoreToWishlist(printing, amount);
                     setAmount(1);
                   }}
-                  className="btn btn-add"
+                  className="btn btn-add-outline flex-auto px-3!"
                 >
                   <Icon name="heart" className="h-4 w-4" />
                   Add {amount} to Wishlist
@@ -404,21 +419,12 @@ function SavedControls({
           </div>
         </>
       )}
-      {(isCompleted ? isAltVersion(card) : card.section === "playables") && (
+      {!isCompleted && card.section === "playables" && (
         <div>
           <div className="-ml-2 flex">
-            {isCompleted ? (
-              <Switch
-                label="Exclude from playset"
-                checked={!!card.excludeFromPlayset}
-                onToggle={() => void actions.setExcluded([card], !card.excludeFromPlayset)}
-                stateText={card.excludeFromPlayset ? "On" : "Off"}
-              />
-            ) : (
-              <ExcludeAltsSwitch />
-            )}
+            <ExcludeAltsSwitch />
           </div>
-          {!isCompleted && <p className="text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>}
+          <p className="text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>
         </div>
       )}
       {card.notes && <p className="whitespace-pre-line text-sm text-muted">{card.notes}</p>}

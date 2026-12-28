@@ -7,9 +7,11 @@ interface SwitchProps {
   title?: string;
   /** The word beside the switch that says which state it's in. */
   stateText: string;
+  /** Fills the row: the label on the left, the switch on the right. */
+  spread?: boolean;
 }
 
-export function Switch({ checked, onToggle, label, ariaLabel = label, title, stateText }: SwitchProps) {
+export function Switch({ checked, onToggle, label, ariaLabel = label, title, stateText, spread }: SwitchProps) {
   return (
     <button
       type="button"
@@ -18,7 +20,7 @@ export function Switch({ checked, onToggle, label, ariaLabel = label, title, sta
       aria-label={ariaLabel}
       title={title}
       onClick={onToggle}
-      className="flex min-h-9 items-center gap-2 rounded-full px-2 text-sm hover:bg-raised touch:min-h-11"
+      className={`flex min-h-9 items-center gap-2 rounded-full px-2 text-sm hover:bg-raised touch:min-h-11 ${spread ? "w-full flex-row-reverse" : ""}`}
     >
       <span
         aria-hidden="true"
@@ -32,8 +34,8 @@ export function Switch({ checked, onToggle, label, ariaLabel = label, title, sta
           }`}
         />
       </span>
-      <span className="font-semibold">{label}</span>
-      <span className={`min-w-12 text-left ${checked ? "" : "text-muted"}`}>{stateText}</span>
+      <span className={`font-semibold ${spread ? "order-last mr-auto" : ""}`}>{label}</span>
+      <span className={`${spread ? "" : "min-w-12 text-left"} ${checked ? "" : "text-muted"}`}>{stateText}</span>
     </button>
   );
 }
