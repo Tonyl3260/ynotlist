@@ -4,9 +4,11 @@ import { useRef, useState, type ReactNode } from "react";
 import { cardTextOf, useCardTexts } from "@/lib/card-text";
 import { catalogCardId, getCardVersions, isAltVersion, targetCopies } from "@/lib/catalog";
 import { useCollection, type CardActions } from "@/lib/collection-context";
+import { useReveal } from "@/lib/leaks";
 import { hasVersionTag, versionTags } from "@/lib/printings";
 import { formatMoney, formatPrice, getTcgplayerLink } from "@/lib/tcgplayer";
 import { cardImageSrc, remainingCopies, type Card, type CatalogCard } from "@/lib/types";
+import { formatDate } from "@/lib/use-amounts";
 import { meterFor } from "./CardTile";
 import { MarketWatch } from "./MarketWatch";
 import { EXCLUDE_ALTS_HINT, ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
@@ -213,7 +215,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
 }
 
 /** Leans toward a mouse pointer like a card held to the light. Still on touch and with reduced motion. */
-function TiltArt({ src, alt }: { src: string | undefined; alt: string }) {
+export function TiltArt({ src, alt }: { src: string | undefined; alt: string }) {
   const ref = useRef<HTMLDivElement>(null);
 
   function handleMove(e: React.PointerEvent) {
@@ -588,13 +590,15 @@ function VersionTile({ version: v, isShown, onPick }: { version: CatalogCard; is
 function CardFacts({ printing }: { printing: CatalogCard }) {
   const texts = useCardTexts();
   const text = texts && cardTextOf(texts, printing);
+  const reveal = useReveal(printing.cardNumber);
   const facts = [
     ["Color", printing.color],
     ["Cost", printing.cost],
     ["Power", printing.power],
     ["Counter", printing.counter],
     ["Attribute", printing.attribute],
-    ["Subtypes", printing.subTypes],
+    ["Subtypes", printing.subTypes ?? reveal?.subTypes ?? null],
+    ["Revealed", reveal?.revealedOn ? formatDate(reveal.revealedOn) : null],
   ].filter(([, value]) => value !== null && value !== "");
   return (
     <section className="space-y-3 text-sm">

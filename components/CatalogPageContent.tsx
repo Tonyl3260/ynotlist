@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import {
   catalogCardId,
@@ -40,7 +41,17 @@ export default function CatalogPageContent() {
   // Typing stays quick: the box shows each letter at once, and the cards catch up after.
   const deferredFilters = useDeferredValue(filters);
   const changeOf = usePriceChanges();
-  const [detailCard, setDetailCard] = useState<CatalogCard | null>(null);
+  // A link from the Leaks tab opens its card: "/?card=544523".
+  const pathname = usePathname();
+  const linkedId = useSearchParams().get("card");
+  const [detailCard, setDetailCard] = useState<CatalogCard | null>(
+    () => catalogCards.find((c) => catalogCardId(c) === linkedId) ?? null
+  );
+  function closeDetail() {
+    setDetailCard(null);
+    // So reloading doesn't open it again.
+    if (linkedId) window.history.replaceState(null, "", pathname);
+  }
 
   const filtered = useMemo(
     () =>
@@ -151,7 +162,7 @@ export default function CatalogPageContent() {
       </DiscoverTabs>
 
       {detailCard && (
-        <CatalogPopout key={catalogCardId(detailCard)} card={detailCard} onClose={() => setDetailCard(null)} />
+        <CatalogPopout key={catalogCardId(detailCard)} card={detailCard} onClose={closeDetail} />
       )}
     </>
   );

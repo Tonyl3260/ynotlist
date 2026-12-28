@@ -1,44 +1,72 @@
 /**
- * Lists the revealed cards of sets that aren't out yet, for the Leaks page.
- * Run daily by .github/workflows/update-leaks.yml, which publishes the list and
- * its pictures to the public `leak-data` branch.
+ * Lists the revealed cards of the sets in data/leak-sets.json, for the Leaks
+ * page. Run every 3 hours by .github/workflows/update-leaks.yml, which
+ * publishes the list and its pictures to the public `leak-data` branch.
  *
  * Usage: tsx scripts/update-leaks.ts <folder>
  *
+ * - The set's `reveals` page (optcg.gg's spoilers, which has no feed or API)
+ *   has a picture of each card and the day it was shown, often the same day.
+ *   Each picture is downloaded once and saved small.
  * - TCGCSV (scripts/tcgcsv.ts) has each card's details, usually within a day or
- *   two of Bandai showing it in English. TCGplayer's pictures come around release.
- * - optcg.gg's spoilers page has a picture of each card and the day it was
- *   shown, often the same day. Each picture is downloaded once and saved small.
+ *   two of Bandai showing it in English. Asked at most once a day: their rule.
  * - Bandai's page for the set has pictures, closer to release. It can also show
  *   cards the others don't have yet.
  * - data/leak-text.json has text typed from the picture, for cards none of
  *   them have text for yet. Theirs is used once they do.
  *
- * If TCGCSV fails, nothing is written and the last list stays up. The others
- * only add to it, so a problem there is skipped.
+ * Sites are read by scripts/polite-fetch.ts, one request per page. If any of
+ * them fails or refuses, nothing is written: the last list stays up, and the
+ * run fails with the reason. Only a missing picture is skipped, and tried
+ * again next time.
+ *
+ * Once a set is out and in the catalog, it retires (lib/leak-rules.ts): it
+ * leaves the list, isn't checked again, and what's worth keeping goes to
+ * reveals.json for Discover.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
+import catalogData from "../data/cards.json";
+import leakSets from "../data/leak-sets.json";
 import leakText from "../data/leak-text.json";
-import { addDays } from "../lib/price-history";
+import { setCodes, settleReleased, sharesSet, type Reveals, type WaitingCard } from "../lib/leak-rules";
 import { hasAltArtTag } from "../lib/printings";
 import type { LeakedCard, LeaksFile, UpcomingSet } from "../lib/leaks";
-import { fieldOf, listPrintings, loadUpcomingSets, type UpcomingTcgSet } from "./tcgcsv";
+import type { CatalogCard } from "../lib/types";
+import { BlockedError, politeFetch } from "./polite-fetch";
+import { fieldOf, listPrintings, listTcgGroups, loadProducts, type TcgGroup } from "./tcgcsv";
 
 const BANDAI = "https://en.onepiece-cardgame.com";
-const SPOILERS_URL = "https://www.optcg.gg/spoilers";
 const IMAGE_HOST = "https://image.optcg.gg/";
 /** Enough for the popout on a sharp screen. */
 const IMAGE_WIDTH = 640;
-/** A set stays listed this long after release. The page drops it once the catalog has it. */
-const KEEP_DAYS = 60;
+/** After this many refused pictures, no more are asked for. A single one can just be missing. */
+const MAX_REFUSALS = 2;
+
+interface SetConfig {
+  name: string;
+  /** YYYY-MM-DD */
+  releasedOn: string;
+  /** The page its reveals are on, or null to not check it. */
+  reveals: string | null;
+}
 
 const folder = process.argv[2];
 if (!folder) throw new Error("Usage: tsx scripts/update-leaks.ts <folder>");
 const path = join(folder, "leaks.json");
-const today = new Date().toISOString().slice(0, 10);
-const before: LeaksFile | null = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+const revealsPath = join(folder, "reveals.json");
+const now = new Date().toISOString();
+const today = now.slice(0, 10);
+const readJson = <T,>(file: string): T | null => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
+const before = readJson<LeaksFile>(path);
+const config = leakSets as Record<string, SetConfig>;
+const catalog = catalogData as CatalogCard[];
+
+/** Shows at the top of the run's page on GitHub, not only in its log. */
+function report(level: "notice" | "warning" | "error", message: string) {
+  console.log(process.env.GITHUB_ACTIONS ? `::${level}::${message}` : `${level}: ${message}`);
+}
 
 /** What Bandai's page shows of a set's own cards, by number. Regular versions only. */
 function readOfficialCards(html: string, codes: string[]): Map<string, { imageUrl: string; name: string | null }> {
@@ -57,14 +85,11 @@ function readOfficialCards(html: string, codes: string[]): Map<string, { imageUr
 
 async function officialCards(code: string, codes: string[]) {
   const url = `${BANDAI}/products/${code.toLowerCase()}.html`;
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) throw new Error(String(res.status));
-    return readOfficialCards(await res.text(), codes);
-  } catch (err) {
-    console.log(`${code}: skipped ${url} (${err instanceof Error ? err.message : err})`);
-    return new Map<string, { imageUrl: string; name: string | null }>();
-  }
+  const res = await politeFetch(url);
+  // Not up yet.
+  if (res.status === 404) return new Map<string, { imageUrl: string; name: string | null }>();
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return readOfficialCards(await res.text(), codes);
 }
 
 /** What can be missing from one source and filled in from another. */
@@ -155,21 +180,22 @@ function readSpoilers(html: string): Map<string, Spoiler> {
   return cards;
 }
 
-/** Null if the page can't be read. */
-async function loadSpoilers(): Promise<Map<string, Spoiler> | null> {
-  try {
-    const res = await fetch(SPOILERS_URL, { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) throw new Error(String(res.status));
-    const cards = readSpoilers(await res.text());
-    if (cards.size === 0) throw new Error("no cards on it");
-    return cards;
-  } catch (err) {
-    // A warning, because new pictures stop until it's fixed.
-    const problem = `Skipped ${SPOILERS_URL} (${err instanceof Error ? err.message : err})`;
-    console.log(process.env.GITHUB_ACTIONS ? `::warning::${problem}` : problem);
-    return null;
+const spoilerPages = new Map<string, Map<string, Spoiler>>();
+
+/** Every card on a reveals page. Sets share it, so it's asked for once. */
+async function loadSpoilers(url: string): Promise<Map<string, Spoiler>> {
+  let cards = spoilerPages.get(url);
+  if (!cards) {
+    const res = await politeFetch(url);
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    cards = readSpoilers(await res.text());
+    if (cards.size === 0) throw new Error(`${url}: no cards on it`);
+    spoilerPages.set(url, cards);
   }
+  return cards;
 }
+
+let refusals = 0;
 
 /** A small copy in the saved folder, made the first time the picture is seen. Null if it can't be. */
 async function savePicture(cardNumber: string, url: string): Promise<string | null> {
@@ -178,8 +204,9 @@ async function savePicture(cardNumber: string, url: string): Promise<string | nu
   if (!id) return null;
   const file = `images/${cardNumber}-${id}.webp`;
   if (existsSync(join(folder, file))) return file;
+  if (refusals >= MAX_REFUSALS) return null;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    const res = await politeFetch(url);
     if (!res.ok) throw new Error(String(res.status));
     const small = await sharp(Buffer.from(await res.arrayBuffer()))
       .resize({ width: IMAGE_WIDTH, withoutEnlargement: true })
@@ -189,7 +216,9 @@ async function savePicture(cardNumber: string, url: string): Promise<string | nu
     writeFileSync(join(folder, file), small);
     return file;
   } catch (err) {
-    console.log(`${cardNumber}: no picture from ${url} (${err instanceof Error ? err.message : err})`);
+    if (err instanceof BlockedError) refusals++;
+    report("error", `${cardNumber}: no picture this time. ${err instanceof Error ? err.message : err}`);
+    if (refusals === MAX_REFUSALS) report("error", `Stopped asking for pictures: ${new URL(url).host} keeps refusing them`);
     return null;
   }
 }
@@ -211,19 +240,23 @@ function fillFacts(...sources: (Partial<Facts> | undefined)[]): Facts {
   };
 }
 
-async function toUpcoming(set: UpcomingTcgSet, spoilers: Map<string, Spoiler> | null): Promise<UpcomingSet> {
-  // "OP15EB04" holds cards of both.
-  const codes = set.code.match(/(OP|EB|PRB|PEB|ST)\d{2}/g) ?? [set.code];
+/** Without when we found it, for telling whether anything changed. */
+const contentOf = (card: LeakedCard) => JSON.stringify({ ...card, addedAt: undefined });
+
+async function checkSet(set: UpcomingSet, revealsUrl: string, group: TcgGroup | undefined): Promise<UpcomingSet> {
+  const codes = setCodes(set.code);
+  const spoilers = await loadSpoilers(revealsUrl);
   const official = await officialCards(set.code, codes);
-  const known = before?.sets.find((s) => s.code === set.code)?.cards ?? [];
-  const products = new Map(set.products.map((p) => [p.productId, p]));
+  const listedProducts = group ? await loadProducts(group.groupId) : [];
+  const known = set.cards;
+  const products = new Map(listedProducts.map((p) => [p.productId, p]));
   const typed: Record<string, Partial<Facts> | undefined> = leakText;
 
   /** The regular version's picture. A full-size one if there is one, or else the small copy. */
   async function pictureOf(cardNumber: string, tcgplayer: string | null, old: LeakedCard | undefined) {
     const fullSize = official.get(cardNumber)?.imageUrl ?? tcgplayer;
     if (fullSize) return { imageUrl: fullSize };
-    const spoiler = spoilers?.get(cardNumber);
+    const spoiler = spoilers.get(cardNumber);
     const image = spoiler ? await savePicture(cardNumber, spoiler.imageUrl) : null;
     if (image) return { imageUrl: null, image };
     // From an earlier day.
@@ -231,53 +264,66 @@ async function toUpcoming(set: UpcomingTcgSet, spoilers: Map<string, Spoiler> | 
     return { imageUrl: old?.imageUrl ?? null, ...(hasOld ? { image: old.image } : {}) };
   }
 
-  const cards: LeakedCard[] = [];
-  for (const p of listPrintings({ ...set, prices: [], priceDate: today })) {
+  /** By product, or by number for cards TCGplayer doesn't have, so none is here twice. */
+  const found = new Map<number | string, LeakedCard>();
+  function add(card: LeakedCard, old: LeakedCard | undefined) {
+    const next = { ...card, addedAt: old ? (old.addedAt ?? `${old.revealedOn}T00:00:00.000Z`) : now };
+    // Unchanged cards stay exactly as they were saved.
+    found.set(card.productId ?? card.cardNumber, old?.addedAt && contentOf(old) === contentOf(next) ? old : next);
+  }
+
+  for (const p of listPrintings({ ...set, products: listedProducts, prices: [], priceDate: today })) {
     const product = products.get(p.productId)!;
     const isRegular = !hasAltArtTag(p.name);
     const old =
       known.find((c) => c.productId === p.productId) ??
       (isRegular ? known.find((c) => c.productId === null && c.cardNumber === p.cardNumber) : undefined);
-    const spoiler = isRegular ? spoilers?.get(p.cardNumber) : undefined;
+    const spoiler = isRegular ? spoilers.get(p.cardNumber) : undefined;
     const tcgplayer = product.imageCount ? p.imageUrl : null;
     const listed = { rarity: p.rarity, type: fieldOf(product, "CardType") ?? null, life: fieldOf(product, "Life") ?? null, ...p.details };
-    cards.push({
+    add({
       cardNumber: p.cardNumber,
       name: p.name,
       productId: p.productId,
-      ...fillFacts(listed, spoilers?.get(p.cardNumber)?.facts, typed[p.cardNumber]),
+      ...fillFacts(listed, spoilers.get(p.cardNumber)?.facts, typed[p.cardNumber]),
       ...(isRegular ? await pictureOf(p.cardNumber, tcgplayer, old) : { imageUrl: tcgplayer ?? old?.imageUrl ?? null }),
       // Later edits on TCGplayer don't make a card new again.
       revealedOn: spoiler?.revealedOn ?? old?.revealedOn ?? product.modifiedOn?.slice(0, 10) ?? today,
-    });
+      ...((spoiler || old?.isRevealDate) && { isRevealDate: true }),
+    }, old);
   }
 
   // Shown, but not on TCGplayer yet.
-  const listed = new Set(cards.map((c) => c.cardNumber));
+  const listed = new Set([...found.values()].map((c) => c.cardNumber));
   const inSet = (cardNumber: string) => codes.includes(cardNumber.split("-")[0]);
-  const shown = new Set([...official.keys(), ...(spoilers?.keys() ?? [])].filter(inSet));
-  // Cards only an unreadable page had stay listed.
-  if (!spoilers) for (const c of known) if (c.productId === null) shown.add(c.cardNumber);
+  const shown = new Set([...official.keys(), ...spoilers.keys()].filter(inSet));
+  // Reveals pages can drop a set once it's out. Its cards stay until it retires.
+  if (set.releasedOn < today) for (const c of known) if (c.productId === null) shown.add(c.cardNumber);
   for (const cardNumber of shown) {
     if (listed.has(cardNumber)) continue;
     const old = known.find((c) => c.productId === null && c.cardNumber === cardNumber);
-    const spoiler = spoilers?.get(cardNumber);
-    cards.push({
+    const spoiler = spoilers.get(cardNumber);
+    add({
       cardNumber,
       name: spoiler?.name ?? official.get(cardNumber)?.name ?? old?.name ?? cardNumber,
       productId: null,
-      ...fillFacts(spoiler?.facts, old, typed[cardNumber]),
+      ...fillFacts(spoiler?.facts, typed[cardNumber], old),
       ...(await pictureOf(cardNumber, null, old)),
       revealedOn: spoiler?.revealedOn ?? old?.revealedOn ?? today,
-    });
+      ...((spoiler || old?.isRevealDate) && { isRevealDate: true }),
+    }, old);
   }
 
+  const cards = [...found.values()];
   if (cards.length === 0 && known.length > 0) throw new Error(`${set.code} had ${known.length} cards, and now none`);
   cards.sort((a, b) => b.revealedOn.localeCompare(a.revealedOn) || a.cardNumber.localeCompare(b.cardNumber));
-  const isNew = cards.filter((c) => !known.some((k) => k.cardNumber === c.cardNumber)).length;
-  const withPicture = cards.filter((c) => c.imageUrl || c.image).length;
-  console.log(`${set.code}: ${cards.length} cards, ${isNew} new, ${withPicture} with a picture, ${cards.filter((c) => c.cardText).length} with text`);
-  return { code: set.code, name: set.name, releasedOn: set.releasedOn, cards };
+  const isNew = cards.filter((c) => c.addedAt === now).length;
+  const same = cards.filter((c) => known.includes(c)).length;
+  const numbers = new Set(cards.map((c) => c.cardNumber));
+  const dropped = [...new Set(known.map((c) => c.cardNumber))].filter((n) => !numbers.has(n));
+  console.log(`${set.code}: ${cards.length} cards: ${isNew} new, ${cards.length - isNew - same} changed, ${same} the same`);
+  if (dropped.length > 0) console.log(`${set.code}: no longer listed anywhere: ${dropped.join(", ")}`);
+  return { ...set, cards };
 }
 
 /** Pictures no card uses anymore. */
@@ -288,21 +334,73 @@ function removeOldPictures(sets: UpcomingSet[]) {
   for (const name of readdirSync(dir)) if (!used.has(`images/${name}`)) rmSync(join(dir, name));
 }
 
+const describe = ({ code, card }: WaitingCard) => `${card.cardNumber} ${card.name} (${code})`;
+
+/** Points out what data/leak-sets.json is missing or has wrong. */
+function compareWithTcgcsv(groups: TcgGroup[]) {
+  for (const g of groups) {
+    const code = Object.keys(config).find((c) => sharesSet(c, g.code));
+    if (!code) {
+      if (g.releasedOn > today) report("notice", `TCGplayer lists ${g.code} ${g.name}, out ${g.releasedOn}. To show its leaks, add it to data/leak-sets.json.`);
+    } else if (config[code].releasedOn !== g.releasedOn) {
+      report("notice", `data/leak-sets.json has ${code} out on ${config[code].releasedOn}, and TCGplayer has ${g.releasedOn}.`);
+    }
+  }
+}
+
 async function main() {
-  const upcoming = await loadUpcomingSets(addDays(today, -KEEP_DAYS));
-  const spoilers = await loadSpoilers();
+  const retiredBefore = before?.retired ?? {};
+  const saved = before?.sets ?? [];
+  const configured = Object.entries(config)
+    .filter(([code]) => !retiredBefore[code])
+    .map(([code, { name, releasedOn }]) => ({ code, name, releasedOn, cards: saved.find((s) => s.code === code)?.cards ?? [] }));
+  const others = saved.filter((s) => !config[s.code]);
+
+  const state = settleReleased(
+    { sets: [...configured, ...others], waiting: before?.waiting ?? [], reveals: readJson<Reveals>(revealsPath) ?? {}, retired: retiredBefore },
+    catalog,
+    today
+  );
+  for (const code of Object.keys(state.retired)) {
+    console.log(`${code}: ${retiredBefore[code] ? `skipped, retired on ${state.retired[code]}` : "retired: it's out, and its cards are on Discover"}`);
+  }
+  if (state.waiting.length > 0) console.log(`Not in the catalog yet, from retired sets: ${state.waiting.map(describe).join(", ")}`);
+  if (state.missing.length > 0) {
+    report("warning", `Leaked, but still not in the catalog 30 days after release, so removed. Worth a look: ${state.missing.map(describe).join(", ")}`);
+  }
+
+  const toCheck = state.sets.filter((s) => config[s.code]?.reveals);
+  const groups = toCheck.length > 0 ? await listTcgGroups() : [];
+  compareWithTcgcsv(groups);
   const sets: UpcomingSet[] = [];
-  for (const set of upcoming) sets.push(await toUpcoming(set, spoilers));
-  sets.sort((a, b) => a.releasedOn.localeCompare(b.releasedOn) || a.code.localeCompare(b.code));
-  removeOldPictures(sets);
+  const taken = new Set<number>();
+  for (const set of state.sets) {
+    const reveals = config[set.code]?.reveals;
+    if (!reveals) {
+      console.log(`${set.code}: skipped, no reveals page in data/leak-sets.json`);
+      sets.push(set);
+      continue;
+    }
+    if (set.releasedOn < today) report("warning", `${set.code} is out, but too few of its cards are on Discover to retire it. Run npm run fetch-cards.`);
+    // Two sets sold as one, like OP15 and EB04, are a single group. Its cards go to the first.
+    const group = groups.find((g) => sharesSet(g.code, set.code) && !taken.has(g.groupId));
+    if (group) taken.add(group.groupId);
+    sets.push(await checkSet(set, reveals, group));
+  }
+
+  const listed = sets.filter((s) => s.cards.length > 0);
+  listed.sort((a, b) => a.releasedOn.localeCompare(b.releasedOn) || a.code.localeCompare(b.code));
+  removeOldPictures(listed);
   mkdirSync(folder, { recursive: true });
-  const file: LeaksFile = { checkedOn: today, sets };
+  const file: LeaksFile = { checkedAt: now, checkedOn: today, sets: listed, waiting: state.waiting, retired: state.retired };
   writeFileSync(path, JSON.stringify(file));
-  console.log(`Wrote ${sets.length} sets to ${path}`);
+  writeFileSync(revealsPath, JSON.stringify(state.reveals));
+  console.log(`Wrote ${listed.length} sets to ${path}, and ${Object.keys(state.reveals).length} released cards to ${revealsPath}`);
 }
 
 main().catch((err) => {
   console.error(err);
-  if (process.env.GITHUB_ACTIONS) console.log(`::error::${err instanceof Error ? err.message : err}`);
+  const blocked = err instanceof BlockedError ? "The site doesn't want this check, so it stopped. " : "";
+  report("error", `${blocked}${err instanceof Error ? err.message : err}. Nothing was changed: the last list stays up.`);
   process.exit(1);
 });

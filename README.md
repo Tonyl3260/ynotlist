@@ -135,11 +135,21 @@ A fork needs its own address in `PRICES_URL` in `lib/use-prices.ts`.
 
 ## Leaks
 
-The **Update leaks** workflow (`.github/workflows/update-leaks.yml`) runs every day and saves the
-revealed cards of sets that aren't out yet to the `leak-data` branch, which Discover's Leaks tab
-reads. Card text comes from TCGCSV, and pictures and reveal dates from optcg.gg's spoilers page,
-then from Bandai and TCGplayer once they have them. A set leaves the tab once
-`npm run fetch-cards` has added it to the catalog.
+The **Update leaks** workflow (`.github/workflows/update-leaks.yml`) runs every 3 hours and saves
+the revealed cards of the sets in `data/leak-sets.json` to the `leak-data` branch, which
+Discover's Leaks tab reads. To check now, use **Run workflow** on the workflow's page. Pictures and
+reveal dates come from optcg.gg's spoilers page, card text from TCGCSV (synced at most once a day,
+which is their rule), then from Bandai and TCGplayer once they have them.
+
+To add a set, add it to `data/leak-sets.json` with its name, release date and `reveals` page, or
+`null` to not check it. It shows on the tab once its first card is found. The job log says when
+TCGplayer lists a set that isn't there yet, or has another date.
+
+A set leaves the tab, and isn't checked again, once it's out and 90% of its leaked cards are in the
+catalog. That needs `npm run fetch-cards` after the release, committed to `main`. Leaked cards that
+still aren't in the catalog 30 days after release are listed in the job log, then removed.
+
+If a site fails or refuses a check, the run fails with the reason and the last list stays up.
 
 A brand-new card can have a picture a day or two before its text is typed out anywhere. To add
 the text sooner, put it in `data/leak-text.json` on `main` (GitHub's website works too). It shows

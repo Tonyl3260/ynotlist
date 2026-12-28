@@ -11,6 +11,7 @@
     "deploy-rules": "firebase deploy --only firestore:rules --project ynotlist",
     "fetch-cards": "tsx scripts/fetch-cards.ts",
     "test-catalog": "tsx scripts/test-catalog.mjs",
+    "test-leaks": "tsx scripts/test-leaks.mjs",
     "test-prices": "tsx scripts/test-prices.mjs"
   },
   "dependencies": {

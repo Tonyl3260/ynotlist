@@ -222,21 +222,30 @@ export async function loadTcgSets(): Promise<TcgSet[]> {
   return sets;
 }
 
-export type UpcomingTcgSet = Pick<TcgSet, "groupId" | "code" | "name" | "products" | "releasedOn">;
-
-/** Boosters and starter decks that come out after `since`, with the products listed so far. */
-export async function loadUpcomingSets(since: string): Promise<UpcomingTcgSet[]> {
-  const groups = await loadFile<Group>(`${ONE_PIECE}/groups`, "groups");
-  const sets: UpcomingTcgSet[] = [];
-  for (const { groupId, name, abbreviation, publishedOn } of groups.results) {
-    const code = normalizeSetId(abbreviation);
-    const releasedOn = publishedOn.slice(0, 10);
-    if (releasedOn <= since || RELEASE_EVENT.test(name) || !UPCOMING_CODE.test(code)) continue;
-    const products = await loadFile<Product>(`${ONE_PIECE}/${groupId}/products`, `${groupId}-products`);
-    sets.push({ groupId, code, name: name.replace(/^[^:]*:\s*/, ""), products: products.results, releasedOn });
-  }
-  return sets;
+export interface TcgGroup {
+  groupId: number;
+  code: string;
+  name: string;
+  /** YYYY-MM-DD */
+  releasedOn: string;
 }
+
+/** Every booster and starter deck TCGCSV lists, out or not. */
+export async function listTcgGroups(): Promise<TcgGroup[]> {
+  const groups = await loadFile<Group>(`${ONE_PIECE}/groups`, "groups");
+  return groups.results
+    .filter((g) => UPCOMING_CODE.test(normalizeSetId(g.abbreviation)) && !RELEASE_EVENT.test(g.name))
+    .map(({ groupId, name, abbreviation, publishedOn }) => ({
+      groupId,
+      code: normalizeSetId(abbreviation),
+      name: name.replace(/^[^:]*:\s*/, ""),
+      releasedOn: publishedOn.slice(0, 10),
+    }));
+}
+
+/** The products listed so far in one group. */
+export const loadProducts = async (groupId: number): Promise<Product[]> =>
+  (await loadFile<Product>(`${ONE_PIECE}/${groupId}/products`, `${groupId}-products`)).results;
 
 /** What every version of a card number shares. */
 export type Details = Pick<CatalogCard, "color" | "cost" | "power" | "counter" | "attribute" | "subTypes"> & {

@@ -1,17 +1,24 @@
-# Saves the revealed cards of sets that aren't out yet to the public
+# Saves the revealed cards of the sets in data/leak-sets.json to the public
 # `leak-data` branch, for the Leaks page. That branch only ever holds card
 # details and pictures: this job can't reach Firebase or user data.
 name: Update leaks
 
 on:
   schedule:
-    # After TCGCSV's daily update, around 20:00 UTC.
-    - cron: "47 22 * * *"
+    # Every 3 hours, away from the start of the hour, when GitHub is busiest.
+    - cron: "47 */3 * * *"
   workflow_dispatch:
-  # So a change to the job, or typed text, shows up right away.
+  # So a new set, typed text, a catalog update or a change to the job shows up right away.
   push:
     branches: [main]
-    paths: [data/leak-text.json, scripts/update-leaks.ts, .github/workflows/update-leaks.yml]
+    paths:
+      - data/leak-sets.json
+      - data/leak-text.json
+      - data/cards.json
+      - lib/leak-rules.ts
+      - scripts/update-leaks.ts
+      - scripts/polite-fetch.ts
+      - .github/workflows/update-leaks.yml
 
 permissions:
   contents: write
@@ -49,6 +56,15 @@ jobs:
             exit 1
           fi
 
+      # TCGCSV's rules allow one sync a day, so its files are kept between runs.
+      # scripts/tcgcsv.ts asks again once they're a day old.
+      - uses: actions/cache@v5
+        with:
+          path: data/tcgcsv
+          key: leaks-tcgcsv-${{ github.run_id }}
+          restore-keys: leaks-tcgcsv-
+
+      # If a check fails, this fails too, and the last list stays published.
       - name: Update leaks
         run: npx tsx scripts/update-leaks.ts saved
 
@@ -57,7 +73,7 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           mkdir publish
-          cp saved/leaks.json publish/
+          cp saved/leaks.json saved/reveals.json publish/
           if [ -d saved/images ]; then cp -r saved/images publish/; fi
           cd publish
           git init --quiet --initial-branch leak-data
@@ -67,5 +83,5 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit --quiet -m "Revealed cards"
-          # One commit, replaced each day, so the repository doesn't keep growing.
+          # One commit, replaced each time, so the repository doesn't keep growing.
           git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" leak-data
