@@ -96,106 +96,113 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
 
   return (
     <Modal title={name} description={subtitle || undefined} width="sm:max-w-4xl" onClose={onClose}>
-      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-[19rem_1fr] sm:grid-rows-[auto_auto_1fr] sm:gap-x-7">
-        <div className="self-start max-sm:mx-auto max-sm:w-52 sm:sticky sm:top-0 sm:row-span-3">
-          <TiltArt src={imageSrc} alt={name} />
+      {/* Two columns on desktop. On phones their parts are laid out as one grid, with the price beside the picture. */}
+      <div className="grid grid-cols-[42%_1fr] gap-4 sm:grid-cols-[15.25rem_1fr] sm:gap-7">
+        <div className="space-y-5 max-sm:contents">
+          <div className="max-sm:order-1">
+            <TiltArt src={imageSrc} alt={name} />
+          </div>
+          {printing && (
+            <div className="max-sm:order-4 max-sm:col-span-full">
+              <CardFacts printing={printing} />
+            </div>
+          )}
         </div>
 
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 space-y-5 max-sm:contents">
+          <div className="space-y-3 max-sm:order-2">
             {printing && (
               <div>
-                <p className="text-3xl font-black leading-none">{formatPrice(printing)}</p>
+                <p className="text-3xl font-black leading-none max-sm:text-2xl max-sm:leading-none">{formatPrice(printing)}</p>
                 {printing.marketPrice !== null && (
                   <p className="mt-1 text-xs text-muted">
-                    {printing.lowPrice !== null && `Low ${formatMoney(printing.lowPrice)} · `}as of {printing.priceDate}
+                    {printing.lowPrice !== null && `Low ${formatMoney(printing.lowPrice)} · `}
+                    <span className="whitespace-nowrap">as of {formatDate(printing.priceDate)}</span>
                   </p>
                 )}
               </div>
             )}
-            {link ? (
-              <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
-                {link.label}
-                <Icon name="external" className="h-4 w-4 text-muted" />
-              </a>
-            ) : (
-              <div>
-                <button type="button" disabled className="btn btn-quiet">
-                  View on TCGplayer
-                </button>
-                <p className="mt-1 text-xs text-muted">Add a card number to get a link</p>
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2 max-sm:flex-col max-sm:*:px-3">
+              {link ? (
+                <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={link.label} title={link.label} className="btn btn-quiet">
+                  <Icon name="external" className="h-4 w-4 text-muted" />
+                  TCGplayer
+                </a>
+              ) : (
+                <p className="text-xs text-muted">Add a card number to get a TCGplayer link</p>
+              )}
+              {printing?.productId && (
+                <>
+                  <button type="button" onClick={() => setShowPrices(true)} className="btn btn-quiet">
+                    <Icon name="chart" className="h-4 w-4 text-muted" />
+                    Price history
+                  </button>
+                  <MarketWatch
+                    key={printing.productId}
+                    card={{ ...printing, productId: printing.productId }}
+                    catalogPrice={printing.marketPrice}
+                  />
+                </>
+              )}
+            </div>
           </div>
 
-          {printing?.productId && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setShowPrices(true)} className="btn btn-quiet">
-                <Icon name="chart" className="h-4 w-4 text-muted" />
-                View price history
-              </button>
-              <MarketWatch
-                key={printing.productId}
-                card={{ ...printing, productId: printing.productId }}
-                catalogPrice={printing.marketPrice}
-              />
+          <div className="space-y-4 max-sm:order-3 max-sm:col-span-full">
+            {printing && note?.(printing)}
+            <div className="space-y-4 rounded-lg border border-line p-4">
+              {saved && !otherVersion && (
+                <>
+                  <SavedMeter {...saved} />
+                  <SavedControls {...saved} printing={openedPrinting} />
+                </>
+              )}
+              {saved && otherVersion && (
+                <OtherVersionControls
+                  key={catalogCardId(otherVersion)}
+                  version={otherVersion}
+                  entries={saved.completedOf(otherVersion)}
+                  actions={saved.actions}
+                  onWant={
+                    saved.card.section === "aa_wishlist" || saved.card.status === "completed"
+                      ? (copies) => void saved.actions.addMoreToWishlist(otherVersion, copies)
+                      : undefined
+                  }
+                  wantedIn={saved.card.status === "completed" ? "Wishlist" : "Buylist"}
+                  onUse={
+                    saved.card.section === "playables" && saved.card.status === "active"
+                      ? () => {
+                          setOtherVersion(null);
+                          void saved.actions.chooseVersion(saved.card, otherVersion);
+                        }
+                      : undefined
+                  }
+                  onBack={() => setOtherVersion(null)}
+                />
+              )}
+              {catalog && printing && (
+                <>
+                  <div>
+                    <VersionOwned count={catalog.versionOwned(printing)} />
+                    <PlaysetMeter
+                      owned={catalog.versionOwned(printing)}
+                      total={targetCopies(printing.cardNumber)}
+                      label={versionLabel(catalog.versionOwned(printing), targetCopies(printing.cardNumber))}
+                      className="h-2!"
+                    />
+                    <p className="mt-1.5 text-sm text-muted">
+                      {playsetLabel(catalog.owned, targetCopies(printing.cardNumber))}
+                    </p>
+                  </div>
+                  <CatalogCardControls key={catalogCardId(printing)} version={printing} catalog={catalog} />
+                </>
+              )}
             </div>
-          )}
+          </div>
 
-          {printing && note?.(printing)}
-
-          {saved && !otherVersion && <SavedMeter {...saved} />}
-          {catalog && printing && (
-            <div>
-              <VersionOwned count={catalog.versionOwned(printing)} />
-              <PlaysetMeter
-                owned={catalog.versionOwned(printing)}
-                total={targetCopies(printing.cardNumber)}
-                label={versionLabel(catalog.versionOwned(printing), targetCopies(printing.cardNumber))}
-                className="h-2!"
-              />
-              <p className="mt-1.5 text-sm text-muted">
-                {playsetLabel(catalog.owned, targetCopies(printing.cardNumber))}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="sm:col-start-2">
-          {saved && otherVersion && (
-            <OtherVersionControls
-              key={catalogCardId(otherVersion)}
-              version={otherVersion}
-              entries={saved.completedOf(otherVersion)}
-              actions={saved.actions}
-              onWant={
-                saved.card.section === "aa_wishlist" || saved.card.status === "completed"
-                  ? (copies) => void saved.actions.addMoreToWishlist(otherVersion, copies)
-                  : undefined
-              }
-              wantedIn={saved.card.status === "completed" ? "Wishlist" : "Buylist"}
-              onUse={
-                saved.card.section === "playables" && saved.card.status === "active"
-                  ? () => {
-                      setOtherVersion(null);
-                      void saved.actions.chooseVersion(saved.card, otherVersion);
-                    }
-                  : undefined
-              }
-              onBack={() => setOtherVersion(null)}
-            />
-          )}
-          {saved && !otherVersion && <SavedControls {...saved} printing={openedPrinting} />}
-          {catalog && printing && (
-            <CatalogCardControls key={catalogCardId(printing)} version={printing} catalog={catalog} />
-          )}
-        </div>
-
-        <div className="space-y-5 sm:col-start-2">
           {hasOtherVersions && (
-            <section>
+            <section className="max-sm:order-5 max-sm:col-span-full">
               <h3 className="mb-2 text-sm font-semibold">Versions ({versions.length})</h3>
-              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              <ul className="grid grid-cols-3 gap-2 lg:grid-cols-4">
                 {versions.map((v) => (
                   <VersionTile
                     key={catalogCardId(v)}
@@ -207,12 +214,24 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
               </ul>
             </section>
           )}
-          {printing && <CardFacts printing={printing} />}
         </div>
       </div>
     </Modal>
   );
 }
+
+/** One line of the controls: what it is on the left, the control on the right. */
+function ControlRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-sm">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+/** Buttons side by side at the same width, or stacked where they don't fit. */
+const ACTIONS = "flex flex-wrap gap-2 *:flex-auto *:px-3";
 
 /** Leans toward a mouse pointer like a card held to the light. Still on touch and with reduced motion. */
 export function TiltArt({ src, alt }: { src: string | undefined; alt: string }) {
@@ -313,80 +332,78 @@ function SavedControls({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 max-sm:gap-x-3">
-        {isCompleted ? (
-          <>
-            <div>
-              <p className="mb-1 text-sm text-muted">Copies of this version</p>
-              <Stepper
-                label="Copies of this version"
-                value={card.copiesAcquired}
-                min={0}
-                onStep={(v) => void actions.setCompletedCount(card, v)}
-              />
-            </div>
-            {printing && (
-              <div>
-                <p className="mb-1 text-sm text-muted">More copies you want</p>
-                <div className="flex flex-wrap gap-2">
-                  <Stepper label="More copies you want" value={amount} min={1} onStep={setAmount} />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void actions.addMoreToWishlist(printing, amount);
-                      setAmount(1);
-                    }}
-                    className="btn btn-add"
-                  >
-                    <Icon name="heart" className="h-4 w-4" />
-                    Add {amount} to Wishlist
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div>
-              <p className="mb-1 text-sm text-muted">Copies needed</p>
-              <Stepper
-                label="Copies needed"
-                value={remainingCopies(card)}
-                min={0}
-                onStep={(v) => void actions.setNeeded(card, v)}
-              />
-            </div>
-            <div>
-              <p className="mb-1 text-sm text-muted">{isWishlist ? "Copies to add" : "Copies you got"}</p>
-              <div className="flex flex-wrap gap-2">
-                <Stepper label="Copies to add" value={amount} min={1} onStep={setAmount} />
-                {isWishlist && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void actions.setNeeded(card, remainingCopies(card) + amount);
-                      setAmount(1);
-                    }}
-                    className="btn btn-add"
-                  >
-                    Add {amount} to Buylist
-                  </button>
-                )}
+    <div className="space-y-4">
+      {isCompleted ? (
+        <>
+          <ControlRow label="Copies of this version">
+            <Stepper
+              label="Copies of this version"
+              value={card.copiesAcquired}
+              min={0}
+              onStep={(v) => void actions.setCompletedCount(card, v)}
+            />
+          </ControlRow>
+          {printing && (
+            <div className="space-y-3 border-t border-line pt-4">
+              <ControlRow label="More copies you want">
+                <Stepper label="More copies you want" value={amount} min={1} onStep={setAmount} />
+              </ControlRow>
+              <div className={ACTIONS}>
                 <button
                   type="button"
-                  onClick={addCopies}
-                  disabled={pending}
-                  aria-busy={pending}
-                  className={`btn ${isWishlist ? "btn-add-outline" : "btn-add"}`}
+                  onClick={() => {
+                    void actions.addMoreToWishlist(printing, amount);
+                    setAmount(1);
+                  }}
+                  className="btn btn-add"
                 >
-                  {isWishlist ? `Add ${amount} to Collection` : "Add"}
+                  <Icon name="heart" className="h-4 w-4" />
+                  Add {amount} to Wishlist
                 </button>
               </div>
             </div>
-          </>
-        )}
-      </div>
+          )}
+        </>
+      ) : (
+        <>
+          <ControlRow label="Copies needed">
+            <Stepper
+              label="Copies needed"
+              value={remainingCopies(card)}
+              min={0}
+              onStep={(v) => void actions.setNeeded(card, v)}
+            />
+          </ControlRow>
+          <div className="space-y-3 border-t border-line pt-4">
+            <ControlRow label={isWishlist ? "Copies to add" : "Copies you got"}>
+              <Stepper label="Copies to add" value={amount} min={1} onStep={setAmount} />
+            </ControlRow>
+            <div className={ACTIONS}>
+              {isWishlist && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void actions.setNeeded(card, remainingCopies(card) + amount);
+                    setAmount(1);
+                  }}
+                  className="btn btn-add"
+                >
+                  Add {amount} to Buylist
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={addCopies}
+                disabled={pending}
+                aria-busy={pending}
+                className={`btn ${isWishlist ? "btn-add-outline" : "btn-add"}`}
+              >
+                Add {amount} to Collection
+              </button>
+            </div>
+          </div>
+        </>
+      )}
       {(isCompleted ? isAltVersion(card) : card.section === "playables") && (
         <div>
           <div className="-ml-2 flex">
@@ -411,7 +428,7 @@ function SavedControls({
           {card.soldDate && ` on ${card.soldDate}`}
         </p>
       )}
-      <div className="-ml-3.5 flex">
+      <div className="-mx-3 -mb-2 flex justify-between border-t border-line pt-2">
         <button type="button" onClick={onEdit} className="btn btn-bare">
           <Icon name="edit" className="h-4 w-4" />
           Edit
@@ -456,16 +473,18 @@ function AddCopies({
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-3">
+      <ControlRow label="Copies to add">
         <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
+      </ControlRow>
+      <div className={ACTIONS}>
         {children?.(copies)}
         <button type="button" onClick={add} disabled={pending} aria-busy={pending} className="btn btn-add-outline">
           Add {copies} to Collection
         </button>
       </div>
       {version.isAltArt && (
-        <div className="-ml-2 mt-2 flex">
+        <div className="-ml-2 flex">
           <Switch
             label="Exclude from playset"
             checked={excluded}
@@ -531,9 +550,9 @@ function OtherVersionControls({
 function CatalogCardControls({ version, catalog }: { version: CatalogCard; catalog: CatalogControls }) {
   const wishlisted = catalog.wishlisted.has(catalogCardId(version));
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {wishlisted && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <Icon name="heart" className="h-4 w-4" filled />
             On your Wishlist
@@ -601,8 +620,8 @@ function CardFacts({ printing }: { printing: CatalogCard }) {
     ["Revealed", reveal?.revealedOn ? formatDate(reveal.revealedOn) : null],
   ].filter(([, value]) => value !== null && value !== "");
   return (
-    <section className="space-y-3 text-sm">
-      <dl className="flex flex-wrap gap-x-6 gap-y-2">
+    <section className="space-y-4 text-sm">
+      <dl className="flex flex-wrap gap-x-5 gap-y-2">
         {facts.map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-muted">{label}</dt>
@@ -610,7 +629,7 @@ function CardFacts({ printing }: { printing: CatalogCard }) {
           </div>
         ))}
       </dl>
-      {text && <p className="max-w-prose whitespace-pre-line leading-relaxed text-text">{text}</p>}
+      {text && <p className="max-w-prose whitespace-pre-line text-base leading-relaxed text-text">{text}</p>}
     </section>
   );
 }

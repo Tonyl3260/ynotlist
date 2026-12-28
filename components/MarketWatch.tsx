@@ -8,6 +8,7 @@ import { formatMoney, parsePrice } from "@/lib/tcgplayer";
 import { useToast } from "@/lib/toast-context";
 import { useLatestPrices } from "@/lib/use-prices";
 import { Icon } from "./ui/icons";
+import { Modal } from "./ui/Modal";
 
 /** Sets the price a card has to drop below for a notification. Give it the card's productId as its key. */
 export function MarketWatch({ card, catalogPrice }: { card: WatchedCard; catalogPrice: number | null }) {
@@ -25,41 +26,34 @@ export function MarketWatch({ card, catalogPrice }: { card: WatchedCard; catalog
       })
     );
 
-  if (editing) {
-    return (
-      <WatchForm
-        current={watch?.below}
-        productId={card.productId}
-        catalogPrice={catalogPrice}
-        onSave={(below) => {
-          setEditing(false);
-          orWarn(saveWatch(uid, card, below));
-        }}
-        onCancel={() => setEditing(false)}
-      />
-    );
-  }
-  if (!watch) {
-    return (
-      <button type="button" onClick={() => setEditing(true)} className="btn btn-quiet">
-        <Icon name="bell" className="h-4 w-4 text-muted" />
-        Market watch
-      </button>
-    );
-  }
   return (
-    <div className="flex flex-wrap items-center gap-x-1 text-sm">
-      <p className="mr-2 flex items-center gap-2">
-        <Icon name="bell" className="h-4 w-4 text-muted" />
-        Watching for below {formatMoney(watch.below)}
-      </p>
-      <button type="button" onClick={() => setEditing(true)} className="btn btn-bare px-2!">
-        Change
+    <>
+      <button type="button" onClick={() => setEditing(true)} className="btn btn-quiet">
+        <Icon name="bell" className={`h-4 w-4 ${watch ? "text-link" : "text-muted"}`} />
+        {watch ? `Below ${formatMoney(watch.below)}` : "Market watch"}
+        {watch && <span className="sr-only">: change or stop this market watch</span>}
       </button>
-      <button type="button" onClick={() => orWarn(deleteWatch(uid, card.productId))} className="btn btn-danger-quiet px-2!">
-        Stop
-      </button>
-    </div>
+      {editing && (
+        <Modal title="Market watch" description={card.name} width="sm:max-w-sm" onClose={() => setEditing(false)}>
+          <WatchForm
+            current={watch?.below}
+            productId={card.productId}
+            catalogPrice={catalogPrice}
+            onSave={(below) => {
+              setEditing(false);
+              orWarn(saveWatch(uid, card, below));
+            }}
+            onStop={
+              watch &&
+              (() => {
+                setEditing(false);
+                orWarn(deleteWatch(uid, card.productId));
+              })
+            }
+          />
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -68,13 +62,14 @@ function WatchForm({
   productId,
   catalogPrice,
   onSave,
-  onCancel,
+  onStop,
 }: {
   current: number | undefined;
   productId: number;
   catalogPrice: number | null;
   onSave: (below: number) => void;
-  onCancel: () => void;
+  /** Set when the card is already watched. */
+  onStop?: () => void;
 }) {
   const priceOf = useLatestPrices();
   // The price the watch is checked against, which can be newer than the catalog's.
@@ -92,7 +87,7 @@ function WatchForm({
           setError(`It's already below that, at ${formatMoney(price)}. Enter ${formatMoney(price)} or less.`);
         } else onSave(below);
       }}
-      className="w-full rounded-lg border border-line p-3 text-sm"
+      className="text-sm"
     >
       <label className="font-semibold">
         Notify me when it drops below ($)
@@ -111,12 +106,14 @@ function WatchForm({
         {error}
       </p>
       <p className="mt-1 text-xs text-muted">Prices update once a day.</p>
-      <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="btn btn-bare">
-          Cancel
-        </button>
-        <button type="submit" className="btn btn-primary">
-          Watch
+      <div className="mt-4 flex justify-between gap-2">
+        {onStop && (
+          <button type="button" onClick={onStop} className="btn btn-danger-quiet">
+            Stop watching
+          </button>
+        )}
+        <button type="submit" className="btn btn-primary ml-auto">
+          {onStop ? "Save" : "Watch"}
         </button>
       </div>
     </form>

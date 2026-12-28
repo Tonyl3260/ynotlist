@@ -104,7 +104,8 @@ export function TilePrice({
   );
   const priceClass = "relative flex h-5 w-fit max-w-full items-center gap-0.5 font-bold touch:text-sm touch:tracking-tight";
   return (
-    <div className="mt-auto flex items-center justify-between gap-1 pt-2 touch:pt-1.5">
+    // On phones, where tiles are narrow, the button and its amount get their own row.
+    <div className="mt-auto flex items-center justify-between gap-1 pt-2 touch:flex-col touch:items-stretch touch:gap-0 touch:pt-1.5">
       <div className="min-w-0 flex-1">
         {link ? (
           <a
@@ -143,7 +144,7 @@ const BUTTON =
   // The ::after makes the tap area 44px.
   "press relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-accent text-link hover:bg-accent hover:text-on-accent aria-expanded:bg-accent aria-expanded:text-on-accent disabled:opacity-50 touch:after:absolute touch:after:-inset-1.5";
 
-/** How many copies the button after it adds. Beside the button, or above it on phones, where tiles are narrow. */
+/** How many copies the button after it adds. Beside the button. */
 export function TileAmount({
   value,
   onChange,
@@ -154,15 +155,15 @@ export function TileAmount({
   children: ReactNode;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1.5 touch:flex-col touch:gap-1">
+    <div className="flex shrink-0 items-center gap-1.5 touch:gap-2">
       <QuantityInput
         value={value}
         min={1}
         max={999}
         onCommit={onChange}
         label="Copies to add"
-        // 16px on phones stops iOS from zooming in on focus.
-        className="relative z-20 h-8 w-9 rounded-md border border-line bg-raised text-sm font-semibold hover:bg-hover touch:h-11 touch:text-base"
+        // 16px on phones stops iOS from zooming in on focus. The see-through border there makes the tap area 44px.
+        className="relative z-20 h-8 w-9 rounded-md border border-line bg-raised text-sm font-semibold hover:bg-hover touch:h-11 touch:w-auto touch:min-w-0 touch:flex-1 touch:rounded-xl touch:border-x-0 touch:border-y-6 touch:border-transparent touch:bg-clip-padding touch:text-base"
       />
       {children}
     </div>

@@ -318,6 +318,13 @@
     }
   }
 
+  /* The drag handle over a tile. With a mouse it shows on hover, on touch always. */
+  @media (hover: hover) and (pointer: fine) {
+    .grip:not(:focus-visible, :active, [data-item]:hover > *) {
+      opacity: 0;
+    }
+  }
+
   /* ---- Odometer: each digit is a column of 0-9, moved to show the right one ---- */
   .odometer {
     display: inline-flex;

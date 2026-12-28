@@ -77,13 +77,13 @@ export const CardTile = memo(function CardTile({
       <div className="relative">
         <CardArt src={cardImageSrc(card)} />
 
-        {/* Deletes right away. Edit is in the popout. */}
+        {/* Deletes right away. On phones it's only in the popout, where a stray tap can't hit it. */}
         <button
           type="button"
           onClick={() => onDelete(card)}
           aria-label={isCompleted ? `Remove all copies of ${name}` : `Delete ${name}`}
           title={isCompleted ? "Remove all copies" : "Delete"}
-          className={`${ROUND} tile-reveal absolute left-1 top-1 z-10 text-loss touch:visible touch:after:absolute touch:after:-inset-2`}
+          className={`${ROUND} tile-reveal absolute left-1 top-1 z-10 text-loss touch:hidden`}
         >
           <Icon name="trash" className="h-3.5 w-3.5" />
         </button>
@@ -119,18 +119,8 @@ export const CardTile = memo(function CardTile({
         </div>
       </div>
 
-      {isCompleted ? (
-        <p className="mt-2 h-3 truncate text-xs leading-none text-muted touch:text-[0.6875rem]">
-          {price !== null && (
-            <>
-              Worth <span className="font-semibold text-text">{formatMoney(price * card.copiesAcquired)}</span>
-            </>
-          )}
-        </p>
-      ) : (
-        // The Wishlist is about what's still wanted, so it only shows the count on the art.
-        card.section === "playables" && <TileMeter {...meterFor(card, ownedCopies)} />
-      )}
+      {/* The Wishlist is about what's still wanted, so it only shows the count on the art. */}
+      {!isCompleted && card.section === "playables" && <TileMeter {...meterFor(card, ownedCopies)} />}
       <TileInfo name={name} number={card.cardNumber} printing={printing} onOpen={() => onOpen(card)} />
       {card.notes && <p className="truncate text-xs leading-4 text-muted">{card.notes}</p>}
       <TilePrice price={price} change={change} link={getTcgplayerLink(printing, card)} name={name}>
@@ -141,6 +131,11 @@ export const CardTile = memo(function CardTile({
           </TileAmount>
         )}
       </TilePrice>
+      {isCompleted && (
+        <p className="mt-1 flex flex-wrap justify-between gap-x-2 border-t border-line pt-2 text-xs text-muted touch:text-[0.6875rem]">
+          Total <span className="font-semibold text-text">{price === null ? "No price" : formatMoney(price * card.copiesAcquired)}</span>
+        </p>
+      )}
     </article>
   );
 });

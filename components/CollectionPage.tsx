@@ -306,7 +306,7 @@ export default function CollectionPage({
                   aria-label={`Move ${card.name || "card"}. Drag it, or use the arrow keys.`}
                   title="Drag to rearrange"
                   onKeyDown={(e) => drag.moveWithKeys(e, card.id)}
-                  className="press absolute left-1/2 top-1 z-10 flex h-8 w-8 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-ink/60 text-white hover:bg-ink touch:h-11 touch:w-11"
+                  className="grip press absolute left-1/2 top-3 z-10 flex h-8 w-8 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-ink/70 text-white hover:bg-ink touch:left-0 touch:top-0 touch:h-11 touch:w-11 touch:translate-x-0 touch:border-6 touch:border-transparent touch:bg-clip-padding"
                 >
                   <Icon name="grip" className="h-4 w-4" />
                 </button>
