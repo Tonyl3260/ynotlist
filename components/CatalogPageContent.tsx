@@ -17,6 +17,7 @@ import { DISCOVER_SEARCH_ID } from "./AppNav";
 import { CardGrid, EmptyState } from "./CardGrid";
 import { CatalogCardTile } from "./CatalogCardTile";
 import { CatalogPopout } from "./CatalogPopout";
+import { DiscoverTabs } from "./DiscoverTabs";
 import { FilterBar } from "./FilterBar";
 import { CardFan } from "./Logo";
 import { PageHeader } from "./PageHeader";
@@ -75,78 +76,80 @@ export default function CatalogPageContent() {
           },
         ]}
       />
-      <FilterBar
-        filters={filters}
-        rarities={catalogRarities}
-        onChange={setFilters}
-        sort={sort}
-        onSortChange={setSort}
-        searchId={DISCOVER_SEARCH_ID}
-        hasHideBlocks
-        pill={
-          <TogglePill
-            label={showsSr ? "Chase cards + SR" : "Chase cards"}
-            title={`Shows only SECs, alt arts and promos${showsSr ? ", plus every SR" : ""}`}
-            on={chaseOnly}
-            onToggle={() => setChase(!chaseOnly, false)}
-          />
-        }
-        extra={
-          <div className="-mx-2">
-            <Switch
-              label="Chase cards + SR"
-              title="Shows only SECs, alt arts and promos, plus every SR"
-              checked={showsSr}
-              onToggle={() => setChase(true, !showsSr)}
-              stateText={showsSr ? "On" : "Off"}
+      <DiscoverTabs view="cards">
+        <FilterBar
+          hasHideBlocks
+          filters={filters}
+          rarities={catalogRarities}
+          onChange={setFilters}
+          sort={sort}
+          onSortChange={setSort}
+          searchId={DISCOVER_SEARCH_ID}
+          pill={
+            <TogglePill
+              label={showsSr ? "Chase cards + SR" : "Chase cards"}
+              title={`Shows only SECs, alt arts and promos${showsSr ? ", plus every SR" : ""}`}
+              on={chaseOnly}
+              onToggle={() => setChase(!chaseOnly, false)}
             />
-          </div>
-        }
-        extraChips={showsSr ? [{ label: "SRs added", onRemove: () => setChase(true, false) }] : []}
-      />
-
-      {filtered.length === 0 ? (
-        <EmptyState
-          title="No cards match"
-          icon={<CardFan className="mb-5 h-24" />}
-          action={
-            <button
-              type="button"
-              onClick={() => {
-                setFilters(NO_FILTERS);
-                setChase(false, false);
-              }}
-              className="btn btn-quiet"
-            >
-              Clear search and filters
-            </button>
           }
-        >
-          {chaseOnly
-            ? `Chase cards is on, so regular commons, uncommons, rares${showsSr ? "" : ", SRs"} and leaders are hidden.`
-            : "Try a different name, number or set."}
-        </EmptyState>
-      ) : (
-        <>
-          <CardGrid>
-            {sorted.slice(0, count).map((card) => (
-              <CatalogCardTile
-                key={catalogCardId(card)}
-                card={card}
-                owned={ownedByVersion.get(catalogCardId(card)) ?? 0}
-                wishlisted={wishlisted.has(catalogCardId(card))}
-                change={changeOf(card.productId)}
-                onAddOwned={addOwned}
-                onAddWanted={actions.addMoreToWishlist}
-                onWish={actions.addToWishlist}
-                onUnwish={actions.removeFromWishlist}
-                onOpen={setDetailCard}
+          extra={
+            <div className="-mx-2">
+              <Switch
+                label="Chase cards + SR"
+                title="Shows only SECs, alt arts and promos, plus every SR"
+                checked={showsSr}
+                onToggle={() => setChase(true, !showsSr)}
+                stateText={showsSr ? "On" : "Off"}
               />
-            ))}
-          </CardGrid>
-          {sentinel}
-        </>
-      )}
+            </div>
+          }
+          extraChips={showsSr ? [{ label: "SRs added", onRemove: () => setChase(true, false) }] : []}
+        />
+
+        {filtered.length === 0 ? (
+          <EmptyState
+            title="No cards match"
+            icon={<CardFan className="mb-5 h-24" />}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setFilters(NO_FILTERS);
+                  setChase(false, false);
+                }}
+                className="btn btn-quiet"
+              >
+                Clear search and filters
+              </button>
+            }
+          >
+            {chaseOnly
+              ? `Chase cards is on, so regular commons, uncommons, rares${showsSr ? "" : ", SRs"} and leaders are hidden.`
+              : "Try a different name, number or set."}
+          </EmptyState>
+        ) : (
+          <>
+            <CardGrid>
+              {sorted.slice(0, count).map((card) => (
+                <CatalogCardTile
+                  key={catalogCardId(card)}
+                  card={card}
+                  owned={ownedByVersion.get(catalogCardId(card)) ?? 0}
+                  wishlisted={wishlisted.has(catalogCardId(card))}
+                  change={changeOf(card.productId)}
+                  onAddOwned={addOwned}
+                  onAddWanted={actions.addMoreToWishlist}
+                  onWish={actions.addToWishlist}
+                  onUnwish={actions.removeFromWishlist}
+                  onOpen={setDetailCard}
+                />
+              ))}
+            </CardGrid>
+            {sentinel}
+          </>
+        )}
+      </DiscoverTabs>
 
       {detailCard && (
         <CatalogPopout key={catalogCardId(detailCard)} card={detailCard} onClose={() => setDetailCard(null)} />

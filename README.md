@@ -133,6 +133,13 @@ it again to continue. The run's page on GitHub shows a summary.
 
 A fork needs its own address in `PRICES_URL` in `lib/use-prices.ts`.
 
+## Leaks
+
+The **Update leaks** workflow (`.github/workflows/update-leaks.yml`) runs every day and saves the
+revealed cards of sets that aren't out yet to the `leak-data` branch, which Discover's Leaks tab
+reads. Details come from TCGCSV, and pictures from Bandai's page for the set. A set leaves the tab
+once `npm run fetch-cards` has added it to the catalog.
+
 ## Email notifications
 
 The **Send notifications** workflow (`.github/workflows/notify.yml`) runs after

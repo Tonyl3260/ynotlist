@@ -8,10 +8,10 @@ import { CardFan } from "./Logo";
 import { Icon, type IconName } from "./ui/icons";
 
 /** `shortLabel` is for phones and narrow windows. */
-const PAGES: { href: string; label: string; shortLabel?: string; icon: IconName; alsoAt?: string }[] = [
-  { href: "/", label: "Discover", icon: "catalog", alsoAt: "/catalog" },
-  { href: "/completed", label: "Collection", icon: "completed", alsoAt: "/portfolio" },
-  { href: "/buylist", label: "Buylist", icon: "wishlist", alsoAt: "/missing" },
+const PAGES: { href: string; label: string; shortLabel?: string; icon: IconName; alsoAt?: string[] }[] = [
+  { href: "/", label: "Discover", icon: "catalog", alsoAt: ["/catalog", "/leaks"] },
+  { href: "/completed", label: "Collection", icon: "completed", alsoAt: ["/portfolio"] },
+  { href: "/buylist", label: "Buylist", icon: "wishlist", alsoAt: ["/missing"] },
   { href: "/decks", label: "Decks", icon: "deck" },
   { href: "/watch", label: "Market Watch", shortLabel: "Watch", icon: "eye" },
 ];
@@ -60,7 +60,7 @@ export function AppNav() {
           </div>
           <nav aria-label="Pages" className="flex h-full gap-1 max-sm:hidden lg:gap-2">
             {PAGES.map((p) => {
-              const isCurrent = pathname === p.href || pathname === p.alsoAt;
+              const isCurrent = pathname === p.href || !!p.alsoAt?.includes(pathname);
               return (
                 <Link
                   key={p.href}
@@ -101,7 +101,7 @@ export function AppNav() {
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {PAGES.map((p) => {
-          const isCurrent = pathname === p.href || pathname === p.alsoAt;
+          const isCurrent = pathname === p.href || !!p.alsoAt?.includes(pathname);
           return (
             <Link
               key={p.href}

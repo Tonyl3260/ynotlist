@@ -1,0 +1,68 @@
+# Saves the revealed cards of sets that aren't out yet to the public
+# `leak-data` branch, for the Leaks page. That branch only ever holds card
+# details: this job can't reach Firebase or user data.
+name: Update leaks
+
+on:
+  schedule:
+    # After TCGCSV's daily update, around 20:00 UTC.
+    - cron: "47 22 * * *"
+  workflow_dispatch:
+  # So a change to it, and the very first version, runs right away.
+  push:
+    branches: [main]
+    paths: [scripts/update-leaks.ts, .github/workflows/update-leaks.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-leaks
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      - name: Get the last list
+        env:
+          REPO: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          code=0
+          git ls-remote --exit-code --heads "$REPO" leak-data || code=$?
+          if [ "$code" = 0 ]; then
+            git clone --quiet --depth 1 --branch leak-data "$REPO" saved
+          elif [ "$code" = 2 ]; then
+            echo "No leak-data branch yet: starting fresh"
+          else
+            # Not the same as "no branch": publishing now would lose when each card was revealed.
+            exit 1
+          fi
+
+      - name: Update leaks
+        run: npx tsx scripts/update-leaks.ts saved
+
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir publish
+          cp saved/leaks.json publish/
+          cd publish
+          git init --quiet --initial-branch leak-data
+          git add leaks.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Revealed cards"
+          # One commit, replaced each day, so the repository doesn't keep growing.
+          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" leak-data

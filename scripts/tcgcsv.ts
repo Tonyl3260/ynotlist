@@ -1,7 +1,7 @@
 /**
  * Downloads TCGplayer products and prices from TCGCSV
  * (tcgcsv.com), which decide what cards and versions exist. Only used by
- * scripts/fetch-cards.ts and scripts/update-prices.ts, never by the app:
+ * scripts/fetch-cards.ts, update-prices.ts and update-leaks.ts, never by the app:
  * TCGCSV's rules forbid requests from user-facing pages.
  *
  * Their usage rules, and how this follows them:
@@ -45,6 +45,8 @@ interface Product {
   imageUrl: string;
   url: string;
   extendedData: { name: string; value: string }[];
+  /** "2026-12-23T14:43:02.977" */
+  modifiedOn?: string;
 }
 
 export interface Price {
@@ -172,6 +174,8 @@ async function loadFile<T>(path: string, cacheName: string): Promise<CacheFile<T
  * of these sets' cards, so its cards are promos. Release events are left out.
  */
 const SET_CODE = /^(OP|EB|PRB|ST)\d{2}(EB\d{2})?$/;
+/** The same, plus kinds of set that are announced but not out yet, like PEB01. */
+const UPCOMING_CODE = /^(OP|EB|PRB|PEB|ST)\d{2}(EB\d{2})?$/;
 /** "One Piece Promotion Cards", listed as OP-PR. */
 const PROMO_GROUP = "OPPR";
 /** "OP18: The Dominance of God Release Event Cards": stamped copies of a set's commons and uncommons. */
@@ -216,6 +220,22 @@ export async function loadTcgSets(): Promise<TcgSet[]> {
   return sets;
 }
 
+export type UpcomingTcgSet = Pick<TcgSet, "groupId" | "code" | "name" | "products" | "releasedOn">;
+
+/** Boosters and starter decks that come out after `since`, with the products listed so far. */
+export async function loadUpcomingSets(since: string): Promise<UpcomingTcgSet[]> {
+  const groups = await loadFile<Group>(`${ONE_PIECE}/groups`, "groups");
+  const sets: UpcomingTcgSet[] = [];
+  for (const { groupId, name, abbreviation, publishedOn } of groups.results) {
+    const code = normalizeSetId(abbreviation);
+    const releasedOn = publishedOn.slice(0, 10);
+    if (releasedOn <= since || RELEASE_EVENT.test(name) || !UPCOMING_CODE.test(code)) continue;
+    const products = await loadFile<Product>(`${ONE_PIECE}/${groupId}/products`, `${groupId}-products`);
+    sets.push({ groupId, code, name: name.replace(/^[^:]*:\s*/, ""), products: products.results, releasedOn });
+  }
+  return sets;
+}
+
 /** What every version of a card number shares. */
 export type Details = Pick<CatalogCard, "color" | "cost" | "power" | "counter" | "attribute" | "subTypes"> & {
   cardText: string | null;
@@ -237,7 +257,7 @@ export interface TcgPrinting {
   details: Details;
 }
 
-const fieldOf = (p: Product, name: string) => p.extendedData.find((e) => e.name === name)?.value.trim();
+export const fieldOf = (p: Product, name: string) => p.extendedData.find((e) => e.name === name)?.value.trim();
 
 /** Not the rarity: promo ones are listed as PR. */
 const isDonCard = (p: Product): boolean => fieldOf(p, "CardType") === "DON!!";
