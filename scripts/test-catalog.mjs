@@ -23,7 +23,7 @@ import {
   targetCopies,
 } from "../lib/catalog.ts";
 import { isExcludedCard, isExcludedCardNumber } from "../lib/excluded-sets.ts";
-import { classifyCardNumberForBlocks, isTrackedCard, PROTECTED_GROUP_CODE, SPECIAL_SETS } from "../lib/blocks.ts";
+import { classifyCardNumberForBlocks, isTrackedCard, PROTECTED_GROUP_CODE, REPRINTED_AS_BLOCK_4, rotationBlock, SPECIAL_SETS } from "../lib/blocks.ts";
 import { movingCards } from "../lib/movers.ts";
 import { artVersion, hasAltArtTag, hasVersionTag, pickBasePrinting, plainName, stripVersionTags, versionKey } from "../lib/printings.ts";
 import { cardSearch } from "../lib/search.ts";
@@ -289,6 +289,20 @@ assert.equal(
   "protected Block 2 card regrouped as protected when block is on"
 );
 console.log("PASS: classifyCardNumberForBlocks hides/regroups by block + protected status correctly");
+
+// Discover's "Hide blocks".
+for (const [number, block] of Object.entries({
+  "OP01-050": "1", "ST09-001": "1", "P-040": "1", "OP05-001": "2", "EB01-050": "2", "ST14-001": "2", "P-041": "2", "P-071": "3",
+  "OP12-001": "3", "PRB02-008": "3", "ST28-001": "3", "OP15-001": "4", "EB04-001": "4", "ST29-001": "4", "P-119": "4",
+  "OP16-001": null, "ST30-001": null, "P-120": null, "DON-655110": null, "OP01-016": null, "OP13-118": null,
+})) assert.equal(rotationBlock(number), block, `${number} is in block ${block}`);
+const inPrb02 = new Set(catalogCards.filter((c) => c.set === "PRB02").map((c) => c.cardNumber));
+assert.ok([...REPRINTED_AS_BLOCK_4].every((n) => inPrb02.has(n)), "every one listed really is in PRB02");
+const withoutBlock1 = filterCatalog(catalogCards, { query: "", rarity: [], set: [], color: [], subTypes: [], hideBlocks: ["1"] });
+const shownNumbers = new Set(withoutBlock1.map((c) => c.cardNumber));
+assert.ok([...inPrb02].every((n) => shownNumbers.has(n)), "hiding Block 1 keeps every card reprinted in PRB02");
+assert.ok(!shownNumbers.has("OP01-050"), "and hides the rest of it");
+console.log("PASS: hiding a block follows Bandai's rotation, and keeps Block 1 cards reprinted in PRB02");
 
 
 // ============================================================

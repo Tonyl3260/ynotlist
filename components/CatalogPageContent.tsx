@@ -49,6 +49,7 @@ export default function CatalogPageContent() {
         set: deferredFilters.set,
         color: deferredFilters.color,
         subTypes: [],
+        hideBlocks: deferredFilters.hideBlocks,
         chaseOnly,
         chaseWithSr,
       }),
@@ -81,6 +82,7 @@ export default function CatalogPageContent() {
         sort={sort}
         onSortChange={setSort}
         searchId={DISCOVER_SEARCH_ID}
+        hasHideBlocks
         pill={
           <TogglePill
             label={showsSr ? "Chase cards + SR" : "Chase cards"}

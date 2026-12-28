@@ -11,7 +11,9 @@ import {
   PROTECTED_GROUP_LABEL,
   PROMO_RARITY,
   PROMO_SET,
+  rotationBlock,
   type BlockSettings,
+  type HideableBlock,
 } from "./blocks";
 import { setPrefixFromCardNumber } from "./excluded-sets";
 import {
@@ -75,6 +77,8 @@ export function splitSubTypes(subTypes: string | null): string[] {
 export const catalogSubTypes = uniqueSorted(catalogCards.flatMap((c) => splitSubTypes(c.subTypes)));
 
 export interface CatalogFilters {
+  /** Leaves out the cards of these blocks (rotationBlock). */
+  hideBlocks?: HideableBlock[];
   query: string;
   /** Any of these rarities match. */
   rarity: string[];
@@ -110,6 +114,10 @@ function searchWords(c: CatalogCard): string {
 export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
   const matches = cardSearch(filters.query);
   return cards.filter((c) => {
+    if (filters.hideBlocks?.length) {
+      const block = rotationBlock(c.cardNumber);
+      if (block && filters.hideBlocks.includes(block)) return false;
+    }
     if (filters.chaseOnly && !isChaseCard(c) && !(filters.chaseWithSr && c.rarity === "SR")) return false;
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;

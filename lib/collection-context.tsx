@@ -31,7 +31,7 @@ import {
   targetCopies,
   type BaseMerge,
 } from "./catalog";
-import { isPromoOrDonNumber } from "./blocks";
+import { isPromoOrDonNumber, type HideableBlock } from "./blocks";
 import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
@@ -48,9 +48,11 @@ export interface ListFilters {
   color: string[];
   /** Collection only: leaves out regular printings, so only alt arts, promos and DON!! cards show. */
   hideBase: boolean;
+  /** Discover only: leaves out the cards of these blocks. */
+  hideBlocks: HideableBlock[];
 }
 
-export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], hideBase: false };
+export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], hideBase: false, hideBlocks: [] };
 
 /** Each page has its own search and filters. */
 export type FilterPage = "aa_wishlist" | "playables" | "completed" | "catalog";
