@@ -11,8 +11,7 @@ import { useProgressiveList } from "@/lib/use-progressive-list";
 import { CardArt } from "./CardArt";
 import { COLOR_OPTIONS } from "./FilterBar";
 import { TileInfo, TilePrice } from "./TileInfo";
-import { FilterChips, FilterPills, FiltersButton, FilterSection, MultiFilterPills, TogglePill, type FilterChip } from "./ui/Filters";
-import { PillTabs, type PillTab } from "./ui/PillTabs";
+import { FilterChips, FiltersButton, FilterSection, MultiFilterPills, TogglePill, type FilterChip } from "./ui/Filters";
 import { Select } from "./ui/Select";
 
 export interface CardPrices {
@@ -22,83 +21,60 @@ export interface CardPrices {
   changeOf: (productId: number | null) => PriceChange | null;
 }
 
-type View = "recommended" | "alts";
-const VIEWS: PillTab<View>[] = [
-  { value: "recommended", label: "Recommended" },
-  { value: "alts", label: "AA & SP" },
-];
 const SORTS: { value: PairSort; label: string }[] = [
   { value: "newest", label: "Newest release" },
   { value: "price", label: "Highest price" },
   { value: "shared", label: "Most shared types" },
 ];
 
-/** Every released card that shares a type with a leaked one, regular versions or alt arts. */
+/** Every released card of a leaked one's types, in its regular version or as alt arts. */
 export function LeakPairs({ card, prices, onOpen }: { card: LeakedCard; prices: CardPrices; onOpen: (card: CatalogCard) => void }) {
   const { priceOf, changeOf } = prices;
-  const [view, setView] = useState<View>("recommended");
+  const [showAlts, setShowAlts] = useState(false);
   const [sort, setSort] = useState<PairSort>("newest");
-  const [type, setType] = useState("");
+  const types = typesOf(card.subTypes);
+  // Never empty: turning the last one off turns them all back on.
+  const [pickedTypes, setPickedTypes] = useState(types);
   // Starts on the card's own, because a deck only holds its leader's colors. None picked means any.
   const [colors, setColors] = useState(() => colorsOf(card));
   const [hideBlock1, setHideBlock1] = useState(false);
-  const pairs = useMemo(() => findPairs(card), [card]);
-  const sorted = useMemo(() => sortPairs(pairs[view], sort, priceOf), [pairs, view, sort, priceOf]);
-  const types = typesOf(card.subTypes);
+  const allPairs = useMemo(() => findPairs(card), [card]);
+  const pairs = showAlts ? allPairs.alts : allPairs.recommended;
+  const sorted = useMemo(() => sortPairs(pairs, sort, priceOf), [pairs, sort, priceOf]);
   const shown = sorted.filter(
     ({ card: c }) =>
-      (!type || typesOf(c.subTypes).includes(type)) &&
+      typesOf(c.subTypes).some((t) => pickedTypes.includes(t)) &&
       (colors.length === 0 || colorsOf(c).some((color) => colors.includes(color))) &&
       !(hideBlock1 && rotationBlock(c.cardNumber) === "1")
   );
-  const { count, sentinel } = useProgressiveList(shown.length, JSON.stringify([view, sort, type, colors, hideBlock1]));
+  const { count, sentinel } = useProgressiveList(shown.length, JSON.stringify([showAlts, sort, pickedTypes, colors, hideBlock1]));
 
   const chips: FilterChip[] = colors.map((c) => ({ label: c, onRemove: () => setColors(colors.filter((v) => v !== c)) }));
-  if (type) chips.push({ label: type, onRemove: () => setType("") });
   if (hideBlock1) chips.push({ label: "Block 1 hidden", onRemove: () => setHideBlock1(false) });
   function clear() {
     setColors([]);
-    setType("");
     setHideBlock1(false);
   }
 
-  if (types.length === 0) {
-    return (
-      <section aria-labelledby="pairs-title">
-        <h3 id="pairs-title" className="text-lg font-bold">
-          Pairs
-        </h3>
-        <p className="mt-1 text-sm text-muted">Types not revealed yet</p>
-      </section>
-    );
-  }
+  if (types.length === 0) return <p className="text-sm text-muted">Types not revealed yet, so there are no pairs to show.</p>;
   return (
-    <section aria-labelledby="pairs-title">
-      <div className="flex items-baseline gap-2">
-        <h3 id="pairs-title" className="text-lg font-bold">
-          Pairs
-        </h3>
-        <p role="status" className="text-sm text-muted">
-          {shown.length} {shown.length === 1 ? "card" : "cards"}, {SORTS.find((s) => s.value === sort)!.label.toLowerCase()} first
-        </p>
-      </div>
+    <section aria-label="Pairs">
+      <MultiFilterPills
+        label="Types"
+        value={pickedTypes}
+        options={types.map((t) => ({ value: t, label: t }))}
+        onChange={(picked) => setPickedTypes(picked.length > 0 ? picked : types)}
+      />
+      <p role="status" className="sr-only">
+        {shown.length} {shown.length === 1 ? "card" : "cards"}, {SORTS.find((s) => s.value === sort)!.label.toLowerCase()} first
+      </p>
       {/* Stays in reach while the cards scroll. On phones it runs to the popout's edges. */}
       <div className="sticky top-0 z-20 bg-surface py-2 max-md:-mx-5 max-md:px-5">
         <div className="flex flex-wrap items-center gap-2">
-          <PillTabs label="Which versions" value={view} options={VIEWS} onChange={setView} className="max-sm:flex-1" />
+          <TogglePill label="AA & SP" on={showAlts} onToggle={() => setShowAlts(!showAlts)} />
           <div className="ml-auto flex gap-2">
             <Select label="Sort by" value={sort} options={SORTS} onChange={(v) => setSort(v as PairSort)} align="end" icon="sort" />
             <FiltersButton activeCount={chips.length} onClear={clear}>
-              {types.length > 1 && (
-                <FilterSection title="Type">
-                  <FilterPills
-                    label="Type"
-                    value={type}
-                    options={[{ value: "", label: "All types" }, ...types.map((t) => ({ value: t, label: t }))]}
-                    onChange={setType}
-                  />
-                </FilterSection>
-              )}
               <FilterSection title="Color">
                 <MultiFilterPills label="Color" value={colors} options={COLOR_OPTIONS} onChange={setColors} />
               </FilterSection>
@@ -114,12 +90,19 @@ export function LeakPairs({ card, prices, onOpen }: { card: LeakedCard; prices: 
       {shown.length === 0 ? (
         <div className="py-12 text-center">
           <p className="font-semibold">
-            {pairs[view].length > 0
+            {pairs.length > 0
               ? "No cards match these filters"
-              : `No released ${view === "alts" ? "alt art or SP" : "card"} shares a type with it yet`}
+              : `No released ${showAlts ? "alt art or SP" : "card"} shares a type with it yet`}
           </p>
-          {pairs[view].length > 0 && (
-            <button type="button" onClick={clear} className="btn btn-quiet mt-4">
+          {pairs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                clear();
+                setPickedTypes(types);
+              }}
+              className="btn btn-quiet mt-4"
+            >
               Clear filters
             </button>
           )}
