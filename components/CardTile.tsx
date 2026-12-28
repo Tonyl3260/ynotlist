@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { resolveCatalogCard } from "@/lib/catalog";
+import { getEbayLink } from "@/lib/ebay";
 import type { CardActions } from "@/lib/collection-context";
 import { getTcgplayerLink } from "@/lib/tcgplayer";
 import { cardImageSrc, remainingCopies, type Card } from "@/lib/types";
@@ -123,7 +124,7 @@ export const CardTile = memo(function CardTile({
       {!isCompleted && card.section === "playables" && <TileMeter {...meterFor(card, ownedCopies)} />}
       <TileInfo name={name} number={card.cardNumber} printing={printing} onOpen={() => onOpen(card)} />
       {card.notes && <p className="truncate text-xs leading-4 text-muted">{card.notes}</p>}
-      <TilePrice price={price} change={change} link={getTcgplayerLink(printing, card)} name={name}>
+      <TilePrice price={price} change={change} link={getTcgplayerLink(printing, card)} ebay={getEbayLink(printing ?? card)} name={name}>
         {/* Collection uses the count on the art instead. */}
         {!isCompleted && (
           <TileAmount value={amount} onChange={setAmount}>

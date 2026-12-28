@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { compareBySetRecency, resolveCatalogCard } from "@/lib/catalog";
+import { getEbayLink } from "@/lib/ebay";
 import { loadShared, SHARE_LISTS, type SharedCard, type SharedProfile, type ShareList } from "@/lib/share";
 import { formatMoney, getTcgplayerLink } from "@/lib/tcgplayer";
 import { usePriceChanges } from "@/lib/use-price-changes";
@@ -140,6 +141,7 @@ function SharedGrid({ list, cards }: { list: ShareList; cards: SharedCard[] }) {
                 price={printing?.marketPrice ?? null}
                 change={changeOf(printing?.productId)}
                 link={getTcgplayerLink(printing, card)}
+                ebay={getEbayLink(printing ?? card)}
                 name={card.name}
               />
             </article>

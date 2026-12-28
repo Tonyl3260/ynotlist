@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { resolveCatalogCard } from "@/lib/catalog";
+import { getEbayLink } from "@/lib/ebay";
 import { getTcgplayerLink } from "@/lib/tcgplayer";
 import type { ExtraCard } from "@/lib/types";
 import { Loader } from "./Loader";
@@ -33,6 +34,7 @@ export function PriceHistoryModal({
   }, [inCatalog]);
   const card = inCatalog ?? extras?.find((c) => c.productId === productId) ?? null;
   const link = card && getTcgplayerLink(inCatalog, card);
+  const ebay = inCatalog?.marketPrice === null ? getEbayLink(inCatalog) : null;
 
   return (
     <Modal
@@ -49,6 +51,12 @@ export function PriceHistoryModal({
             {link && (
               <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
                 {link.label}
+                <Icon name="external" className="h-4 w-4 text-muted" />
+              </a>
+            )}
+            {ebay && (
+              <a href={ebay.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
+                {ebay.label}
                 <Icon name="external" className="h-4 w-4 text-muted" />
               </a>
             )}

@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { cardTextOf, useCardTexts } from "@/lib/card-text";
 import { catalogCardId, getCardVersions, isAltVersion, targetCopies } from "@/lib/catalog";
 import { useCollection, type CardActions } from "@/lib/collection-context";
+import { getEbayLink } from "@/lib/ebay";
 import { useReveal } from "@/lib/leaks";
 import { hasVersionTag, versionTags } from "@/lib/printings";
 import { formatMoney, formatPrice, getTcgplayerLink } from "@/lib/tcgplayer";
@@ -78,6 +79,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
   const versions = getCardVersions(openedPrinting?.cardNumber ?? saved?.card.cardNumber);
   const hasOtherVersions = versions.some((v) => v !== openedPrinting);
   const link = getTcgplayerLink(printing, { name: shownCard?.name ?? printing?.name, cardNumber });
+  const ebay = (printing?.marketPrice ?? null) === null ? getEbayLink({ name, cardNumber }) : null;
   const subtitle = [cardNumber, printing?.set, printing?.rarity, printing?.isAltArt && "Alt art"]
     .filter(Boolean)
     .join(" · ");
@@ -130,6 +132,12 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
                 </a>
               ) : (
                 <p className="text-xs text-muted">Add a card number to get a TCGplayer link</p>
+              )}
+              {ebay && (
+                <a href={ebay.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
+                  <Icon name="external" className="h-4 w-4 text-muted" />
+                  {ebay.label}
+                </a>
               )}
               {printing?.productId && (
                 <>
@@ -606,7 +614,7 @@ function VersionTile({ version: v, isShown, onPick }: { version: CatalogCard; is
         <span className="block text-muted">{v.set}</span>
       </button>
       <div className="-ml-1 flex touch:ml-0 touch:block">
-        <PriceLink printing={v} link={getTcgplayerLink(v, v)} cardName={v.name} />
+        <PriceLink printing={v} link={v.marketPrice === null ? getEbayLink(v) : getTcgplayerLink(v, v)} cardName={v.name} />
       </div>
     </li>
   );

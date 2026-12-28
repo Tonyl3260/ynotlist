@@ -1,20 +1,20 @@
-import { formatMoney, type TcgplayerLink } from "@/lib/tcgplayer";
+import { formatMoney } from "@/lib/tcgplayer";
 import type { CatalogCard } from "@/lib/types";
 import { Icon } from "./ui/icons";
 
 interface PriceLinkProps {
   printing: Pick<CatalogCard, "marketPrice"> | null;
-  link: TcgplayerLink | null;
+  link: { url: string; label: string } | null;
   cardName: string;
 }
 
-/** A card's market price, which opens it on TCGplayer. For the versions in the popout; tiles use TilePrice. */
+/** A card's market price, which opens it on TCGplayer, or a link to eBay when it has none. For the versions in the popout; tiles use TilePrice. */
 export function PriceLink({ printing, link, cardName }: PriceLinkProps) {
   const price = printing?.marketPrice ?? null;
   const text = (
     <span className="min-w-0 truncate">
       {price === null ? (
-        <span className="text-muted">No price</span>
+        <span className="text-muted">{link?.label ?? "No price"}</span>
       ) : (
         <span className="font-semibold text-text">{formatMoney(price)}</span>
       )}

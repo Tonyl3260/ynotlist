@@ -1,5 +1,6 @@
 // Checks the price file rules in lib/price-history.ts. No network, emulator
 // or data files. Run with: npm run test-prices
+import { getEbayLink } from "../lib/ebay.ts";
 import assert from "node:assert/strict";
 import { addDays, keptDates, onlyDates, priceAt, withDate } from "../lib/price-history.ts";
 
@@ -28,5 +29,16 @@ assert.equal(daily.length, 90, "every day for 90 days");
 const weekly = kept.filter((d) => d <= addDays(latest, -90));
 assert.ok(weekly.length >= 39 && weekly.length <= 41, `then one a week (${weekly.length})`);
 assert.deepEqual(keptDates(kept, latest), kept, "thinning again changes nothing");
+
+// ---- eBay searches, for cards with no price ----
+const ebayQuery = (name, cardNumber) => new URL(getEbayLink({ name, cardNumber }).url).searchParams.get("_nkw");
+assert.equal(ebayQuery("Charlotte Pudding (SP)", "OP08-058"), "One Piece OP08-058 SP");
+assert.equal(ebayQuery("Tony Tony.Chopper (Alternate Art) (Manga)", "EB01-006"), "One Piece EB01-006 manga");
+assert.equal(ebayQuery("Usopp (3-on-3 Cup) [Winner]", "OP01-004"), "One Piece OP01-004 winner");
+assert.equal(ebayQuery("Roronoa Zoro (CS 25-26 3rd Place)", "ST21-015"), "One Piece ST21-015 3rd place");
+assert.equal(ebayQuery("Mr. 9 (Full Art)", "EB01-037"), "One Piece EB01-037");
+assert.equal(ebayQuery("DON!! Card (Championship 2024 World Final)", "DON-1"), "One Piece DON Card Championship 2024 World Final");
+assert.equal(ebayQuery("My own card", undefined), "One Piece My own card");
+assert.equal(getEbayLink({ name: " " }), null);
 
 console.log("All price history checks passed.");

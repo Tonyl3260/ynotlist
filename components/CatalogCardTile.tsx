@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { targetCopies } from "@/lib/catalog";
+import { getEbayLink } from "@/lib/ebay";
 import { getTcgplayerLink } from "@/lib/tcgplayer";
 import type { CatalogCard } from "@/lib/types";
 import type { PriceChange } from "@/lib/use-price-changes";
@@ -72,7 +73,7 @@ export const CatalogCardTile = memo(function CatalogCardTile({
       </div>
       <TileMeter owned={owned} total={target} label={versionLabel(owned, target)} />
       <TileInfo name={card.name} number={card.cardNumber} printing={card} onOpen={() => onOpen(card)} />
-      <TilePrice price={card.marketPrice} change={change} link={getTcgplayerLink(card, card)} name={card.name}>
+      <TilePrice price={card.marketPrice} change={change} link={getTcgplayerLink(card, card)} ebay={getEbayLink(card)} name={card.name}>
         <TileAmount value={amount} onChange={setAmount}>
           <TileAddMenu label={`Add ${card.name}`} items={addChoices} />
         </TileAmount>

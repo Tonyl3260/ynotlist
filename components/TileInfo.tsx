@@ -79,12 +79,15 @@ export function TilePrice({
   price,
   change,
   link,
+  ebay = null,
   name,
   children,
 }: {
   price: number | null;
   change: PriceChange | null;
   link: TcgplayerLink | null;
+  /** Used instead of `link` when there's no price. */
+  ebay?: { url: string; label: string } | null;
   name: string;
   children?: ReactNode;
 }) {
@@ -103,11 +106,12 @@ export function TilePrice({
     </>
   );
   const priceClass = "relative flex h-5 w-fit max-w-full items-center gap-0.5 font-bold touch:text-sm touch:tracking-tight";
+  const ebayLink = price === null ? ebay : null;
   return (
     // On phones, where tiles are narrow, the button and its amount get their own row, at the bottom of the tile.
     <div className="flex items-center justify-between gap-1 pt-1.5 touch:flex-1 touch:flex-col touch:items-stretch">
       <div className="min-w-0 flex-1 touch:flex-none">
-        {link ? (
+        {link && !ebayLink ? (
           <a
             href={link.url}
             target="_blank"
@@ -122,18 +126,31 @@ export function TilePrice({
         ) : (
           <p className={priceClass}>{shown}</p>
         )}
-        <p
-          title={change ? `Change over the last ${CHANGE_DAYS} days` : undefined}
-          className={`flex min-h-3.5 flex-wrap content-start gap-x-1 overflow-hidden text-[0.6875rem] leading-3.5 ${changeTone(change?.amount ?? 0)}`}
-        >
-          {change && (
-            <>
-              <span>{signedMoney(change.amount)}</span>
-              <span>({signedPercent(change.percent)})</span>
-              <span className="sr-only">in {CHANGE_DAYS} days</span>
-            </>
-          )}
-        </p>
+        {ebayLink ? (
+          <a
+            href={ebayLink.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${ebayLink.label}: ${name}`}
+            // The ::after makes the tap area 44px.
+            className="relative z-10 block w-fit whitespace-nowrap text-xs leading-3.5 text-link underline-offset-2 hover:underline touch:text-[0.6875rem] touch:after:absolute touch:after:-inset-x-1 touch:after:-bottom-2 touch:after:-top-5.5"
+          >
+            {ebayLink.label}
+          </a>
+        ) : (
+          <p
+            title={change ? `Change over the last ${CHANGE_DAYS} days` : undefined}
+            className={`flex min-h-3.5 flex-wrap content-start gap-x-1 overflow-hidden text-[0.6875rem] leading-3.5 ${changeTone(change?.amount ?? 0)}`}
+          >
+            {change && (
+              <>
+                <span>{signedMoney(change.amount)}</span>
+                <span>({signedPercent(change.percent)})</span>
+                <span className="sr-only">in {CHANGE_DAYS} days</span>
+              </>
+            )}
+          </p>
+        )}
       </div>
       {children}
     </div>
