@@ -2,21 +2,36 @@
 
 import { useState } from "react";
 import { catalogSets } from "@/lib/catalog";
-import { useLeaks, type LeakedCard } from "@/lib/leaks";
+import { useLeaks, type LeakedCard, type LeakPost } from "@/lib/leaks";
+import { localDate } from "@/lib/portfolio";
 import { addDays, todayUtc } from "@/lib/price-history";
 import { CardArt } from "./CardArt";
 import { CardGrid, CardGridSkeleton, EmptyState } from "./CardGrid";
 import { DiscoverTabs } from "./DiscoverTabs";
 import { PageHeader } from "./PageHeader";
 import { TileInfo } from "./TileInfo";
+import { XPost } from "./XPost";
 import { Icon } from "./ui/icons";
 import { Modal } from "./ui/Modal";
 
 /** A card is marked new for this many days. */
 const NEW_DAYS = 3;
 
-const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** Everything revealed, by day, newest day first. */
+function byDay(cards: LeakedCard[], posts: LeakPost[]) {
+  const days = new Map<string, { cards: LeakedCard[]; posts: LeakPost[] }>();
+  const dayOf = (date: string) => {
+    if (!days.has(date)) days.set(date, { cards: [], posts: [] });
+    return days.get(date)!;
+  };
+  // In the viewer's time, like the post itself shows.
+  const postDays = new Map(posts.map((p) => [p.id, localDate(new Date(p.postedAt))]));
+  for (const p of posts) dayOf(postDays.get(p.id)!).posts.push(p);
+  for (const c of cards) dayOf((c.postId && postDays.get(c.postId)) || c.revealedOn).cards.push(c);
+  return [...days].sort(([a], [b]) => b.localeCompare(a));
+}
 
 /** Discover's Leaks tab: the revealed cards of sets that aren't out yet, newest first. */
 export default function LeaksPage() {
@@ -24,6 +39,8 @@ export default function LeaksPage() {
   const [openCard, setOpenCard] = useState<LeakedCard | null>(null);
   // Once a set is in the catalog, its cards are under All cards.
   const sets = file?.sets.filter((s) => !catalogSets.includes(s.code)) ?? [];
+  const posts = file?.posts?.filter((p) => !p.set || !catalogSets.includes(p.set)) ?? [];
+  const days = byDay(sets.flatMap((s) => s.cards), posts);
   const total = sets.reduce((sum, s) => sum + s.cards.length, 0);
   const newSince = addDays(todayUtc(), -NEW_DAYS);
 
@@ -31,7 +48,7 @@ export default function LeaksPage() {
     <>
       <PageHeader
         title="Discover"
-        stats={file ? [{ value: total.toLocaleString("en-US"), label: `${total === 1 ? "card" : "cards"} revealed` }] : []}
+        stats={file ? [{ value: total.toLocaleString("en-US"), label: `${total === 1 ? "card" : "cards"} listed` }] : []}
       />
       <DiscoverTabs view="leaks">
         {failed ? (
@@ -47,27 +64,44 @@ export default function LeaksPage() {
           </EmptyState>
         ) : !file ? (
           <CardGridSkeleton />
-        ) : sets.length === 0 ? (
+        ) : sets.length === 0 && posts.length === 0 ? (
           <EmptyState title="No upcoming sets">
             Cards from the next set show up here as they&apos;re revealed. Everything already out is under All cards.
           </EmptyState>
         ) : (
           <>
             <p className="max-w-[65ch] text-sm text-muted">
-              Checked daily, last on {dateFormat.format(new Date(file.checkedOn))}. Details can change before release.
+              Checked daily, last on {dateFormat.format(new Date(file.checkedOn))}. Cards without a post are dated by when TCGplayer
+              listed them. Details can change before release.
             </p>
-            {sets.map((set) => (
-              <section key={set.code} aria-labelledby={`leaks-${set.code}`} className="mt-6">
-                <h2 id={`leaks-${set.code}`} className="text-xl font-bold leading-tight">
-                  {set.code} {set.name}
+            <ul aria-label="Upcoming sets" className="mt-3 space-y-1 text-sm">
+              {sets.map((set) => (
+                <li key={set.code}>
+                  <span className="font-semibold">
+                    {set.code} {set.name}
+                  </span>{" "}
+                  <span className="text-muted">
+                    {set.cards.length > 0 ? `${set.cards.length} listed` : "No cards listed yet"} · Out{" "}
+                    {dateFormat.format(new Date(set.releasedOn))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {days.map(([date, day]) => (
+              <section key={date} aria-labelledby={`leaks-${date}`} className="mt-8">
+                <h2 id={`leaks-${date}`} className="mb-3 text-xl font-bold leading-tight">
+                  {dateFormat.format(new Date(date))}
                 </h2>
-                <p className="mb-3 mt-1 text-sm text-muted">
-                  {set.cards.length > 0 ? `${set.cards.length} revealed` : "No cards revealed yet"} · Release date:{" "}
-                  {dateFormat.format(new Date(set.releasedOn))}
-                </p>
-                {set.cards.length > 0 && (
+                {day.posts.length > 0 && (
+                  <div className="mb-3 grid items-start gap-3 sm:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
+                    {day.posts.map((post) => (
+                      <XPost key={post.id} post={post} />
+                    ))}
+                  </div>
+                )}
+                {day.cards.length > 0 && (
                   <CardGrid>
-                    {set.cards.map((card) => (
+                    {day.cards.map((card) => (
                       <LeakTile
                         key={card.productId ?? card.cardNumber}
                         card={card}
@@ -82,7 +116,7 @@ export default function LeaksPage() {
           </>
         )}
       </DiscoverTabs>
-      {openCard && <LeakPopout card={openCard} onClose={() => setOpenCard(null)} />}
+      {openCard && <LeakPopout card={openCard} post={posts.find((p) => p.id === openCard.postId)} onClose={() => setOpenCard(null)} />}
     </>
   );
 }
@@ -100,7 +134,7 @@ function LeakTile({ card, isNew, onOpen }: { card: LeakedCard; isNew: boolean; o
       </div>
       <TileInfo name={card.name} number={card.cardNumber} printing={null} onOpen={onOpen} />
       <p className="truncate text-xs leading-4 text-muted touch:text-[0.6875rem]">
-        {[card.rarity, dayFormat.format(new Date(card.revealedOn))].filter(Boolean).join(" • ")}
+        {[card.rarity, card.type].filter(Boolean).join(" • ")}
       </p>
     </article>
   );
@@ -112,12 +146,12 @@ function NoPicture({ card }: { card: LeakedCard }) {
     <div className="tile-art flex flex-col justify-end gap-1 overflow-hidden p-2 text-xs leading-4 text-muted sm:p-3">
       {card.cardText && <p className="line-clamp-8 text-text max-sm:hidden">{card.cardText}</p>}
       <p className="font-semibold">{[card.color, card.type].filter(Boolean).join(" ")}</p>
-      <p>No picture yet</p>
+      <p>{card.postId ? "Picture in the post" : "No picture yet"}</p>
     </div>
   );
 }
 
-function LeakPopout({ card, onClose }: { card: LeakedCard; onClose: () => void }) {
+function LeakPopout({ card, post, onClose }: { card: LeakedCard; post?: LeakPost; onClose: () => void }) {
   const facts = [
     ["Color", card.color],
     ["Life", card.life],
@@ -157,7 +191,8 @@ function LeakPopout({ card, onClose }: { card: LeakedCard; onClose: () => void }
           <p className="max-w-prose whitespace-pre-line leading-relaxed">
             {card.cardText ?? "Its details aren't listed yet."}
           </p>
-          <p className="text-muted">Listed {dateFormat.format(new Date(card.revealedOn))}</p>
+          {post && !card.imageUrl && <XPost post={post} />}
+          <p className="text-muted">Revealed {dateFormat.format(new Date(card.revealedOn))}</p>
           {card.productId && (
             <a
               href={`https://www.tcgplayer.com/product/${card.productId}`}

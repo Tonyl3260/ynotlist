@@ -22,8 +22,24 @@ export interface LeakedCard {
   cardText: string | null;
   /** From Bandai's page for the set. Null until they post one. */
   imageUrl: string | null;
-  /** YYYY-MM-DD, the day it was first listed. */
+  /** YYYY-MM-DD: the day it was first listed, or of an earlier post that shows it. */
   revealedOn: string;
+  /** The post on X that shows it, if one is listed. */
+  postId?: string;
+}
+
+/** A post on X that shows a card, from data/leak-posts.txt. */
+export interface LeakPost {
+  id: string;
+  url: string;
+  /** Their handle, without the @. */
+  author: string;
+  text: string | null;
+  cardNumber: string | null;
+  /** "EB06", or null if the post doesn't say. */
+  set: string | null;
+  /** ISO date and time. */
+  postedAt: string;
 }
 
 export interface UpcomingSet {
@@ -41,6 +57,8 @@ export interface LeaksFile {
   checkedOn: string;
   /** Next one out first. */
   sets: UpcomingSet[];
+  /** Newest first. Not in lists saved before posts were added. */
+  posts?: LeakPost[];
 }
 
 /** Public, and only holds card details. Written daily by .github/workflows/update-leaks.yml. */

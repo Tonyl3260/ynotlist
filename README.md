@@ -140,6 +140,9 @@ revealed cards of sets that aren't out yet to the `leak-data` branch, which Disc
 reads. Details come from TCGCSV, and pictures from Bandai's page for the set. A set leaves the tab
 once `npm run fetch-cards` has added it to the catalog.
 
+New cards are often on X first. To show a post, picture included, add its link and
+card number to `data/leak-posts.txt` on `main` (GitHub's website works too). It shows up a few minutes later.
+
 ## Email notifications
 
 The **Send notifications** workflow (`.github/workflows/notify.yml`) runs after

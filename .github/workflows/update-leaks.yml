@@ -8,10 +8,10 @@ on:
     # After TCGCSV's daily update, around 20:00 UTC.
     - cron: "47 22 * * *"
   workflow_dispatch:
-  # So a change to it, and the very first version, runs right away.
+  # So a new post, or a change to the job, shows up right away.
   push:
     branches: [main]
-    paths: [scripts/update-leaks.ts, .github/workflows/update-leaks.yml]
+    paths: [data/leak-posts.txt, scripts/update-leaks.ts, .github/workflows/update-leaks.yml]
 
 permissions:
   contents: write
@@ -60,7 +60,9 @@ jobs:
           cp saved/leaks.json publish/
           cd publish
           git init --quiet --initial-branch leak-data
-          git add leaks.json
+          # There's no app on this branch, so Vercel shouldn't try to build it.
+          echo '{ "git": { "deploymentEnabled": { "leak-data": false } } }' > vercel.json
+          git add leaks.json vercel.json
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit --quiet -m "Revealed cards"
