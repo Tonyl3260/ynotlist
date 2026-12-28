@@ -20,26 +20,12 @@ export interface LeakedCard {
   attribute: string | null;
   subTypes: string | null;
   cardText: string | null;
-  /** From Bandai's page for the set. Null until they post one. */
+  /** Bandai's or TCGplayer's picture. Null until they have one. */
   imageUrl: string | null;
-  /** YYYY-MM-DD: the day it was first listed, or of an earlier post that shows it. */
+  /** Until then, our small copy of the one shown with the reveal, like "images/EB06-043-0bff852a06.webp". */
+  image?: string;
+  /** YYYY-MM-DD: the day it was first shown, or else listed on TCGplayer. */
   revealedOn: string;
-  /** The post on X that shows it, if one is listed. */
-  postId?: string;
-}
-
-/** A post on X that shows a card, from data/leak-posts.txt. */
-export interface LeakPost {
-  id: string;
-  url: string;
-  /** Their handle, without the @. */
-  author: string;
-  text: string | null;
-  cardNumber: string | null;
-  /** "EB06", or null if the post doesn't say. */
-  set: string | null;
-  /** ISO date and time. */
-  postedAt: string;
 }
 
 export interface UpcomingSet {
@@ -57,12 +43,13 @@ export interface LeaksFile {
   checkedOn: string;
   /** Next one out first. */
   sets: UpcomingSet[];
-  /** Newest first. Not in lists saved before posts were added. */
-  posts?: LeakPost[];
 }
 
 /** Public, and only holds card details. Written daily by .github/workflows/update-leaks.yml. */
-const LEAKS_URL = "https://raw.githubusercontent.com/Tonyl3260/ynotlist/leak-data/leaks.json";
+const LEAKS_BASE = "https://raw.githubusercontent.com/Tonyl3260/ynotlist/leak-data/";
+const LEAKS_URL = `${LEAKS_BASE}leaks.json`;
+
+export const leakPicture = (card: LeakedCard): string | null => card.imageUrl ?? (card.image ? LEAKS_BASE + card.image : null);
 
 /** `file` is null until it has loaded. */
 export function useLeaks(): { file: LeaksFile | null; failed: boolean; retry: () => void } {

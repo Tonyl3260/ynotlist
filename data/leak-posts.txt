@@ -1,6 +1,0 @@
-# Posts on X that reveal a card, for the Leaks tab. One per line, in any order:
-# the post's link, then the card number if you can read it.
-# Saving this file on main updates the tab a few minutes later.
-https://x.com/ONEPIECE_tcg_EN/status/2137367970250662223 EB06-043
-https://x.com/ONEPIECE_tcg_EN/status/2127583516313395678 EB06-017
-https://x.com/ONEPIECE_tcg_EN/status/2127221107937701970 EB06-007

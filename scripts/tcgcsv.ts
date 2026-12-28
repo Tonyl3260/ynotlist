@@ -47,6 +47,8 @@ interface Product {
   extendedData: { name: string; value: string }[];
   /** "2026-12-23T14:43:02.977" */
   modifiedOn?: string;
+  /** 0 while `imageUrl` has nothing at it. */
+  imageCount?: number;
 }
 
 export interface Price {

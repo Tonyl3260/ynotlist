@@ -1,6 +1,6 @@
 # Saves the revealed cards of sets that aren't out yet to the public
 # `leak-data` branch, for the Leaks page. That branch only ever holds card
-# details: this job can't reach Firebase or user data.
+# details and pictures: this job can't reach Firebase or user data.
 name: Update leaks
 
 on:
@@ -8,10 +8,10 @@ on:
     # After TCGCSV's daily update, around 20:00 UTC.
     - cron: "47 22 * * *"
   workflow_dispatch:
-  # So a new post, or a change to the job, shows up right away.
+  # So a change to the job, or typed text, shows up right away.
   push:
     branches: [main]
-    paths: [data/leak-posts.txt, scripts/update-leaks.ts, .github/workflows/update-leaks.yml]
+    paths: [data/leak-text.json, scripts/update-leaks.ts, .github/workflows/update-leaks.yml]
 
 permissions:
   contents: write
@@ -58,11 +58,12 @@ jobs:
         run: |
           mkdir publish
           cp saved/leaks.json publish/
+          if [ -d saved/images ]; then cp -r saved/images publish/; fi
           cd publish
           git init --quiet --initial-branch leak-data
           # There's no app on this branch, so Vercel shouldn't try to build it.
           echo '{ "git": { "deploymentEnabled": { "leak-data": false } } }' > vercel.json
-          git add leaks.json vercel.json
+          git add .
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit --quiet -m "Revealed cards"

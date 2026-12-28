@@ -137,11 +137,13 @@ A fork needs its own address in `PRICES_URL` in `lib/use-prices.ts`.
 
 The **Update leaks** workflow (`.github/workflows/update-leaks.yml`) runs every day and saves the
 revealed cards of sets that aren't out yet to the `leak-data` branch, which Discover's Leaks tab
-reads. Details come from TCGCSV, and pictures from Bandai's page for the set. A set leaves the tab
-once `npm run fetch-cards` has added it to the catalog.
+reads. Card text comes from TCGCSV, and pictures and reveal dates from optcg.gg's spoilers page,
+then from Bandai and TCGplayer once they have them. A set leaves the tab once
+`npm run fetch-cards` has added it to the catalog.
 
-New cards are often on X first. To show a post, picture included, add its link and
-card number to `data/leak-posts.txt` on `main` (GitHub's website works too). It shows up a few minutes later.
+A brand-new card can have a picture a day or two before its text is typed out anywhere. To add
+the text sooner, put it in `data/leak-text.json` on `main` (GitHub's website works too). It shows
+up a few minutes later, and TCGplayer's text replaces it once it's there.
 
 ## Email notifications
 
