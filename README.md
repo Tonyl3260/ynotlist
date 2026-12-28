@@ -17,7 +17,7 @@ want, how many copies you still need, and what it would cost to finish.
 - **Search** any card, in any version, and add it to your Wishlist.
 - **Stats**: playsets completed, collection value, cost to finish and progress
   by set.
-- **Collection value**, in tabs on the Collection page: what your cards are worth over time, with price charts, what
+- **Performance**, a tab on the Collection page: what your cards are worth over time, with price charts, what
   you paid, and separate portfolios such as "For Sale". Single, ungraded cards
   only.
 - **Decks**: pick a leader, 50 cards in its colors and 10 DON!!, see what you own and

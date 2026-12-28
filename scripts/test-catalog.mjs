@@ -294,7 +294,7 @@ console.log("PASS: classifyCardNumberForBlocks hides/regroups by block + protect
 for (const [number, block] of Object.entries({
   "OP01-050": "1", "ST09-001": "1", "P-040": "1", "OP05-001": "2", "EB01-050": "2", "ST14-001": "2", "P-041": "2", "P-071": "3",
   "OP12-001": "3", "PRB02-008": "3", "ST28-001": "3", "OP15-001": "4", "EB04-001": "4", "ST29-001": "4", "P-119": "4",
-  "OP16-001": null, "ST30-001": null, "P-120": null, "DON-655110": null, "OP01-016": null, "OP13-118": null,
+  "OP16-001": "5", "ST30-001": "5", "OP19-001": "5", "P-120": "5", "OP17-118": null, "???": null, "DON-655110": null, "OP01-016": null, "OP13-118": null,
 })) assert.equal(rotationBlock(number), block, `${number} is in block ${block}`);
 const inPrb02 = new Set(catalogCards.filter((c) => c.set === "PRB02").map((c) => c.cardNumber));
 assert.ok([...REPRINTED_AS_BLOCK_4].every((n) => inPrb02.has(n)), "every one listed really is in PRB02");

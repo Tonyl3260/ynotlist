@@ -216,16 +216,25 @@ export function viewRange(holdings: Holding[], book: PriceBook, start: string): 
   };
 }
 
+/** How much something's value changed, and what it was worth before. */
+export interface ValueChange {
+  amount: number;
+  from: number;
+}
+
+/** Null if it was worth nothing before. */
+export const percentOf = ({ amount, from }: ValueChange): number | null => (from > 0 ? (amount / from) * 100 : null);
+
 /**
  * Holding key -> how much its copies changed in value over a range. A card
  * that came out partway through counts from its first price.
  */
-export function holdingChanges(holdings: Holding[], book: PriceBook, start: string): Map<string, number> {
+export function holdingChanges(holdings: Holding[], book: PriceBook, start: string): Map<string, ValueChange> {
   const end = book.dates[book.dates.length - 1];
-  const changes = new Map<string, number>();
+  const changes = new Map<string, ValueChange>();
   for (const h of holdings) {
     const range = book.priceAt(h, end) === null ? null : cardRange(h, book, start);
-    if (range) changes.set(h.key, range.change * h.quantity);
+    if (range) changes.set(h.key, { amount: range.change * h.quantity, from: range.points[0].value * h.quantity });
   }
   return changes;
 }
@@ -242,9 +251,9 @@ export function totalValue(holdings: Holding[], priceOf: (h: Holding) => number 
   return { value, unpriced };
 }
 
-/** Profit counts only holdings with both a price paid and a market price. */
+/** Profit counts only holdings with both a price paid and a market price. `cost` is what those were bought for. */
 export function summarizePerformance(holdings: Holding[], priceOf: (h: Holding) => number | null) {
-  const result = { paid: 0, profit: 0, compared: 0, notPaid: 0, paidUnpriced: 0 };
+  const result = { paid: 0, profit: 0, cost: 0, compared: 0, notPaid: 0, paidUnpriced: 0 };
   for (const h of holdings) {
     if (h.pricePaid === undefined) {
       result.notPaid++;
@@ -255,6 +264,7 @@ export function summarizePerformance(holdings: Holding[], priceOf: (h: Holding) 
     if (price === null) result.paidUnpriced++;
     else {
       result.profit += (price - h.pricePaid) * h.quantity;
+      result.cost += h.pricePaid * h.quantity;
       result.compared++;
     }
   }
@@ -266,38 +276,53 @@ export interface Mover {
   name: string;
   cardNumber: string;
   imageUrl: string;
-  change: number;
+  change: ValueChange;
 }
 
+const addChanges = (a: ValueChange, b: ValueChange): ValueChange => ({ amount: a.amount + b.amount, from: a.from + b.from });
+
 /** The versions that gained and lost the most over a range, five of each. */
-export function topMovers(holdings: Holding[], changes: Map<string, number>): { gainers: Mover[]; losers: Mover[] } {
+export function topMovers(holdings: Holding[], changes: Map<string, ValueChange>): { gainers: Mover[]; losers: Mover[] } {
   const byProduct = new Map<number, Mover>();
   for (const h of holdings) {
     const change = changes.get(h.key);
     if (change === undefined || h.productId === null) continue;
     const { productId, name, cardNumber, imageUrl } = h;
-    const known = byProduct.get(productId) ?? { productId, name, cardNumber, imageUrl, change: 0 };
-    byProduct.set(productId, { ...known, change: known.change + change });
+    const known = byProduct.get(productId) ?? { productId, name, cardNumber, imageUrl, change: { amount: 0, from: 0 } };
+    byProduct.set(productId, { ...known, change: addChanges(known.change, change) });
   }
   // Under half a cent is floating-point noise.
-  const movers = [...byProduct.values()].filter((m) => Math.abs(m.change) >= 0.005).sort((a, b) => b.change - a.change);
+  const movers = [...byProduct.values()]
+    .filter((m) => Math.abs(m.change.amount) >= 0.005)
+    .sort((a, b) => b.change.amount - a.change.amount);
   return {
-    gainers: movers.filter((m) => m.change > 0).slice(0, 5),
-    losers: movers.filter((m) => m.change < 0).reverse().slice(0, 5),
+    gainers: movers.filter((m) => m.change.amount > 0).slice(0, 5),
+    losers: movers.filter((m) => m.change.amount < 0).reverse().slice(0, 5),
   };
+}
+
+export interface SetValue {
+  set: string;
+  value: number;
+  copies: number;
+  /** Over the range, for the cards with enough prices. */
+  change: ValueChange;
 }
 
 export function valueBySet(
   holdings: Holding[],
-  priceOf: (h: Holding) => number | null
-): { set: string; value: number; copies: number }[] {
-  const sets = new Map<string, { set: string; value: number; copies: number }>();
+  priceOf: (h: Holding) => number | null,
+  changes: Map<string, ValueChange>
+): SetValue[] {
+  const sets = new Map<string, SetValue>();
   for (const h of holdings) {
     const price = priceOf(h);
     if (price === null || !h.set) continue;
-    const entry = sets.get(h.set) ?? { set: h.set, value: 0, copies: 0 };
+    const entry = sets.get(h.set) ?? { set: h.set, value: 0, copies: 0, change: { amount: 0, from: 0 } };
     entry.value += price * h.quantity;
     entry.copies += h.quantity;
+    const change = changes.get(h.key);
+    if (change) entry.change = addChanges(entry.change, change);
     sets.set(h.set, entry);
   }
   return [...sets.values()].sort((a, b) => b.value - a.value);

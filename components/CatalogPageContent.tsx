@@ -78,7 +78,6 @@ export default function CatalogPageContent() {
       />
       <DiscoverTabs view="cards">
         <FilterBar
-          hasHideBlocks
           filters={filters}
           rarities={catalogRarities}
           onChange={setFilters}

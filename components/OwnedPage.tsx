@@ -2,23 +2,24 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import CollectionPage from "./CollectionPage";
-import PortfolioPage, { type PortfolioView } from "./PortfolioPage";
+import { EmptyState } from "./CardGrid";
+import { PageHeader } from "./PageHeader";
+import PortfolioPage from "./PortfolioPage";
 import { PillTabs, type PillTab } from "./ui/PillTabs";
 
-type View = "cards" | PortfolioView;
+type View = "cards" | "performance" | "sell";
 const VIEWS: PillTab<View>[] = [
   { value: "cards", label: "Cards" },
-  { value: "overview", label: "Value" },
-  { value: "products", label: "Holdings" },
   { value: "performance", label: "Performance" },
+  { value: "sell", label: "Sell" },
 ];
 
-/** Collection: the cards you own, and what they and your other portfolios are worth. */
+/** Collection: the cards you own, what they and your other portfolios are worth, and what you're selling. */
 export default function OwnedPage({ initialView }: { initialView: View }) {
   const [view, setView] = useState(initialView);
   const panelId = useId();
 
-  // Switching between Cards and the rest draws the tabs again, which would lose the keyboard's place.
+  // Switching tabs draws the tabs again, which would lose the keyboard's place.
   const shownView = useRef(view);
   useEffect(() => {
     if (shownView.current === view) return;
@@ -41,9 +42,16 @@ export default function OwnedPage({ initialView }: { initialView: View }) {
     </div>
   );
   const panel = { id: panelId, role: "tabpanel", "aria-labelledby": `${panelId}-${view}` };
-  return view === "cards" ? (
-    <CollectionPage tab="completed" tabs={tabs} panel={panel} />
-  ) : (
-    <PortfolioPage view={view} tabs={tabs} panel={panel} />
+  if (view === "cards") return <CollectionPage tab="completed" tabs={tabs} panel={panel} />;
+  if (view === "performance") return <PortfolioPage tabs={tabs} panel={panel} />;
+  return (
+    <>
+      <PageHeader title="Collection" stats={[]} />
+      {tabs}
+      {/* Only the tab for now. */}
+      <div {...panel}>
+        <EmptyState title="Nothing to sell yet">This is where the cards you want to sell will go.</EmptyState>
+      </div>
+    </>
   );
 }

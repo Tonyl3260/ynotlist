@@ -8,5 +8,5 @@ const OwnedPage = dynamic(() => import("@/components/OwnedPage"), { ssr: false, 
 
 /** Portfolio is part of Collection now. This keeps its old address working. */
 export default function PortfolioRoute() {
-  return <OwnedPage key="overview" initialView="overview" />;
+  return <OwnedPage key="performance" initialView="performance" />;
 }

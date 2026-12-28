@@ -123,28 +123,33 @@ export function classifyCardNumberForBlocks(cardNumber: string, settings: BlockS
 }
 
 /*
- * Discover's "Hide blocks" filter. These follow the block icon printed on the
+ * The "Hide blocks" filter on Discover, Buylist and Collection. These follow the block icon printed on the
  * cards (en.onepiece-cardgame.com/cardlist) and Bandai's exceptions for
  * tournaments (en.onepiece-cardgame.com/rules/blockicon-card).
  */
 
-export const HIDEABLE_BLOCKS = ["1", "2", "3", "4"] as const;
+export const HIDEABLE_BLOCKS = ["1", "2", "3", "4", "5"] as const;
 export type HideableBlock = (typeof HIDEABLE_BLOCKS)[number];
 
 const starterDecks = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => `ST${String(from + i).padStart(2, "0")}`);
 
-/** By the set in the card number. OP16 and later are Block 5. */
-const SETS_BY_BLOCK: Record<HideableBlock, string[]> = {
+/**
+ * By the set in the card number. Any other set is Block 5: OP16 to OP18, EB05,
+ * ST30 and up, and new ones. List Block 5's sets here once Block 6 begins.
+ */
+const SETS_BY_BLOCK: Record<Exclude<HideableBlock, "5">, string[]> = {
   "1": BLOCK_1_SETS,
   "2": BLOCK_2_SETS,
   "3": ["OP09", "OP10", "OP11", "OP12", "EB02", "PRB01", "PRB02", ...starterDecks(15, 28)],
   "4": ["OP13", "OP14", "OP15", "EB03", "EB04", "ST29"],
 };
-const blockBySet = new Map(HIDEABLE_BLOCKS.flatMap((block) => SETS_BY_BLOCK[block].map((set) => [set, block] as const)));
+const blockBySet = new Map(
+  Object.entries(SETS_BY_BLOCK).flatMap(([block, sets]) => sets.map((set) => [set, block as HideableBlock] as const))
+);
 
-/** The last promo (P-040) of each block. Later ones are Block 5. */
-const LAST_PROMO: Record<HideableBlock, number> = { "1": 40, "2": 76, "3": 100, "4": 119 };
+/** The last promo (P-040) of each block. */
+const LAST_PROMO: Record<HideableBlock, number> = { "1": 40, "2": 76, "3": 100, "4": 119, "5": Infinity };
 /** Printed as Block 3, though their numbers fall among Block 2's. */
 const BLOCK_3_PROMOS = new Set(["P-071", "P-072"]);
 
@@ -167,7 +172,7 @@ export const REPRINTED_AS_BLOCK_4 = new Set([
   "ST06-008",
 ]);
 
-/** Block X: cards with a manga rare never rotate out, in any printing. Those from Block 5 aren't needed here. */
+/** Block X: cards with a manga rare never rotate out, in any printing. */
 const NEVER_ROTATES = new Set([
   ...PROTECTED_CARD_NUMBERS,
   "EB02-061",
@@ -187,9 +192,20 @@ const NEVER_ROTATES = new Set([
   "OP13-120",
   "OP14-119",
   "OP15-118",
+  "EB05-014",
+  "OP16-063",
+  "OP16-065",
+  "OP16-073",
+  "OP17-005",
+  "OP17-022",
+  "OP17-062",
+  "OP17-112",
+  "OP17-118",
+  "OP18-031",
+  "OP18-065",
 ]);
 
-/** The block a card rotates out with, or null for one that can't be hidden: Block 5 and later, DON!! cards, and Block X. */
+/** The block a card rotates out with, or null for one that can't be hidden: DON!! cards, Block X, and numbers of no set. */
 export function rotationBlock(cardNumber: string): HideableBlock | null {
   if (NEVER_ROTATES.has(cardNumber)) return null;
   if (REPRINTED_AS_BLOCK_4.has(cardNumber)) return "4";
@@ -199,5 +215,5 @@ export function rotationBlock(cardNumber: string): HideableBlock | null {
     const number = Number(cardNumber.split("-")[1]);
     return HIDEABLE_BLOCKS.find((block) => number <= LAST_PROMO[block]) ?? null;
   }
-  return blockBySet.get(set) ?? null;
+  return blockBySet.get(set) ?? (/^(OP|EB|PRB|ST)\d/.test(set) ? "5" : null);
 }

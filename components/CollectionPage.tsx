@@ -13,6 +13,7 @@ import {
   planPrintingReview,
   resolveCatalogCard,
 } from "@/lib/catalog";
+import { rotationBlock } from "@/lib/blocks";
 import { NO_FILTERS, useCollection, usePageFilters } from "@/lib/collection-context";
 import { collapseOut } from "@/lib/motion";
 import { cardSearch } from "@/lib/search";
@@ -140,6 +141,10 @@ export default function CollectionPage({
     const filtered = tabCards.filter((c) => {
       if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set, resolveCatalogCard(c)?.subTypes)) return false;
       if (filters.hideBase && !isSpecialVersion(c)) return false;
+      if (filters.hideBlocks.length > 0) {
+        const block = c.cardNumber ? rotationBlock(c.cardNumber) : null;
+        if (block && filters.hideBlocks.includes(block)) return false;
+      }
       if (!hasCatalogFilter) return true;
       // Rarity, set and color come from the catalog, so a card with no
       // catalog match can't pass any of them.
@@ -168,7 +173,12 @@ export default function CollectionPage({
   // Only the Wishlist, with nothing filtered out, can be dragged. Dropping a
   // card makes what's on screen "My order", whatever it was sorted by.
   const hasActiveFilter =
-    !!filters.search.trim() || filters.rarity.length > 0 || filters.color.length > 0 || filters.set.length > 0 || filters.hideBase;
+    !!filters.search.trim() ||
+    filters.rarity.length > 0 ||
+    filters.color.length > 0 ||
+    filters.set.length > 0 ||
+    filters.hideBase ||
+    filters.hideBlocks.length > 0;
   const canDrag = tab === "aa_wishlist" && !hasActiveFilter && shown.length > 1;
   const drag = useDragOrder(shown, canDrag, (ids) => {
     // Cards further down that aren't on the page yet keep their place after these.

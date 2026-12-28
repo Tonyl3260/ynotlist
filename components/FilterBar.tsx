@@ -41,8 +41,6 @@ interface FilterBarProps {
   searchId?: string;
   /** Adds the switch that hides regular printings, leaving alt arts, promos and DON!! cards. */
   hasHideBase?: boolean;
-  /** Adds hiding cards by the block they rotate out with. */
-  hasHideBlocks?: boolean;
   /** Adds sorting by how much a card's price rose or fell over the last week. */
   hasPriceChangeSort?: boolean;
   /** Adds sorting by when a card was put on the list. */
@@ -67,7 +65,6 @@ export function FilterBar({
   onSortChange,
   searchId,
   hasHideBase = false,
-  hasHideBlocks = false,
   hasPriceChangeSort = false,
   hasDateAddedSort = false,
   hasCustomSort = false,
@@ -99,13 +96,11 @@ export function FilterBar({
   if (hasHideBase && filters.hideBase) {
     chips.push({ label: "No base cards", onRemove: () => set({ hideBase: false }) });
   }
-  if (hasHideBlocks) {
-    for (const b of filters.hideBlocks) {
-      chips.push({
-        label: `Block ${b} hidden`,
-        onRemove: () => set({ hideBlocks: filters.hideBlocks.filter((v) => v !== b) }),
-      });
-    }
+  for (const b of filters.hideBlocks) {
+    chips.push({
+      label: `Block ${b} hidden`,
+      onRemove: () => set({ hideBlocks: filters.hideBlocks.filter((v) => v !== b) }),
+    });
   }
   chips.push(...extraChips);
 
@@ -160,20 +155,18 @@ export function FilterBar({
               onChange={(value) => set({ set: value })}
             />
           </FilterSection>
-          {hasHideBlocks && (
-            <FilterSection title="Hide blocks">
-              <MultiFilterPills
-                label="Hide blocks"
-                value={filters.hideBlocks}
-                options={BLOCK_OPTIONS}
-                onChange={(hideBlocks) => set({ hideBlocks: hideBlocks as HideableBlock[] })}
-              />
-              <p className="mt-2 text-xs text-muted">
-                Block 1 cards reprinted in PRB02 count as Block 4. Cards with a manga rare never rotate out, so they
-                always show.
-              </p>
-            </FilterSection>
-          )}
+          <FilterSection title="Hide blocks">
+            <MultiFilterPills
+              label="Hide blocks"
+              value={filters.hideBlocks}
+              options={BLOCK_OPTIONS}
+              onChange={(hideBlocks) => set({ hideBlocks: hideBlocks as HideableBlock[] })}
+            />
+            <p className="mt-2 text-xs text-muted">
+              Block 1 cards reprinted in PRB02 count as Block 4. Cards with a manga rare never rotate out, so they
+              always show.
+            </p>
+          </FilterSection>
           {hasHideBase && (
             <div className="-mx-2">
               <Switch

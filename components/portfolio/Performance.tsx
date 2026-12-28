@@ -1,29 +1,37 @@
-import { plainTitle, summarizePerformance, topMovers, valueBySet, versionOf, type Holding, type Mover } from "@/lib/portfolio";
-import { changeTone, type Amounts } from "@/lib/use-amounts";
+import {
+  percentOf,
+  plainTitle,
+  summarizePerformance,
+  topMovers,
+  valueBySet,
+  versionOf,
+  type Holding,
+  type Mover,
+  type ValueChange,
+} from "@/lib/portfolio";
+import { changeTone, signedPercent, type Amounts } from "@/lib/use-amounts";
 import { Figure } from "../Figure";
 
 const items = (n: number) => `${n.toLocaleString("en-US")} item${n === 1 ? "" : "s"}`;
 
+/** What was paid and gained, the biggest movers, and each set's value. */
 export function Performance({
   holdings,
   priceOf,
-  total,
-  unpriced,
   changes,
   rangeLabel,
   amounts,
 }: {
   holdings: Holding[];
   priceOf: (h: Holding) => number | null;
-  total: number;
-  unpriced: number;
-  changes: Map<string, number>;
+  changes: Map<string, ValueChange>;
   rangeLabel: string;
   amounts: Amounts;
 }) {
-  const { paid, profit, compared, notPaid, paidUnpriced } = summarizePerformance(holdings, priceOf);
+  const { paid, profit, cost, compared, notPaid, paidUnpriced } = summarizePerformance(holdings, priceOf);
   const { gainers, losers } = topMovers(holdings, changes);
-  const sets = valueBySet(holdings, priceOf);
+  const sets = valueBySet(holdings, priceOf, changes);
+  const profitPercent = percentOf({ amount: profit, from: cost });
   const highest = sets[0]?.value || 1;
   const leftOut = [
     notPaid > 0 && `${items(notPaid)} with no price paid`,
@@ -33,20 +41,19 @@ export function Performance({
 
   return (
     <div>
-      <dl className="grid gap-2 sm:grid-cols-3 sm:gap-3">
+      <dl className="grid gap-2 sm:grid-cols-2 sm:gap-3">
         <Figure
           label="Total paid"
           value={amounts.money(paid)}
           detail={`for ${items(holdings.length - notPaid)} with a price paid`}
         />
         <Figure
-          label="Current value"
-          value={amounts.money(total)}
-          detail={unpriced > 0 ? `${items(unpriced)} unpriced, not counted` : "at market price"}
-        />
-        <Figure
           label="Unrealized profit"
-          value={compared > 0 ? amounts.signed(profit) : "—"}
+          value={
+            compared > 0
+              ? `${amounts.signed(profit)}${profitPercent === null ? "" : ` (${signedPercent(profitPercent)})`}`
+              : "—"
+          }
           detail={
             compared === 0
               ? "Add what you paid to see this"
@@ -64,6 +71,7 @@ export function Performance({
       </div>
 
       <h2 className="mt-8 text-xl font-bold">Value by set</h2>
+      {sets.length > 0 && <p className="mt-1 text-sm text-muted">With each set&apos;s change over {over}.</p>}
       {sets.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No cards with a price yet.</p>
       ) : (
@@ -75,6 +83,7 @@ export function Performance({
                 <span className="flex-1 text-muted">
                   {s.copies.toLocaleString("en-US")} {s.copies === 1 ? "copy" : "copies"}
                 </span>
+                <Percent change={s.change} />
                 <span className="font-semibold">{amounts.money(s.value)}</span>
               </div>
               <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-r-full">
@@ -85,6 +94,13 @@ export function Performance({
         </ul>
       )}
     </div>
+  );
+}
+
+function Percent({ change }: { change: ValueChange }) {
+  const percent = percentOf(change);
+  return percent === null ? null : (
+    <span className={`text-xs ${changeTone(change.amount)}`}>{signedPercent(percent)}</span>
   );
 }
 
@@ -117,7 +133,12 @@ function Movers({
                   {m.cardNumber && ` · ${m.cardNumber}`}
                 </span>
               </span>
-              <span className={`font-semibold ${changeTone(m.change)}`}>{amounts.signed(m.change)}</span>
+              <span className="text-right">
+                <span className={`block font-semibold ${changeTone(m.change.amount)}`}>
+                  {amounts.signed(m.change.amount)}
+                </span>
+                <Percent change={m.change} />
+              </span>
             </li>
           ))}
         </ol>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CONDITIONS, plainTitle, versionOf, type Holding } from "@/lib/portfolio";
+import { CONDITIONS, percentOf, plainTitle, versionOf, type Holding, type ValueChange } from "@/lib/portfolio";
 import { changeTone, formatDate, signedPercent, type Amounts } from "@/lib/use-amounts";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { Icon } from "../ui/icons";
@@ -19,7 +19,7 @@ const SORTS: { value: Sort; label: string }[] = [
 interface ProductsProps {
   holdings: Holding[];
   priceOf: (h: Holding) => number | null;
-  changes: Map<string, number>;
+  changes: Map<string, ValueChange>;
   rangeLabel: string;
   amounts: Amounts;
   canMove: boolean;
@@ -39,7 +39,7 @@ export function Products(props: ProductsProps) {
         const price = priceOf(h);
         return price === null ? null : price * h.quantity;
       }
-      const change = changes.get(h.key);
+      const change = changes.get(h.key)?.amount;
       if (change === undefined) return null;
       return sort === "loss" ? -change : change;
     };
@@ -92,6 +92,7 @@ function ProductRow({
 }: ProductsProps & { holding: Holding }) {
   const price = priceOf(h);
   const change = changes.get(h.key);
+  const percent = change ? percentOf(change) : null;
   const paid = h.pricePaid;
   const profit = price !== null && paid !== undefined ? (price - paid) * h.quantity : null;
   const title = plainTitle(h.name);
@@ -120,8 +121,9 @@ function ProductRow({
           <Cell label="Total" value={price === null ? "—" : amounts.money(price * h.quantity)} />
           <Cell
             label="Change"
-            value={change === undefined ? "—" : amounts.signed(change)}
-            tone={change === undefined ? "text-muted" : changeTone(change)}
+            value={change ? amounts.signed(change.amount) : "—"}
+            detail={percent === null ? undefined : signedPercent(percent)}
+            tone={change ? changeTone(change.amount) : "text-muted"}
           />
           {profit !== null && paid !== undefined && (
             <Cell

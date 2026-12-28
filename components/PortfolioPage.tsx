@@ -11,6 +11,7 @@ import {
   viewRange,
   type Holding,
   type RangeId,
+  type ValueChange,
 } from "@/lib/portfolio";
 import { createPortfolio, deletePortfolio, PERSONAL, renamePortfolio } from "@/lib/portfolio-store";
 import { addDays, todayUtc } from "@/lib/price-history";
@@ -32,16 +33,13 @@ import { Icon } from "./ui/icons";
 import { Menu } from "./ui/Menu";
 import { Select } from "./ui/Select";
 
-export type PortfolioView = "overview" | "products" | "performance";
-
 interface PortfolioPageProps {
-  view: PortfolioView;
   /** Collection's tabs, and the attributes of the panel they switch. */
   tabs: ReactNode;
   panel: HTMLAttributes<HTMLDivElement>;
 }
 
-const NO_CHANGES = new Map<string, number>();
+const NO_CHANGES = new Map<string, ValueChange>();
 const SELECTED_KEY = "ynotlist:portfolio";
 
 function readSelected(): string {
@@ -57,8 +55,8 @@ type Dialog =
   // By key, so an open dialog always works on the row as it is now.
   | { type: "prices" | "edit" | "move" | "remove"; key: string };
 
-/** Every Collection tab but Cards. */
-export default function PortfolioPage({ view: tab, tabs, panel }: PortfolioPageProps) {
+/** Collection's Performance tab: what each portfolio is worth, how that changed, and every card in it. */
+export default function PortfolioPage({ tabs, panel }: PortfolioPageProps) {
   const { uid, portfolios, holdings, loading, error, actions } = usePortfolio();
   const { cards, actions: cardActions } = useCollection();
   const { showToast } = useToast();
@@ -200,38 +198,34 @@ export default function PortfolioPage({ view: tab, tabs, panel }: PortfolioPageP
       )}
 
       <div {...panel}>
-        {tab === "overview" ? (
-          <>
-            <Overview
-              switcher={switcher}
-              total={total}
-              combined={combined}
-              view={view}
-              rangeLabel={rangeLabel}
-              rangePicker={rangePicker}
-              amounts={amounts}
-              onToggleAmounts={amounts.toggle}
-            />
-            {shown.length === 0 && (
-              <p className="mt-3 text-center text-sm text-muted">
-                {portfolio.name} is empty. Add a card{others.length > 0 && ", or move one here from another portfolio"}.
-              </p>
-            )}
-          </>
-        ) : shown.length === 0 ? (
-          <>
-            {switcher}
-            <EmptyState title={`${portfolio.name} is empty`}>
-              {isPersonal
-                ? "Cards you own show up here. You can also add one with Add card."
-                : "Add a card, or move one here from another portfolio."}
-            </EmptyState>
-          </>
+        <Overview
+          switcher={switcher}
+          total={total}
+          combined={combined}
+          view={view}
+          rangeLabel={rangeLabel}
+          rangePicker={rangePicker}
+          amounts={amounts}
+          onToggleAmounts={amounts.toggle}
+        />
+        {shown.length === 0 ? (
+          <p className="mt-3 text-center text-sm text-muted">
+            {portfolio.name} is empty. Add a card{others.length > 0 && ", or move one here from another portfolio"}.
+          </p>
         ) : (
-          <>
-            <div className="mb-3">{switcher}</div>
-            <div className="mb-4 flex justify-center sm:justify-start">{rangePicker}</div>
-            {tab === "products" ? (
+          <div className="mt-3 space-y-8">
+            <Performance
+              holdings={shown}
+              priceOf={priceOf}
+              changes={changes}
+              rangeLabel={rangeLabel}
+              amounts={amounts}
+            />
+            {/* Last, since it can be long. */}
+            <section aria-labelledby="holdings">
+              <h2 id="holdings" className="mb-3 text-xl font-bold">
+                Holdings
+              </h2>
               <Products
                 key={portfolio.id}
                 holdings={shown}
@@ -245,18 +239,8 @@ export default function PortfolioPage({ view: tab, tabs, panel }: PortfolioPageP
                 onMove={(h) => setDialog({ type: "move", key: h.key })}
                 onRemove={(h) => setDialog({ type: "remove", key: h.key })}
               />
-            ) : (
-              <Performance
-                holdings={shown}
-                priceOf={priceOf}
-                total={total}
-                unpriced={unpriced}
-                changes={changes}
-                rangeLabel={rangeLabel}
-                amounts={amounts}
-              />
-            )}
-          </>
+            </section>
+          </div>
         )}
       </div>
 

@@ -48,7 +48,7 @@ export interface ListFilters {
   color: string[];
   /** Collection only: leaves out regular printings, so only alt arts, promos and DON!! cards show. */
   hideBase: boolean;
-  /** Discover only: leaves out the cards of these blocks. */
+  /** Leaves out the cards of these blocks. */
   hideBlocks: HideableBlock[];
 }
 
