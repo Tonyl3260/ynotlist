@@ -1,11 +1,12 @@
 /**
- * Saves each card's market price by date, in one file per set. Run daily by
+ * Saves each card's market price by date, in one file per set, plus one for
+ * all sealed products (SEALED.json). Run daily by
  * .github/workflows/update-prices.yml, which publishes the files to the public
  * `price-data` branch.
  *
  * Usage: tsx scripts/update-prices.ts <folder> [--backfill]
  *
- * Writes only card prices from TCGCSV: singles, no sealed products. It has
+ * Writes only prices from TCGCSV. It has
  * no access to Firebase, so nothing about a user can end up in the files.
  *
  * Each date is saved once, so running it again the same day changes nothing.
@@ -36,8 +37,10 @@ import {
   withDate,
   type SetPrices,
 } from "../lib/price-history";
+import { SEALED_SET } from "../lib/sealed";
 import {
   downloadPriceArchive,
+  isSealed,
   isSingleCard,
   loadTcgSets,
   lowestMarketPrice,
@@ -89,20 +92,23 @@ class StopError extends Error {}
 
 type DayPrices = Map<string, Map<number, number>>;
 
-/** One date's card prices in cents, by set. Nothing is saved yet. */
+/** One date's prices in cents, by set, with all sealed products as one. Nothing is saved yet. */
 function collect(sets: TcgSet[], rowsOf: (set: TcgSet) => Price[]): DayPrices {
   const day: DayPrices = new Map();
   for (const set of sets) {
     const rows = new Map<number, Price[]>();
     for (const row of rowsOf(set)) rows.set(row.productId, [...(rows.get(row.productId) ?? []), row]);
     // Several groups share the promo set.
-    const cents = day.get(set.code) ?? new Map<number, number>();
-    for (const product of set.products) {
-      if (!isSingleCard(product)) continue;
-      const price = lowestMarketPrice(rows.get(product.productId) ?? []);
-      if (price) cents.set(product.productId, Math.round(price.marketPrice! * 100));
-    }
-    if (cents.size > 0) day.set(set.code, cents);
+    const save = (code: string, products: TcgSet["products"]) => {
+      const cents = day.get(code) ?? new Map<number, number>();
+      for (const { productId } of products) {
+        const price = lowestMarketPrice(rows.get(productId) ?? []);
+        if (price) cents.set(productId, Math.round(price.marketPrice! * 100));
+      }
+      if (cents.size > 0) day.set(code, cents);
+    };
+    save(set.code, set.products.filter(isSingleCard));
+    save(SEALED_SET, set.products.filter(isSealed));
   }
   return day;
 }

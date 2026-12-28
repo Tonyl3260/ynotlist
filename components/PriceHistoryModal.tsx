@@ -4,14 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { resolveCatalogCard } from "@/lib/catalog";
 import { getEbayLink } from "@/lib/ebay";
 import { getTcgplayerLink } from "@/lib/tcgplayer";
+import type { SealedProduct } from "@/lib/sealed";
 import type { ExtraCard } from "@/lib/types";
 import { Loader } from "./Loader";
 import { MarketWatch } from "./MarketWatch";
 import { PriceHistory } from "./PriceHistory";
+import { SealedPopout } from "./SealedPopout";
 import { Icon } from "./ui/icons";
 import { Modal } from "./ui/Modal";
 
-/** A card's price history on its own, for lists that don't open the card popout. */
+/** A card's price history on its own, for lists that don't open the card popout. Sealed products open theirs. */
 export function PriceHistoryModal({
   productId,
   name,
@@ -25,16 +27,22 @@ export function PriceHistoryModal({
   const inCatalog = useMemo(() => resolveCatalogCard({ productId }), [productId]);
   // Cards the catalog leaves out, which the Portfolio can hold. Null until loaded.
   const [extras, setExtras] = useState<ExtraCard[] | null>(null);
+  const [sealed, setSealed] = useState<SealedProduct | null>(null);
   useEffect(() => {
     if (inCatalog) return;
-    import("@/data/extra-cards.json").then(
-      (m) => setExtras(m.default as unknown as ExtraCard[]),
+    Promise.all([import("@/data/extra-cards.json"), import("@/data/sealed.json")]).then(
+      ([cards, products]) => {
+        setSealed((products.default as SealedProduct[]).find((p) => p.productId === productId) ?? null);
+        setExtras(cards.default as unknown as ExtraCard[]);
+      },
       () => setExtras([])
     );
-  }, [inCatalog]);
+  }, [inCatalog, productId]);
   const card = inCatalog ?? extras?.find((c) => c.productId === productId) ?? null;
   const link = card && getTcgplayerLink(inCatalog, card);
-  const ebay = inCatalog?.marketPrice === null ? getEbayLink(inCatalog) : null;
+  const ebay = card && getEbayLink(card);
+
+  if (sealed) return <SealedPopout product={sealed} onClose={onClose} />;
 
   return (
     <Modal
@@ -47,7 +55,7 @@ export function PriceHistoryModal({
         <>
           <PriceHistory card={card} />
           <div className="mt-4 flex flex-wrap items-start gap-2">
-            <MarketWatch card={{ ...card, productId }} catalogPrice={inCatalog?.marketPrice ?? null} />
+            <MarketWatch showLabel card={{ ...card, productId }} catalogPrice={inCatalog?.marketPrice ?? null} />
             {link && (
               <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
                 {link.label}

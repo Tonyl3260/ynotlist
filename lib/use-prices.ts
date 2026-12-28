@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { catalogCards } from "./catalog";
 import { priceAt, todayUtc, type SetPrices } from "./price-history";
+import { SEALED_SET } from "./sealed";
 
 /** Public, and only holds card prices. Written daily by .github/workflows/update-prices.yml. */
 const PRICES_URL = "https://raw.githubusercontent.com/Tonyl3260/ynotlist/price-data/prices";
@@ -26,8 +27,16 @@ function loadFile(name: string): Promise<SetPrices | null> {
 }
 
 /** The single day of prices that comes with the catalog, for when a price file isn't there. */
-function catalogPrices(set?: string): SetPrices {
-  const cards = catalogCards.filter((c) => c.productId && (!set || c.set === set));
+const catalogPrices = (set?: string): SetPrices => oneDay(catalogCards.filter((c) => !set || c.set === set));
+
+async function fallbackPrices(set: string): Promise<SetPrices> {
+  if (set !== SEALED_SET) return catalogPrices(set);
+  // Only the Sealed tab needs this file, so other pages never load it.
+  return oneDay((await import("@/data/sealed.json")).default);
+}
+
+function oneDay(all: { productId: number | null; marketPrice: number | null; priceDate: string }[]): SetPrices {
+  const cards = all.filter((c) => c.productId);
   const dates = [...new Set(cards.map((c) => c.priceDate))].sort();
   const prices: SetPrices["prices"] = {};
   for (const c of cards) {
@@ -65,7 +74,7 @@ export function usePriceBook(sets: string[]): { book: PriceBook | null; failed: 
           failed = true;
           return null;
         });
-        return [code, file ?? catalogPrices(code)];
+        return [code, file ?? (await fallbackPrices(code))];
       })
     ).then((entries) => {
       if (!current) return;

@@ -49,6 +49,8 @@ interface Product {
   modifiedOn?: string;
   /** 0 while `imageUrl` has nothing at it. */
   imageCount?: number;
+  /** The release date is only there for some products, and stays after the release. */
+  presaleInfo?: { releasedOn: string | null };
 }
 
 export interface Price {
@@ -276,6 +278,9 @@ const isDonCard = (p: Product): boolean => fieldOf(p, "CardType") === "DON!!";
 /** Sealed products have no number or rarity, and DON!! cards have no number. */
 export const isSingleCard = (p: Product): boolean =>
   !!fieldOf(p, "Rarity") && (!!fieldOf(p, "Number") || isDonCard(p));
+
+/** Boxes, packs, decks and the like. A card has at least a rarity, a number or the DON!! type. */
+export const isSealed = (p: Product): boolean => !fieldOf(p, "Rarity") && !fieldOf(p, "Number") && !isDonCard(p);
 
 /** Written the way optcgapi does: "Blue;Black" -> "Blue Black", "A;B" -> "A / B", and text without HTML. */
 function detailsOf(p: Product): Details {

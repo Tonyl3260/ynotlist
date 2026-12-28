@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { PillTabs, type PillTab } from "./ui/PillTabs";
 
-type View = "cards" | "leaks";
+type View = "cards" | "sealed" | "leaks";
 const VIEWS: PillTab<View>[] = [
   { value: "cards", label: "All cards" },
+  { value: "sealed", label: "Sealed" },
   { value: "leaks", label: "Leaks" },
 ];
-const PATHS: Record<View, string> = { cards: "/", leaks: "/leaks" };
+const PATHS: Record<View, string> = { cards: "/", sealed: "/sealed", leaks: "/leaks" };
 
 /** Set when a tab was picked, so the page it opens can keep the keyboard on it. */
 let pickedTab = false;
@@ -18,9 +19,10 @@ let pickedTab = false;
 export function DiscoverTabs({ view, children }: { view: View; children: ReactNode }) {
   const router = useRouter();
   const panelId = `discover-${view}`;
-  const otherPath = PATHS[view === "cards" ? "leaks" : "cards"];
 
-  useEffect(() => router.prefetch(otherPath), [router, otherPath]);
+  useEffect(() => {
+    for (const { value } of VIEWS) if (value !== view) router.prefetch(PATHS[value]);
+  }, [router, view]);
   useEffect(() => {
     if (pickedTab) document.getElementById(`${panelId}-${view}`)?.focus({ preventScroll: true });
     pickedTab = false;

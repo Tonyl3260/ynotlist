@@ -2,7 +2,8 @@
  * Builds the card catalog: data/cards.json, data/card-text.json and
  * data/cards.csv (scripts/catalog-files.ts says what goes in which),
  * data/card-play.json for the solo game (scripts/card-play.ts), and
- * data/set-releases.json, when each set came out.
+ * data/set-releases.json, when each set came out. Sealed products go to
+ * data/sealed.json (scripts/sealed-products.ts).
  *
  * - TCGCSV (scripts/tcgcsv.ts) decides which cards and versions exist, with
  *   their name, number, rarity, set, image, price and link.
@@ -31,6 +32,7 @@ import { buildPrintingKey, hasAltArtTag, isOwnSetRelease, pickBasePrinting } fro
 import type { ExtraCard } from "../lib/types";
 import { writeCardPlay } from "./card-play";
 import { CARD_TEXT_PATH, CARDS_PATH, writeCatalog, type FullCatalogCard } from "./catalog-files";
+import { writeSealed } from "./sealed-products";
 import { listPrintings, loadTcgSets, type Details, type TcgSet } from "./tcgcsv";
 
 const RARITIES = [...CARD_RARITIES];
@@ -157,6 +159,7 @@ function writeSetReleases(sets: TcgSet[]) {
 async function main() {
   const tcgSets = await loadTcgSets();
   writeSetReleases(tcgSets);
+  writeSealed(tcgSets);
   const rawRows = [
     ...(await fetchOrLoadCached(SET_CARDS_URL, RAW_SET_CARDS_PATH)),
     ...(await fetchOrLoadCached(ST_CARDS_URL, RAW_ST_CARDS_PATH)),

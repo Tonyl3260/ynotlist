@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { cardRange, cardStarts, pickRange, type RangeId } from "@/lib/portfolio";
 import { addDays, todayUtc } from "@/lib/price-history";
+import { SEALED_SET } from "@/lib/sealed";
 import type { CatalogCard } from "@/lib/types";
 import { changeTone, formatDate, signedPercent, VISIBLE_AMOUNTS } from "@/lib/use-amounts";
 import { usePriceBook } from "@/lib/use-prices";
@@ -12,13 +13,14 @@ import { ValueChart } from "./portfolio/ValueChart";
 
 const { money, signed } = VISIBLE_AMOUNTS;
 
-/** One exact version's price over time, for a dialog. */
+/** The price of one exact version, or sealed product, over time, for a dialog. */
 export function PriceHistory({ card }: { card: Pick<CatalogCard, "productId" | "set"> }) {
   const [picked, setPicked] = useState<RangeId>("3M");
   const sets = useMemo(() => [card.set], [card.set]);
   const { book, failed } = usePriceBook(sets);
   if (!book) return <Loader />;
 
+  const isSealed = card.set === SEALED_SET;
   const price = book.priceAt(card, todayUtc());
   const starts = cardStarts(card, book);
   const range = pickRange(starts, picked);
@@ -54,7 +56,7 @@ export function PriceHistory({ card }: { card: Pick<CatalogCard, "productId" | "
           <ValueChart points={view.points} amounts={VISIBLE_AMOUNTS} label="Price over time" />
         ) : (
           <p className="flex min-h-60 items-center justify-center rounded-lg border border-dashed border-line px-6 text-center text-sm text-muted">
-            The chart needs at least two days of prices for this card.
+            The chart needs at least two days of prices for this {isSealed ? "product" : "card"}.
           </p>
         )}
       </div>
@@ -75,8 +77,8 @@ export function PriceHistory({ card }: { card: Pick<CatalogCard, "productId" | "
         </dl>
       )}
       <p className="mt-4 text-sm text-muted">
-        {lastDate && `Last price: ${formatDate(lastDate)}. `}TCGplayer market prices for ungraded cards, through TCGCSV.
-        {failed && " Price history didn't load, so this is the catalog's price. Reload to try again."}
+        {lastDate && `Last price: ${formatDate(lastDate)}. `}TCGplayer market prices for {isSealed ? "sealed products" : "ungraded cards"}, through TCGCSV.
+        {failed && " Price history didn't load, so this is the last one that came with the app. Reload to try again."}
       </p>
     </div>
   );

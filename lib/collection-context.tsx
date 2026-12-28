@@ -117,9 +117,12 @@ interface CollectionContextValue {
   /** Adds every SR to the chase cards. Only matters while chaseOnly is on. */
   chaseWithSr: boolean;
   setChaseWithSr: (on: boolean) => void;
-  /** Shared by every page. Never "custom", which is the Wishlist's own: see wishlistMyOrder. */
+  /** Shared by every page but Discover. Never "custom", which is the Wishlist's own: see wishlistMyOrder. */
   sort: SortOption;
   setSort: (sort: SortOption) => void;
+  /** Discover's own sort, which starts with the most expensive cards. */
+  discoverSort: SortOption;
+  setDiscoverSort: (sort: SortOption) => void;
   /** The Wishlist shows the user's own drag order instead of the shared sort. */
   wishlistMyOrder: boolean;
   setWishlistMyOrder: (on: boolean) => void;
@@ -168,6 +171,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
     []
   );
   const [sort, setSort] = useState<SortOption>("newest");
+  const [discoverSort, setDiscoverSort] = useState<SortOption>("price-desc");
   const [excludeAlts, setExcludeAlts] = useSavedSwitch(EXCLUDE_ALTS_KEY);
   const [chaseOnly, setChaseOnly] = useSavedSwitch(CHASE_ONLY_KEY);
   const [chaseWithSr, setChaseWithSr] = useSavedSwitch(CHASE_WITH_SR_KEY);
@@ -456,10 +460,12 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       setChaseWithSr,
       sort,
       setSort,
+      discoverSort,
+      setDiscoverSort,
       wishlistMyOrder,
       setWishlistMyOrder,
     }),
-    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr, sort, wishlistMyOrder, setWishlistMyOrder]
+    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr, sort, discoverSort, wishlistMyOrder, setWishlistMyOrder]
   );
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;

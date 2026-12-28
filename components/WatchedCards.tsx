@@ -72,7 +72,8 @@ export function WatchedCardRow({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={card.imageUrl}
+          // Some sealed products have no picture yet.
+          src={card.imageUrl || undefined}
           alt=""
           loading="lazy"
           className="aspect-[5/7] w-11 shrink-0 rounded-sm bg-raised object-cover"

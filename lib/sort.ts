@@ -20,7 +20,7 @@ export const isDateAddedSort = (sort: SortOption): boolean => sort === "added-de
 
 /**
  * Sorts cards for a page. Cards that tie keep their order, and ones with no
- * price (or no change, or no position) go last. The sort is shared by every
+ * price (or no change, or no position) go last. The sort is shared by more than one
  * page, so date added means newest set on a page without dates.
  */
 export function sortCards<T extends { name?: string; cardNumber?: string }>(

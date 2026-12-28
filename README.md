@@ -12,6 +12,8 @@ want, how many copies you still need, and what it would cost to finish.
 - **Discover**: a catalog of leaders, commons, uncommons, rares, super rares, secret
   rares, promos and DON!! cards, including alternate arts, with filters, sorting and TCGplayer prices
   and links.
+- **Sealed**, a tab on Discover: booster boxes, packs, double packs, illustration boxes, starter decks, gift sets,
+  promo packs and cases, with prices, price history and price alerts.
 - **Import** every card you're missing by rarity, with older sets hidden if you
   like.
 - **Search** any card, in any version, and add it to your Wishlist.
@@ -110,13 +112,13 @@ ignored by Git. TCGCSV files refresh at most once a day. To get new card details
 from optcgapi, delete `data/raw-*.json` first.
 
 Cards the catalog leaves out go to `data/extra-cards.json`, so you can still add
-them to a portfolio. Commit that file too.
+them to a portfolio. Sealed products go to `data/sealed.json`. Commit both files too.
 
 ## Price history
 
 The **Update prices** workflow (`.github/workflows/update-prices.yml`) saves each card's market
-price every day to the `price-data` branch, one file per set. The app reads them
-from there, so the repository has to be public. The branch only ever holds card
+price every day to the `price-data` branch, one file per set, plus `SEALED.json` for every sealed product. The app reads them
+from there, so the repository has to be public. The branch only ever holds
 prices. Daily prices are kept for 90 days, then one per week. Days it missed are
 filled in on the next run.
 

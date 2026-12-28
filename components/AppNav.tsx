@@ -9,7 +9,7 @@ import { Icon, type IconName } from "./ui/icons";
 
 /** `shortLabel` is for phones and narrow windows. */
 const PAGES: { href: string; label: string; shortLabel?: string; icon: IconName; alsoAt?: string[] }[] = [
-  { href: "/", label: "Discover", icon: "catalog", alsoAt: ["/catalog", "/leaks"] },
+  { href: "/", label: "Discover", icon: "catalog", alsoAt: ["/catalog", "/sealed", "/leaks"] },
   { href: "/completed", label: "Collection", icon: "completed", alsoAt: ["/portfolio"] },
   { href: "/buylist", label: "Buylist", icon: "wishlist", alsoAt: ["/missing"] },
   { href: "/decks", label: "Decks", icon: "deck" },

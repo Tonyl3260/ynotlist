@@ -79,7 +79,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
   const versions = getCardVersions(openedPrinting?.cardNumber ?? saved?.card.cardNumber);
   const hasOtherVersions = versions.some((v) => v !== openedPrinting);
   const link = getTcgplayerLink(printing, { name: shownCard?.name ?? printing?.name, cardNumber });
-  const ebay = (printing?.marketPrice ?? null) === null ? getEbayLink({ name, cardNumber }) : null;
+  const ebay = getEbayLink({ name, cardNumber });
   const subtitle = [cardNumber, printing?.set, printing?.rarity, printing?.isAltArt && "Alt art"]
     .filter(Boolean)
     .join(" · ");
@@ -115,7 +115,16 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
           <div className="space-y-3 max-sm:order-2">
             {printing && (
               <div>
-                <p className="text-3xl font-black leading-none max-sm:text-2xl max-sm:leading-none">{formatPrice(printing)}</p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="text-3xl font-black leading-none max-sm:text-2xl max-sm:leading-none max-[22rem]:text-lg max-[22rem]:leading-none">{formatPrice(printing)}</p>
+                  {printing.productId && (
+                    <MarketWatch
+                      key={printing.productId}
+                      card={{ ...printing, productId: printing.productId }}
+                      catalogPrice={printing.marketPrice}
+                    />
+                  )}
+                </div>
                 {printing.marketPrice !== null && (
                   <p className="mt-1 text-xs text-muted">
                     {printing.lowPrice !== null && `Low ${formatMoney(printing.lowPrice)} · `}
@@ -134,23 +143,16 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
                 <p className="text-xs text-muted">Add a card number to get a TCGplayer link</p>
               )}
               {ebay && (
-                <a href={ebay.url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet">
+                <a href={ebay.url} target="_blank" rel="noopener noreferrer" aria-label={ebay.label} title={ebay.label} className="btn btn-quiet">
                   <Icon name="external" className="h-4 w-4 text-muted" />
-                  {ebay.label}
+                  eBay
                 </a>
               )}
               {printing?.productId && (
-                <>
-                  <button type="button" onClick={() => setShowPrices(true)} className="btn btn-quiet">
-                    <Icon name="chart" className="h-4 w-4 text-muted" />
-                    Price history
-                  </button>
-                  <MarketWatch
-                    key={printing.productId}
-                    card={{ ...printing, productId: printing.productId }}
-                    catalogPrice={printing.marketPrice}
-                  />
-                </>
+                <button type="button" onClick={() => setShowPrices(true)} className="btn btn-quiet">
+                  <Icon name="chart" className="h-4 w-4 text-muted" />
+                  Price history
+                </button>
               )}
             </div>
           </div>

@@ -29,7 +29,7 @@ import { Switch } from "./ui/Switch";
 const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeCompare(b.cardNumber));
 
 export default function CatalogPageContent() {
-  const { actions, sort, setSort, excludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr } =
+  const { actions, discoverSort: sort, setDiscoverSort: setSort, excludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr } =
     useCollection();
   const showsSr = chaseOnly && chaseWithSr;
   // The pill always starts without SRs. The switch in Filters adds them.

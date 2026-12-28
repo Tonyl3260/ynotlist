@@ -10,8 +10,17 @@ import { useLatestPrices } from "@/lib/use-prices";
 import { Icon } from "./ui/icons";
 import { Modal } from "./ui/Modal";
 
-/** Sets the price a card has to drop below for a notification. Give it the card's productId as its key. */
-export function MarketWatch({ card, catalogPrice }: { card: WatchedCard; catalogPrice: number | null }) {
+/** A bell that sets the price a card has to drop below for a notification. Give it the card's productId as its key. */
+export function MarketWatch({
+  card,
+  catalogPrice,
+  showLabel = false,
+}: {
+  card: WatchedCard;
+  catalogPrice: number | null;
+  /** Says what it is beside the bell, for where it isn't next to the price. */
+  showLabel?: boolean;
+}) {
   const { uid, watches } = useMarketWatch();
   const { showToast } = useToast();
   const [editing, setEditing] = useState(false);
@@ -26,12 +35,18 @@ export function MarketWatch({ card, catalogPrice }: { card: WatchedCard; catalog
       })
     );
 
+  const label = watch ? `Market watch: below ${formatMoney(watch.below)}. Change or stop it.` : "Market watch";
   return (
     <>
-      <button type="button" onClick={() => setEditing(true)} className="btn btn-quiet">
-        <Icon name="bell" className={`h-4 w-4 ${watch ? "text-link" : "text-muted"}`} />
-        {watch ? `Below ${formatMoney(watch.below)}` : "Market watch"}
-        {watch && <span className="sr-only">: change or stop this market watch</span>}
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        aria-label={label}
+        title={label}
+        className={`btn btn-quiet shrink-0 ${showLabel ? "" : "btn-icon"}`}
+      >
+        <Icon name="bell" filled={!!watch} className={`h-4 w-4 ${watch ? "text-link" : showLabel ? "text-muted" : ""}`} />
+        {showLabel && (watch ? `Below ${formatMoney(watch.below)}` : "Market watch")}
       </button>
       {editing && (
         <Modal title="Market watch" description={card.name} width="sm:max-w-sm" onClose={() => setEditing(false)}>

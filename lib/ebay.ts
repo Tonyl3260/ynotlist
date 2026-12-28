@@ -5,7 +5,11 @@ import { stripVersionTags, versionTags } from "./printings";
 const VERSION_WORDS: [RegExp, string][] = [
   [/manga/i, "manga"],
   [/serial/i, "serial"],
+  [/\bgold\b/i, "gold"],
+  [/\bsilver\b/i, "silver"],
   [/\bSP\b/, "SP"],
+  [/\bTR\b/, "TR"],
+  [/wanted poster/i, "wanted"],
   [/trophy/i, "trophy"],
   [/2nd place/i, "2nd place"],
   [/3rd place/i, "3rd place"],
@@ -18,13 +22,13 @@ const VERSION_WORDS: [RegExp, string][] = [
   [/regional/i, "regional"],
   [/signature/i, "(signature,signed)"],
   [/\bred super alt/i, "red"],
+  [/full art/i, "full art"],
   // Any one of the words in brackets.
   [/alt(?:ernate)? ?art|parallel/i, "(alt,alternate,parallel)"],
 ];
 
 /**
- * An eBay search for a card, for the ones with no market price. eBay looks for
- * every word, so it's kept to the number and one word for the version: the
+ * An eBay search for a card. eBay looks for every word, so it's kept to the number and one word for the version: the
  * full name of a prize card would find nothing. Null with nothing to search for.
  */
 export function getEbayLink(card: { name?: string; cardNumber?: string }): { url: string; label: "View on eBay" } | null {

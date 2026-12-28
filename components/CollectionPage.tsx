@@ -298,7 +298,7 @@ export default function CollectionPage({
                 data-item={card.id}
                 style={{ order: drag.orderOf(card.id) }}
                 onPointerDown={(e) => drag.startDrag(e, card.id)}
-                className={`relative grid select-none ${drag.draggingId === card.id ? "z-20" : ""}`}
+                className={`relative grid grid-cols-1 select-none ${drag.draggingId === card.id ? "z-20" : ""}`}
               >
                 <button
                   type="button"

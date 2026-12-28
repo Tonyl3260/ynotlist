@@ -260,7 +260,7 @@
        close enough that the scrollbar doesn't jump as they come into view. */
     contain-intrinsic-height: auto
       calc(
-        ((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) - 2 * var(--pad)) * 1.4 + 2 * var(--pad) +
+        ((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) - 2 * var(--pad)) * var(--art-ratio, 1.4) + 2 * var(--pad) +
           var(--tile-text, 10rem)
       );
     @variant touch {
@@ -283,6 +283,28 @@
   }
   .tile-art > img[data-loaded] {
     opacity: 1;
+  }
+  /* Sealed products: boxes are wide and packs are tall, and both are pictured on white. */
+  .square-tile {
+    --art-ratio: 1;
+  }
+  .square-art > .tile-art {
+    aspect-ratio: 1;
+    border-radius: 0.5rem;
+  }
+  .square-art > .tile-art:has(img) {
+    background: white;
+  }
+  /* Pills on one row that scrolls inside itself when they don't fit. */
+  .pill-row {
+    overflow-x: auto;
+    scrollbar-width: none;
+    & > div {
+      flex-wrap: nowrap;
+      /* So the last pill can scroll clear of the edge, and focus rings aren't cut off. */
+      width: max-content;
+      padding-block: 0.25rem;
+    }
   }
   /* The whole tile opens the popout through its name button. */
   .tile-open::after {
