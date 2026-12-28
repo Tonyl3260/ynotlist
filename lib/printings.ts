@@ -63,6 +63,17 @@ export function artVersion(cardName: string): ArtVersion {
   return /\([^()]*\bSP\b[^()]*\)/.test(cardName) ? "SP" : "AA";
 }
 
+/**
+ * An alt art or SP, and nothing rarer: no mangas or Super Alternate Arts.
+ * Some boosters call their alt arts "Parallel". In starter decks that's the
+ * regular picture in foil or black and white, so those don't count.
+ */
+export function isPlainAltArt({ name, set }: { name: string; set: string }): boolean {
+  if (/\([^()]*\b(?:Manga|Super[ -](?:Leader[ -])?Alt(?:ernate)?)\b[^()]*\)/i.test(name)) return false;
+  if (/\([^()]*\bParallel\b[^()]*\)/i.test(name) && !set.startsWith("ST")) return true;
+  return /\([^()]*\bSP\b[^()]*\)/.test(name) || /\([^()]*\b(?:Alternate\s*Art|Alt\s*Art)\b[^()]*\)/i.test(name);
+}
+
 /** "Sabo (120) (SP)" -> "Sabo (120)". */
 export function stripVersionTags(cardName: string): string {
   return cardName.replace(new RegExp(VERSION_TAG_SOURCE, "gi"), "").replace(/\s+/g, " ").trim();

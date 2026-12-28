@@ -27,7 +27,7 @@ const DATE_ADDED_SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "added-asc", label: "Date added (oldest first)" },
 ];
 const CUSTOM_SORT_OPTION: { value: SortOption; label: string } = { value: "custom", label: "My order" };
-const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
+export const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
 const BLOCK_OPTIONS = HIDEABLE_BLOCKS.map((b) => ({ value: b, label: `Block ${b}` }));
 
 interface FilterBarProps {

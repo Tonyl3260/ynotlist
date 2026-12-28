@@ -1,37 +1,75 @@
-import { catalogCards, findBasePrinting, getCanonicalCards, splitSubTypes } from "./catalog";
+import { PROMO_RARITY, PROMO_SET } from "./blocks";
+import { catalogCards, catalogSubTypes, findBasePrinting, getCanonicalCards, releaseDateOf, splitSubTypes } from "./catalog";
 import type { LeakedCard } from "./leaks";
-import { hasAltArtTag, hasChaseArtTag } from "./printings";
+import { hasAltArtTag, isPlainAltArt } from "./printings";
 import type { CatalogCard } from "./types";
 
-const MAX_PAIRS = 12;
-const MAX_ALT_PAIRS = 8;
+export type PairSort = "newest" | "price" | "shared";
 
-export interface LeakPairs {
-  /** The regular version of each card: most shared types first, then highest price. */
-  recommended: CatalogCard[];
-  /** Alt arts, SPs, mangas and the like: highest price first. */
-  alts: CatalogCard[];
+export interface Pair {
+  card: CatalogCard;
+  /** How many types it has in common with the leaked card. */
+  shared: number;
 }
 
-/** Released cards that share at least one of these types, by its exact name. */
-export function findPairs(
-  leaked: Pick<LeakedCard, "cardNumber" | "subTypes">,
-  priceOf: (card: CatalogCard) => number | null
-): LeakPairs {
-  const types = new Set(splitSubTypes(leaked.subTypes));
-  const shared = (c: CatalogCard) =>
-    c.cardNumber === leaked.cardNumber ? 0 : new Set(splitSubTypes(c.subTypes).filter((t) => types.has(t))).size;
-  const rank = (cards: CatalogCard[]) => cards.map((card) => ({ card, shared: shared(card), price: priceOf(card) ?? -1 })).filter((p) => p.shared > 0);
+export interface LeakPairs {
+  /** The regular version of each card. */
+  recommended: Pair[];
+  /** Alt arts and SPs. No mangas, and no promos, which are mostly prize cards. */
+  alts: Pair[];
+}
+
+/** Text made up of two or more of these names in a row, or null. Tries the names in order. */
+function splitRunTogether(text: string, names: string[], isWhole = true): string[] | null {
+  for (const name of names) {
+    if (name === text) {
+      if (isWhole) continue;
+      return [name];
+    }
+    if (!text.startsWith(`${name} `)) continue;
+    const rest = splitRunTogether(text.slice(name.length + 1), names, false);
+    if (rest) return [name, ...rest];
+  }
+  return null;
+}
+
+// Longest first, so "New Giant Pirates" is tried before "Giant".
+const LISTED = [...catalogSubTypes].sort((a, b) => b.length - a.length);
+const TYPE_NAMES = LISTED.filter((name) => !splitRunTogether(name, LISTED));
+
+/** Some cards' types come with nothing between them (splitSubTypes in lib/catalog.ts). These are the real ones, by that text. */
+const RUN_TOGETHER = new Map(LISTED.map((text) => [text, splitRunTogether(text, TYPE_NAMES)]));
+
+/** Each of a card's types by its exact name. */
+export const typesOf = (subTypes: string | null): string[] => [
+  ...new Set(splitSubTypes(subTypes).flatMap((t) => RUN_TOGETHER.get(t) ?? [t])),
+];
+
+/** Every released card that shares at least one of these types. */
+export function findPairs(leaked: Pick<LeakedCard, "cardNumber" | "subTypes">): LeakPairs {
+  const types = typesOf(leaked.subTypes);
+  const pair = (cards: CatalogCard[]): Pair[] =>
+    cards.flatMap((card) => {
+      if (card.cardNumber === leaked.cardNumber) return [];
+      const own = typesOf(card.subTypes);
+      const shared = types.filter((t) => own.includes(t)).length;
+      return shared > 0 ? [{ card, shared }] : [];
+    });
   return {
-    recommended: rank(getCanonicalCards().filter((c) => c.hasBase))
-      .sort((a, b) => b.shared - a.shared || b.price - a.price)
-      .slice(0, MAX_PAIRS)
-      .map((p) => p.card),
-    alts: rank(catalogCards.filter((c) => hasChaseArtTag(c.name)))
-      .sort((a, b) => b.price - a.price)
-      .slice(0, MAX_ALT_PAIRS)
-      .map((p) => p.card),
+    recommended: pair(getCanonicalCards().filter((c) => c.hasBase)),
+    alts: pair(catalogCards.filter((c) => c.set !== PROMO_SET && c.rarity !== PROMO_RARITY && isPlainAltArt(c))),
   };
+}
+
+/** Ties go by the other two, so the order never looks random. */
+export function sortPairs(pairs: Pair[], sort: PairSort, priceOf: (card: CatalogCard) => number | null): Pair[] {
+  const by: Record<PairSort, (a: Pair, b: Pair) => number> = {
+    newest: (a, b) => releaseDateOf(b.card).localeCompare(releaseDateOf(a.card)),
+    price: (a, b) => (priceOf(b.card) ?? -1) - (priceOf(a.card) ?? -1),
+    shared: (a, b) => b.shared - a.shared,
+  };
+  const order = [by[sort], by.newest, by.shared, by.price];
+  return [...pairs].sort((a, b) => order.reduce((result, compare) => result || compare(a, b), 0));
 }
 
 const byProductId = new Map(catalogCards.map((c) => [c.productId, c]));

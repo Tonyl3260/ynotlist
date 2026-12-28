@@ -53,7 +53,7 @@ export const catalogSets = uniqueSorted(catalogCards.map((c) => c.set));
 export const catalogRarities: string[] = CARD_RARITIES.filter((r) => catalogCards.some((c) => c.rarity === r));
 
 /** A card's colors. Only leaders can have two, saved as "Black Yellow". */
-export const colorsOf = (card: CatalogCard | null): string[] => card?.color?.split(" ").filter(Boolean) ?? [];
+export const colorsOf = (card: Pick<CatalogCard, "color"> | null): string[] => card?.color?.split(" ").filter(Boolean) ?? [];
 
 /** The six single colors. A two-color leader is found under both of its colors. */
 export const catalogColors = uniqueSorted(catalogCards.flatMap(colorsOf));
@@ -465,6 +465,13 @@ export interface MissingPlayablesSetSummary {
 
 /** When each set came out, by the code in card numbers: "EB01" -> "2024-05-03". Written by scripts/fetch-cards.ts. */
 const RELEASED: Record<string, string | undefined> = setReleases;
+
+/** When a printing came out, by its own set and not its number's: an SP of an OP07 card in OP09 has OP09's date. Empty for promos. */
+export const releaseDateOf = (card: Pick<CatalogCard, "set">): string => {
+  // A joint release like "OP15EB04" has one date for both.
+  const code = card.set.match(/[A-Z]+\d{2}/)?.[0];
+  return (code && RELEASED[code]) || "";
+};
 
 // Sets out on the same day (a booster and its starter decks) go OP, EB, PRB,
 // then ST. Codes with no release (DON!!, promos) come after every set.
