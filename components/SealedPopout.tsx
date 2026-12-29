@@ -79,12 +79,12 @@ export function SealedPopout({ product, onClose }: { product: SealedProduct; onC
               href={sealedEbayLink(product).url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="View on eBay"
-              title="View on eBay"
+              aria-label="Sold on eBay"
+              title="Sold on eBay"
               className="btn btn-quiet"
             >
               <Icon name="external" className="h-4 w-4 text-muted" />
-              eBay
+              Sold on eBay
             </a>
             <button type="button" onClick={() => setShowPrices(true)} className="btn btn-quiet">
               <Icon name="chart" className="h-4 w-4 text-muted" />

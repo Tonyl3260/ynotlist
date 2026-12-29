@@ -4,7 +4,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { catalogCards, catalogSets } from "@/lib/catalog";
 import { addDays } from "@/lib/price-history";
 import { DEFAULT_PERIOD, isOddPrice } from "@/lib/movers";
-import { cardSearch } from "@/lib/search";
+import { catalogSearch } from "@/lib/search";
 import type { CatalogCard } from "@/lib/types";
 import { formatDate } from "@/lib/use-amounts";
 import { useLatestFile, usePriceBook } from "@/lib/use-prices";
@@ -27,8 +27,8 @@ export function PriceSearch() {
 
   const found = useMemo(() => {
     if (!query) return [];
-    const matches = cardSearch(query);
-    return catalogCards.filter((c) => matches(c.name, c.cardNumber, c.set));
+    const matches = catalogSearch(query);
+    return catalogCards.filter((c) => matches(c, c.name, c.cardNumber, c.set));
   }, [query]);
   const { count: limit, sentinel } = useProgressiveList(found.length, query);
 

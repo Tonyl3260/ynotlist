@@ -27,11 +27,22 @@ const VERSION_WORDS: [RegExp, string][] = [
   [/alt(?:ernate)? ?art|parallel/i, "(alt,alternate,parallel)"],
 ];
 
+export interface EbayLink {
+  url: string;
+  label: "Sold on eBay";
+}
+
+/** An eBay search of listings that sold, newest first. */
+export function ebaySoldSearch(query: string): EbayLink {
+  const params = new URLSearchParams({ _nkw: query, LH_Sold: "1", LH_Complete: "1", _sop: "13" });
+  return { url: `https://www.ebay.com/sch/i.html?${params}`, label: "Sold on eBay" };
+}
+
 /**
- * An eBay search for a card. eBay looks for every word, so it's kept to the number and one word for the version: the
+ * An eBay search for a card's past sales. eBay looks for every word, so it's kept to the number and one word for the version: the
  * full name of a prize card would find nothing. Null with nothing to search for.
  */
-export function getEbayLink(card: { name?: string; cardNumber?: string }): { url: string; label: "View on eBay" } | null {
+export function getEbayLink(card: { name?: string; cardNumber?: string }): EbayLink | null {
   const name = (card.name ?? "").trim();
   const number = (card.cardNumber ?? "").trim();
   // DON!! cards have no number of their own.
@@ -41,5 +52,5 @@ export function getEbayLink(card: { name?: string; cardNumber?: string }): { url
   const tags = [...versionTags(name), ...(name.match(/\[[^\]]*\]/g) ?? [])].join(" ");
   const version = VERSION_WORDS.find(([pattern]) => pattern.test(tags))?.[1];
   const query = ["One Piece", what, !what.toLowerCase().includes(version ?? "") && version].filter(Boolean).join(" ");
-  return { url: `https://www.ebay.com/sch/i.html?${new URLSearchParams({ _nkw: query })}`, label: "View on eBay" };
+  return ebaySoldSearch(query);
 }

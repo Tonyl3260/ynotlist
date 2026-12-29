@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { colorsOf } from "@/lib/catalog";
 import { deckLeaders } from "@/lib/decks";
-import { cardSearch } from "@/lib/search";
+import { catalogSearch } from "@/lib/search";
 import type { CatalogCard } from "@/lib/types";
 import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { COLOR_HEX, ColorDot } from "../ColorDot";
@@ -23,9 +23,9 @@ export function LeaderPicker({
   const { owned } = useOwnedCopies();
   const [search, setSearch] = useState("");
   const [color, setColor] = useState("");
-  const matches = cardSearch(search);
+  const matches = catalogSearch(search);
   const leaders = deckLeaders.filter(
-    (c) => (!color || colorsOf(c).includes(color)) && matches(c.name, c.cardNumber, c.set)
+    (c) => (!color || colorsOf(c).includes(color)) && matches(c, c.name, c.cardNumber, c.set)
   );
 
   return (

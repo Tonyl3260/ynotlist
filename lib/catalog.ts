@@ -25,7 +25,7 @@ import {
   stripVersionTags,
   versionKey,
 } from "./printings";
-import { cardSearch } from "./search";
+import { catalogSearch } from "./search";
 import { remainingCopies, type Card, type CatalogCard } from "./types";
 
 export const catalogCards = cardsData as CatalogCard[];
@@ -112,7 +112,7 @@ function searchWords(c: CatalogCard): string {
 }
 
 export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): CatalogCard[] {
-  const matches = cardSearch(filters.query);
+  const matches = catalogSearch(filters.query);
   return cards.filter((c) => {
     if (filters.hideBlocks?.length) {
       const block = rotationBlock(c.cardNumber);
@@ -126,7 +126,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
       const cardSubTypes = splitSubTypes(c.subTypes);
       if (!filters.subTypes.some((st) => cardSubTypes.includes(st))) return false;
     }
-    return matches(c.name, c.cardNumber, searchWords(c), c.subTypes);
+    return matches(c, c.name, c.cardNumber, searchWords(c), c.subTypes);
   });
 }
 
@@ -278,8 +278,8 @@ export function getCanonicalCards(): CanonicalCard[] {
 /** Base printings that match the search (lib/search.ts). Empty for an empty search. */
 export function searchBaseCards(query: string): CanonicalCard[] {
   if (!query.trim()) return [];
-  const matches = cardSearch(query);
-  return getCanonicalCards().filter((c) => c.hasBase && matches(c.name, c.cardNumber, c.set));
+  const matches = catalogSearch(query);
+  return getCanonicalCards().filter((c) => c.hasBase && matches(c, c.name, c.cardNumber, c.set));
 }
 
 /** Every version that matches the search, newest sets first. Finds the same cards as Discover. */

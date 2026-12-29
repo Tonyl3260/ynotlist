@@ -16,7 +16,8 @@ want, how many copies you still need, and what it would cost to finish.
   promo packs and cases, with prices, price history and price alerts.
 - **Import** every card you're missing by rarity, with older sets hidden if you
   like.
-- **Search** any card, in any version, and add it to your Wishlist.
+- **Search** any card, in any version, and add it to your Wishlist. Add a rarity or version to narrow it down:
+  "luffy sr", "nami leader", "zoro sp", "ace alt".
 - **Stats**: playsets completed, collection value, cost to finish and progress
   by set.
 - **Sell**, a tab on the Collection page: move copies there from any card you own, or add them from Discover, and see what they're worth. They

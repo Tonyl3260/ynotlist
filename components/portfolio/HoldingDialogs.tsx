@@ -4,7 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "
 import { catalogCards } from "@/lib/catalog";
 import { CONDITIONS, localDate, plainTitle, versionOf, type Holding } from "@/lib/portfolio";
 import type { Portfolio } from "@/lib/portfolio-store";
-import { cardSearch } from "@/lib/search";
+import { catalogSearch } from "@/lib/search";
 import { parsePrice } from "@/lib/tcgplayer";
 import type { CatalogCard, Condition, ExtraCard, HoldingDetails } from "@/lib/types";
 import type { HoldingActions } from "@/lib/use-portfolio";
@@ -192,8 +192,8 @@ export function AddHolding({
 
   const results = useMemo(() => {
     if (!deferredQuery.trim()) return [];
-    const matches = cardSearch(deferredQuery);
-    return [...catalogCards, ...extras].filter((c) => c.productId && matches(c.name, c.cardNumber, c.set));
+    const matches = catalogSearch(deferredQuery);
+    return [...catalogCards, ...extras].filter((c) => c.productId && matches(c, c.name, c.cardNumber, c.set));
   }, [deferredQuery, extras]);
 
   if (card) {

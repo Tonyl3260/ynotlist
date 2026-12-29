@@ -5,7 +5,7 @@ import { DON_RARITY } from "@/lib/blocks";
 import { cardTextOf, useCardTexts } from "@/lib/card-text";
 import { catalogRarities, catalogSets, colorsOf } from "@/lib/catalog";
 import { cardsForLeader, maxCopies } from "@/lib/decks";
-import { cardSearch } from "@/lib/search";
+import { catalogSearch } from "@/lib/search";
 import { formatPrice } from "@/lib/tcgplayer";
 import type { CatalogCard } from "@/lib/types";
 import { useProgressiveList } from "@/lib/use-progressive-list";
@@ -64,13 +64,14 @@ export function CardPool({
     ];
   }, [pool]);
   const shown = useMemo(() => {
-    const matches = cardSearch(query);
+    // Leaders are never in here, but many cards' text mentions them.
+    const matches = catalogSearch(query, ["leader", "leaders"]);
     return pool.filter((c) => {
       if (color && !colorsOf(c).includes(color)) return false;
       if (set && c.set !== set) return false;
       if (rarity && c.rarity !== rarity) return false;
       if (ownedOnly && !owned.get(c.cardNumber)) return false;
-      return matches(c.name, c.cardNumber, c.set, c.subTypes, texts && cardTextOf(texts, c));
+      return matches(c, c.name, c.cardNumber, c.set, c.subTypes, texts && cardTextOf(texts, c));
     });
   }, [pool, query, color, set, rarity, ownedOnly, owned, texts]);
   const { count: limit, sentinel } = useProgressiveList(shown.length, JSON.stringify([query, color, set, rarity, ownedOnly]));

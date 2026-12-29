@@ -16,7 +16,7 @@ import {
 import { rotationBlock } from "@/lib/blocks";
 import { NO_FILTERS, useCollection, usePageFilters } from "@/lib/collection-context";
 import { collapseOut } from "@/lib/motion";
-import { cardSearch } from "@/lib/search";
+import { catalogSearch } from "@/lib/search";
 import { sortCards, type SortOption } from "@/lib/sort";
 import { formatMoney } from "@/lib/tcgplayer";
 import { useToast } from "@/lib/toast-context";
@@ -143,10 +143,11 @@ export default function CollectionPage({
   }
 
   const visibleCards = useMemo(() => {
-    const matches = cardSearch(filters.search);
+    const matches = catalogSearch(filters.search);
     const hasCatalogFilter = filters.rarity.length > 0 || filters.set.length > 0 || filters.color.length > 0;
     const filtered = tabCards.filter((c) => {
-      if (!matches(c.name, c.cardNumber, resolveCatalogCard(c)?.set, resolveCatalogCard(c)?.subTypes)) return false;
+      const match = resolveCatalogCard(c);
+      if (!matches(match ?? { name: c.name }, c.name, c.cardNumber, match?.set, match?.subTypes)) return false;
       if (filters.hideBase && !isSpecialVersion(c)) return false;
       if (filters.hideBlocks.length > 0) {
         const block = c.cardNumber ? rotationBlock(c.cardNumber) : null;
@@ -155,7 +156,6 @@ export default function CollectionPage({
       if (!hasCatalogFilter) return true;
       // Rarity, set and color come from the catalog, so a card with no
       // catalog match can't pass any of them.
-      const match = resolveCatalogCard(c);
       return (
         !!match &&
         (filters.rarity.length === 0 || filters.rarity.includes(match.rarity)) &&

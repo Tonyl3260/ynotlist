@@ -1,3 +1,4 @@
+import { ebaySoldSearch, type EbayLink } from "./ebay";
 import { cardSearch } from "./search";
 
 /** Sealed products share one price file under this name (scripts/update-prices.ts). No card set is called that. */
@@ -113,10 +114,10 @@ export function sortSealed(
 }
 
 /**
- * An eBay search for a product. eBay looks for every word, and sellers name boosters and decks by their set's code
- * rather than its full name. Any one of the words in brackets is enough.
+ * An eBay search for a product's past sales. eBay looks for every word, and sellers name boosters and decks by their
+ * set's code rather than its full name. Any one of the words in brackets is enough.
  */
-export function sealedEbayLink(p: Pick<SealedProduct, "name" | "kind" | "set">): { url: string; label: "View on eBay" } {
+export function sealedEbayLink(p: Pick<SealedProduct, "name" | "kind" | "set">): EbayLink {
   const code = p.set?.match(/^([A-Z]+)(\d+)/);
   const type = p.name.match(/\b(Sleeved )?Booster (Box|Pack)( Case)?\b/i)?.[0];
   const isDeck = p.kind === "deck" && !/\bSet of\b/.test(p.name);
@@ -129,5 +130,5 @@ export function sealedEbayLink(p: Pick<SealedProduct, "name" | "kind" | "set">):
           .replace(/\(Sealed Promotional Bundle\)|\(Bundle\)|\bOne Piece\b( Card Game)?/gi, " ")
           .replace(/[^\p{L}\p{N}]+/gu, " ")
           .trim();
-  return { url: `https://www.ebay.com/sch/i.html?${new URLSearchParams({ _nkw: `One Piece ${what}` })}`, label: "View on eBay" };
+  return ebaySoldSearch(`One Piece ${what}`);
 }

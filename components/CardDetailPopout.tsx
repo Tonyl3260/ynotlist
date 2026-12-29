@@ -146,7 +146,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
               {ebay && (
                 <a href={ebay.url} target="_blank" rel="noopener noreferrer" aria-label={ebay.label} title={ebay.label} className="btn btn-quiet">
                   <Icon name="external" className="h-4 w-4 text-muted" />
-                  eBay
+                  Sold on eBay
                 </a>
               )}
               {printing?.productId && (
