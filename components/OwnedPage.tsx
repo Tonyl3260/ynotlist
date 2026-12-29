@@ -2,8 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import CollectionPage from "./CollectionPage";
-import { EmptyState } from "./CardGrid";
-import { PageHeader } from "./PageHeader";
 import PortfolioPage from "./PortfolioPage";
 import { PillTabs, type PillTab } from "./ui/PillTabs";
 
@@ -42,16 +40,7 @@ export default function OwnedPage({ initialView }: { initialView: View }) {
     </div>
   );
   const panel = { id: panelId, role: "tabpanel", "aria-labelledby": `${panelId}-${view}` };
-  if (view === "cards") return <CollectionPage tab="completed" tabs={tabs} panel={panel} />;
+  if (view === "cards") return <CollectionPage key="cards" tab="completed" tabs={tabs} panel={panel} />;
   if (view === "performance") return <PortfolioPage tabs={tabs} panel={panel} />;
-  return (
-    <>
-      <PageHeader title="Collection" stats={[]} />
-      {tabs}
-      {/* Only the tab for now. */}
-      <div {...panel}>
-        <EmptyState title="Nothing to sell yet">This is where the cards you want to sell will go.</EmptyState>
-      </div>
-    </>
-  );
+  return <CollectionPage key="selling" tab="selling" tabs={tabs} panel={panel} onShowCards={() => setView("cards")} />;
 }

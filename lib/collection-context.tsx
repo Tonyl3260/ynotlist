@@ -10,6 +10,7 @@ import {
   deleteCardsBatch,
   editCard,
   mergeIntoBase,
+  moveOwned,
   moveCard,
   moveToCompleted,
   reconcileMissingForCompletedCount,
@@ -55,7 +56,7 @@ export interface ListFilters {
 export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], hideBase: false, hideBlocks: [] };
 
 /** Each page has its own search and filters. */
-export type FilterPage = "aa_wishlist" | "playables" | "completed" | "catalog";
+export type FilterPage = "aa_wishlist" | "playables" | "completed" | "selling" | "catalog";
 
 export interface CardActions {
   /** Marks copies as owned (moves them to Collection). */
@@ -79,6 +80,8 @@ export interface CardActions {
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
   setNeeded: (card: Card, needed: number) => Promise<void>;
   setCompletedCount: (card: Card, count: number) => Promise<void>;
+  /** Moves copies between Collection and Sell, with Undo on the toast. */
+  moveOwned: (card: Card, copies: number, to: "completed" | "selling") => Promise<void>;
   /** Whether a Collection alt's copies count toward the playset. Takes every entry of that version. */
   setExcluded: (entries: Card[], excluded: boolean) => Promise<void>;
   /** Tracks another version in Playset. */
@@ -379,7 +382,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         if (count === card.copiesAcquired) return;
         const others = countedOf(card).filter((c) => c.id !== card.id);
         await setCompletedCount(uid, card, count);
-        if (!card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others) + count);
+        if (card.status === "completed" && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others) + count);
       },
       async saveOwned(card, copies, lots, moveTo) {
         const others = countedOf(card).filter((c) => c.id !== card.id);
@@ -387,6 +390,35 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         if (copies !== card.copiesAcquired && !card.excludeFromPlayset) {
           await reconcileMissing(card, sumOwned(others) + copies);
         }
+      },
+      async moveOwned(card, amount, to) {
+        const copies = Math.min(amount, card.copiesAcquired);
+        const existing = latest.current.cards.find(
+          (c) => c.status === to && c.cardNumber === card.cardNumber && isSameVersion(c, card)
+        );
+        // An entry that's already in Collection keeps its own setting.
+        const counts = !((to === "completed" && existing) || card).excludeFromPlayset;
+        const before = sumOwned(countedOf(card));
+        const after = before + (counts ? (to === "completed" ? copies : -copies) : 0);
+        // Changes a need that's already on Playset, but selling a card never puts it there.
+        const syncPlayset = (owned: number) => (counts ? reconcileMissing(card, owned, false) : Promise.resolve());
+
+        const { saved, undo } = moveOwned(uid, card, copies, to, existing);
+        const name = card.name || "Untitled card";
+        const place = to === "completed" ? "Collection" : "Sell";
+        const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
+        // Before it's saved, which doesn't finish while offline.
+        showToast({
+          message: `Moved ${copies} ${copies === 1 ? "copy" : "copies"} of ${name} to ${place}.`,
+          action: {
+            label: "Undo",
+            onAction: () =>
+              void undo()
+                .then(() => syncPlayset(before))
+                .catch(failed(`${name} couldn't be moved back.`)),
+          },
+        });
+        await saved.then(() => syncPlayset(after)).catch(failed(`${name} wasn't moved.`));
       },
       async remove(card) {
         const others = countedOf(card).filter((c) => c.id !== card.id);

@@ -12,6 +12,7 @@ import { cardImageSrc, remainingCopies, type Card, type CatalogCard } from "@/li
 import { formatDate } from "@/lib/use-amounts";
 import { meterFor } from "./CardTile";
 import { MarketWatch } from "./MarketWatch";
+import { MoveCopies } from "./MoveCopies";
 import { EXCLUDE_ALTS_HINT, ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
 import { PlaysetMeter, playsetLabel, versionLabel } from "./PlaysetMeter";
 import { PriceHistory } from "./PriceHistory";
@@ -162,7 +163,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
             <div className="space-y-4 rounded-lg border border-line p-4">
               {saved && !otherVersion && (
                 <>
-                  {saved.card.status !== "completed" && <SavedMeter {...saved} />}
+                  {saved.card.status === "active" && <SavedMeter {...saved} />}
                   <SavedControls {...saved} printing={openedPrinting} />
                 </>
               )}
@@ -173,11 +174,11 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
                   entries={saved.completedOf(otherVersion)}
                   actions={saved.actions}
                   onWant={
-                    saved.card.section === "aa_wishlist" || saved.card.status === "completed"
+                    saved.card.section === "aa_wishlist" || saved.card.status !== "active"
                       ? (copies) => void saved.actions.addMoreToWishlist(otherVersion, copies)
                       : undefined
                   }
-                  wantedIn={saved.card.status === "completed" ? "Wishlist" : "Buylist"}
+                  wantedIn={saved.card.status === "active" ? "Buylist" : "Wishlist"}
                   onUse={
                     saved.card.section === "playables" && saved.card.status === "active"
                       ? () => {
@@ -321,7 +322,8 @@ function SavedControls({
 }) {
   const [amount, setAmount] = useState(1);
   const [pending, setPending] = useState(false);
-  const isCompleted = card.status === "completed";
+  const isSelling = card.status === "selling";
+  const isCompleted = card.status !== "active";
   const isWishlist = !isCompleted && card.section === "aa_wishlist";
 
   async function addCopies() {
@@ -341,23 +343,23 @@ function SavedControls({
         <>
           <div className="space-y-2">
             <ControlRow
-              label="You own"
+              label={isSelling ? "For sale" : "You own"}
               hint={[
                 // Without a number there's no playset to count towards.
-                card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
+                !isSelling && card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
                 printing?.marketPrice != null && `Worth\u00a0${formatMoney(printing.marketPrice * card.copiesAcquired)}`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
             >
               <Stepper
-                label="Copies of this version"
+                label={isSelling ? "Copies to sell" : "Copies of this version"}
                 value={card.copiesAcquired}
                 min={0}
                 onStep={(v) => void actions.setCompletedCount(card, v)}
               />
             </ControlRow>
-            {isAltVersion(card) && (
+            {!isSelling && isAltVersion(card) && (
               <div className="-mx-2">
                 <Switch
                   spread
@@ -369,7 +371,8 @@ function SavedControls({
               </div>
             )}
           </div>
-          {printing && (
+          <MoveCopies card={card} actions={actions} />
+          {!isSelling && printing && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
               <p className="text-sm font-semibold">Want more?</p>
               <div className="flex flex-wrap gap-2 max-sm:w-full">
@@ -548,6 +551,11 @@ function OtherVersionControls({
             </button>
           ))}
       </AddCopies>
+      {entries[0] && (
+        <div className="mt-4">
+          <MoveCopies card={entries[0]} actions={actions} />
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         {onUse && (
           <button type="button" onClick={onUse} className="btn btn-quiet">
@@ -565,6 +573,7 @@ function OtherVersionControls({
 /** Adds the version being looked at to the Wishlist or Collection. */
 function CatalogCardControls({ version, catalog }: { version: CatalogCard; catalog: CatalogControls }) {
   const wishlisted = catalog.wishlisted.has(catalogCardId(version));
+  const entries = catalog.completedOf(version);
   return (
     <div className="space-y-4">
       {wishlisted && (
@@ -578,7 +587,7 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
           </button>
         </div>
       )}
-      <AddCopies version={version} entries={catalog.completedOf(version)} actions={catalog.actions}>
+      <AddCopies version={version} entries={entries} actions={catalog.actions}>
         {(copies) =>
           !wishlisted && (
             <button type="button" onClick={() => catalog.onAdd(version, copies)} className="btn btn-add">
@@ -588,6 +597,7 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
           )
         }
       </AddCopies>
+      {entries[0] && <MoveCopies card={entries[0]} actions={catalog.actions} />}
     </div>
   );
 }

@@ -49,11 +49,12 @@ export const CardTile = memo(function CardTile({
 }: CardTileProps) {
   const [amount, setAmount] = useState(1);
   const [pending, setPending] = useState(false);
-  const isCompleted = card.status === "completed";
+  // In Collection or Sell, where the count is copies you have.
+  const isCompleted = card.status !== "active";
   const printing = resolveCatalogCard(card);
   const price = printing?.marketPrice ?? null;
   const name = card.name || "Untitled card";
-  const countName = isCompleted ? "copies of this version" : "copies needed";
+  const countName = card.status === "selling" ? "copies to sell" : isCompleted ? "copies of this version" : "copies needed";
 
   async function addCopies() {
     if (pending) return;
@@ -95,7 +96,7 @@ export const CardTile = memo(function CardTile({
             value={isCompleted ? card.copiesAcquired : remainingCopies(card)}
             min={0}
             onCommit={(v) => void (isCompleted ? actions.setCompletedCount(card, v) : actions.setNeeded(card, v))}
-            label={isCompleted ? "Copies of this version" : "Copies needed"}
+            label={countName[0].toUpperCase() + countName.slice(1)}
             // On phones, the see-through border makes the tap area 44px.
             className={`h-7 w-7 rounded-full text-sm font-black text-ink touch:h-11 touch:w-11 touch:border-8 touch:border-transparent touch:bg-clip-padding ${
               isCompleted ? "bg-gain" : "bg-text"

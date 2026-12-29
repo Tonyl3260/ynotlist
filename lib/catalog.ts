@@ -385,11 +385,12 @@ export function planBaseMerges(userCards: Card[]): BaseMergePlan {
 
 /** Total acquired copies per card number, across every one of the user's cards (any section/status). */
 export function computeOwnedByCardNumber(
-  userCards: Pick<Card, "cardNumber" | "copiesAcquired" | "excludeFromPlayset">[]
+  userCards: (Pick<Card, "cardNumber" | "copiesAcquired" | "excludeFromPlayset"> & { status?: Card["status"] })[]
 ): Map<string, number> {
   const owned = new Map<string, number>();
   for (const c of userCards) {
-    if (!c.cardNumber || c.excludeFromPlayset) continue;
+    // Copies in Sell are on their way out, so they don't fill a playset.
+    if (!c.cardNumber || c.excludeFromPlayset || c.status === "selling") continue;
     owned.set(c.cardNumber, (owned.get(c.cardNumber) ?? 0) + c.copiesAcquired);
   }
   return owned;

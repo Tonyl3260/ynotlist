@@ -1,6 +1,7 @@
 // Checks the price file rules in lib/price-history.ts. No network, emulator
 // or data files. Run with: npm run test-prices
 import { getEbayLink } from "../lib/ebay.ts";
+import { splitLots } from "../lib/lots.ts";
 import { filterSealed, sealedEbayLink, sealedKind, sortSealed } from "../lib/sealed.ts";
 import assert from "node:assert/strict";
 import { addDays, keptDates, onlyDates, priceAt, withDate } from "../lib/price-history.ts";
@@ -85,5 +86,20 @@ assert.deepEqual(order("oldest"), [3, 2, 1]);
 assert.deepEqual(order("price-desc"), [1, 3, 2], "no price is last");
 assert.deepEqual(order("price-asc"), [3, 1, 2], "either way");
 assert.deepEqual(filterSealed(products, "box", ["box", "case"]).map((p) => p.productId), [2, 3]);
+
+// ---- Splitting a card's copies between Collection and Sell ----
+const lot = (id, quantity) => ({ id, quantity, addedOn: "2026-01-01", pricePaid: 5 });
+const split = (copiesAcquired, lots, moving) => {
+  const { kept, moved } = splitLots({ copiesAcquired, lots }, moving);
+  return [kept, moved].map((list) => list.map((l) => l.quantity));
+};
+assert.deepEqual(split(4, undefined, 2), [[], []]);
+assert.deepEqual(split(4, [lot("a", 2)], 2), [[2], []], "copies without details go first");
+assert.deepEqual(split(4, [lot("a", 2)], 3), [[1], [1]]);
+assert.deepEqual(split(4, [lot("a", 2), lot("b", 2)], 3), [[1], [1, 2]], "then the newest lots");
+assert.deepEqual(split(4, [lot("a", 2), lot("b", 2)], 4), [[], [2, 2]]);
+const halves = splitLots({ copiesAcquired: 2, lots: [lot("a", 2)] }, 1);
+assert.notEqual(halves.kept[0].id, halves.moved[0].id, "each half has its own ID");
+assert.equal(halves.moved[0].pricePaid, 5);
 
 console.log("All price history checks passed.");

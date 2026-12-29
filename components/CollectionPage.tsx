@@ -39,17 +39,21 @@ import { useDragOrder } from "./use-drag-order";
 import { WishlistSearch } from "./WishlistSearch";
 import { Icon } from "./ui/icons";
 
-type Tab = "aa_wishlist" | "playables" | "completed";
+type Tab = "aa_wishlist" | "playables" | "completed" | "selling";
+
+/** Collection and Sell hold copies you have. The others hold copies you want. */
+const isOwnedTab = (tab: Tab): tab is "completed" | "selling" => tab === "completed" || tab === "selling";
 
 const TITLES: Record<Tab, { title: string }> = {
   aa_wishlist: { title: "Buylist" },
   playables: { title: "Buylist" },
   completed: { title: "Collection" },
+  selling: { title: "Collection" },
 };
 
 /** Copies and money for a page: the cost to finish it, or what it's worth once owned. */
 function statsFor(tab: Tab, tabCards: Card[]): Stat[] {
-  const isCompleted = tab === "completed";
+  const isCompleted = isOwnedTab(tab);
   let copies = 0;
   let total = 0;
   let unpriced = 0;
@@ -63,7 +67,7 @@ function statsFor(tab: Tab, tabCards: Card[]): Stat[] {
   const noun = copies === 1 ? "copy" : "copies";
   const suffix = unpriced > 0 ? `, ${unpriced} unpriced` : "";
   return [
-    { value: copies.toLocaleString("en-US"), label: `${noun} ${isCompleted ? "owned" : "needed"}` },
+    { value: copies.toLocaleString("en-US"), label: `${noun} ${tab === "selling" ? "to sell" : isCompleted ? "owned" : "needed"}` },
     {
       value: formatMoney(total),
       label: `${isCompleted ? "total value" : "to finish"}${suffix}`,
@@ -87,16 +91,19 @@ function Notice({ children, actions }: { children: ReactNode; actions: ReactNode
   );
 }
 
-/** Wishlist, Playset and Collection: the same page over different cards. */
+/** Wishlist, Playset, Collection and Sell: the same page over different cards. */
 export default function CollectionPage({
   tab,
   tabs,
   panel,
+  onShowCards,
 }: {
   tab: Tab;
   /** The page's tabs, and the attributes of the panel they switch. */
   tabs: ReactNode;
   panel: HTMLAttributes<HTMLDivElement>;
+  /** Sell only: goes to the cards you own. */
+  onShowCards?: () => void;
 }) {
   const { uid, cards, loading, error, actions, sort: sharedSort, setSort, wishlistMyOrder, setWishlistMyOrder } =
     useCollection();
@@ -117,7 +124,7 @@ export default function CollectionPage({
 
   const tabCards = useMemo(
     () =>
-      cards.filter((c) => (tab === "completed" ? c.status === "completed" : c.section === tab && c.status === "active")),
+      cards.filter((c) => (isOwnedTab(tab) ? c.status === tab : c.section === tab && c.status === "active")),
     [cards, tab]
   );
   const stats = useMemo(() => statsFor(tab, tabCards), [tab, tabCards]);
@@ -159,7 +166,7 @@ export default function CollectionPage({
     return sortCards(filtered, sort, (c) => resolveCatalogCard(c)?.marketPrice ?? null, {
       changeOf: (c) => changeOf(resolveCatalogCard(c)?.productId)?.percent ?? null,
       positionOf: (c) => dropped?.get(c.id) ?? c.position,
-      addedAtOf: tab === "completed" ? undefined : (c) => c.createdAt?.toMillis() ?? null,
+      addedAtOf: isOwnedTab(tab) ? undefined : (c) => c.createdAt?.toMillis() ?? null,
     });
   }, [tab, tabCards, filters, sort, changeOf, dropped]);
 
@@ -231,7 +238,10 @@ export default function CollectionPage({
     return (key && ownedByVersion.get(key)) || 0;
   }
 
-  const openCard = openId ? (cards.find((c) => c.id === openId) ?? null) : null;
+  // Moving every copy to Sell, or back, takes the card off this page.
+  const openCard = (openId && cards.find((c) => c.id === openId && (!isOwnedTab(tab) || c.status === tab))) || null;
+  // So Undo, which brings it back, doesn't open it again.
+  if (openId && !openCard) setOpenId(null);
   const handleOpen = useCallback((card: Card) => setOpenId(card.id), []);
   // Takes it out right away, with Undo on the toast.
   const handleDelete = useCallback(
@@ -244,7 +254,7 @@ export default function CollectionPage({
         )
       );
       showToast({
-        message: card.status === "completed" ? `Removed every copy of ${name}.` : `Deleted ${name}.`,
+        message: card.status !== "active" ? `Removed every copy of ${name}.` : `Deleted ${name}.`,
         action: {
           label: "Undo",
           onAction: () =>
@@ -362,6 +372,21 @@ export default function CollectionPage({
         single cards.
       </EmptyState>
     );
+  } else if (tab === "selling") {
+    content = (
+      <EmptyState
+        title="Nothing to sell yet"
+        action={
+          <button type="button" onClick={onShowCards} className="btn btn-add">
+            <Icon name="completed" className="h-4 w-4" />
+            Pick from your cards
+          </button>
+        }
+      >
+        Keep the cards you want to sell here, apart from the ones you&apos;re keeping. Open any card in your Collection
+        and choose &ldquo;Move to Sell&rdquo;.
+      </EmptyState>
+    );
   } else {
     content = (
       <EmptyState
@@ -462,9 +487,9 @@ export default function CollectionPage({
           onChange={setFilters}
           sort={sort}
           onSortChange={changeSort}
-          hasHideBase={tab === "completed"}
+          hasHideBase={isOwnedTab(tab)}
           hasPriceChangeSort
-          hasDateAddedSort={tab !== "completed"}
+          hasDateAddedSort={!isOwnedTab(tab)}
           hasCustomSort={tab === "aa_wishlist"}
           extra={
             tab === "playables" && (

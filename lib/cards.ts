@@ -16,7 +16,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import type { BaseMerge } from "./catalog";
-import { lotsOf, lotsWithin } from "./lots";
+import { lotsOf, lotsWithin, splitLots } from "./lots";
 import { holdingData, holdingDoc, newHoldingDoc, type NewHolding } from "./portfolio-store";
 import { remainingCopies, type Card, type CatalogCard, type Lot, type NewCardInput, type Section } from "./types";
 
@@ -275,10 +275,76 @@ export async function deleteCard(uid: string, cardId: string): Promise<void> {
   await deleteDoc(cardDoc(uid, cardId));
 }
 
+/** Everything saved for a card. */
+function savedData(card: Card) {
+  const data: Record<string, unknown> = pruneUndefined({ ...card });
+  delete data.id;
+  // Null for a moment after saving, until the server sets it.
+  return { ...data, createdAt: card.createdAt ?? serverTimestamp() };
+}
+
 /** Puts a deleted card back exactly as it was, with the same ID, for Undo. */
 export async function restoreCard(uid: string, card: Card): Promise<void> {
-  const { id, ...data } = card;
-  await setDoc(cardDoc(uid, id), pruneUndefined(data));
+  await setDoc(cardDoc(uid, card.id), savedData(card));
+}
+
+/**
+ * Moves copies between Collection and Sell in one write, with their Portfolio
+ * details. `existing` is the same version where they're going, if it's there.
+ * `undo` puts both back exactly as they were.
+ */
+export function moveOwned(
+  uid: string,
+  card: Card,
+  copies: number,
+  to: "completed" | "selling",
+  existing: Card | undefined
+): { saved: Promise<void>; undo: () => Promise<void> } {
+  const left = card.copiesAcquired - copies;
+  const { kept, moved } = splitLots(card, copies);
+  const batch = writeBatch(db);
+  const source = cardDoc(uid, card.id);
+  const added = !existing && left > 0 ? doc(cardsCollection(uid)) : null;
+
+  if (existing) {
+    const total = existing.copiesAcquired + copies;
+    const lots = [...lotsOf(existing), ...moved];
+    batch.update(cardDoc(uid, existing.id), {
+      copiesWanted: total,
+      copiesAcquired: total,
+      ...(lots.length > 0 ? { lots } : {}),
+      ...(!existing.notes && card.notes ? { notes: card.notes } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    const changes = {
+      status: to,
+      copiesWanted: copies,
+      copiesAcquired: copies,
+      updatedAt: serverTimestamp(),
+    };
+    if (added) batch.set(added, { ...savedData({ ...card, lots: moved.length > 0 ? moved : undefined }), ...changes });
+    else batch.update(source, changes);
+  }
+  if (left > 0) {
+    batch.update(source, {
+      copiesWanted: left,
+      copiesAcquired: left,
+      ...(card.lots ? { lots: kept } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } else if (existing) batch.delete(source);
+
+  return {
+    saved: batch.commit(),
+    async undo() {
+      const back = writeBatch(db);
+      back.set(source, savedData(card));
+      if (existing) back.set(cardDoc(uid, existing.id), savedData(existing));
+      if (added) back.delete(added);
+      await back.commit();
+    },
+  };
 }
 
 export async function moveCard(uid: string, cardId: string, section: Section): Promise<void> {
