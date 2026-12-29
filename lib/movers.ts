@@ -7,7 +7,10 @@ import type { CatalogCard } from "./types";
  * How much a price has to move, in percent and dollars. The dollars keep out
  * cheap cards, where a few cents is already a big percentage.
  */
-export const minimumsFor = (days: number) => (days <= 3 ? { percent: 10, dollars: 1 } : { percent: 20, dollars: 2 });
+export function minimumsFor(days: number): { percent: number; dollars: number } {
+  if (days <= 3) return { percent: 10, dollars: 1 };
+  return { percent: days <= 7 ? 15 : 20, dollars: 2 };
+}
 
 /** A new card's first prices jump around, so it needs a week of them up to the start, and this many days in all. */
 const MIN_PRICED_DAYS = 14;
