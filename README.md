@@ -19,7 +19,7 @@ want, how many copies you still need, and what it would cost to finish.
 - **Search** any card, in any version, and add it to your Wishlist.
 - **Stats**: playsets completed, collection value, cost to finish and progress
   by set.
-- **Sell**, a tab on the Collection page: move copies there from any card you own, and see what they're worth. They
+- **Sell**, a tab on the Collection page: move copies there from any card you own, or add them from Discover, and see what they're worth. They
   stop counting toward your Collection and playsets until you move them back.
 - **Performance**, a tab on the Collection page: what your cards are worth over time, with price charts, what
   you paid, and separate portfolios such as "For Sale". Single, ungraded cards

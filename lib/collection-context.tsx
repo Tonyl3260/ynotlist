@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   addCard,
   addVersionToCompleted,
+  addVersionToSell,
   chooseVersion,
   deleteCard,
   restoreCard,
@@ -75,6 +76,8 @@ export interface CardActions {
     lot?: Lot,
     from?: { id: string; left: NewHolding | null }
   ) => Promise<void>;
+  /** Adds copies of any version to Sell, with Undo on the toast. `excludeIfNew` matters if they move to Collection. */
+  addToSell: (version: CatalogCard, copies: number, excludeIfNew: boolean) => Promise<void>;
   /** Saves a Collection card's copies with their Portfolio details. `moveTo` puts copies in another portfolio. */
   saveOwned: (card: Card, copies: number, lots: Lot[], moveTo?: NewHolding) => Promise<void>;
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
@@ -390,6 +393,22 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         if (copies !== card.copiesAcquired && !card.excludeFromPlayset) {
           await reconcileMissing(card, sumOwned(others) + copies);
         }
+      },
+      async addToSell(version, copies, excludeIfNew) {
+        const existing = latest.current.cards.filter(
+          (c) => c.status === "selling" && resolveCatalogCard(c) === version
+        );
+        const { saved, undo } = addVersionToSell(uid, version, copies, existing, excludeIfNew);
+        const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
+        // Before it's saved, which doesn't finish while offline.
+        showToast({
+          message: `Added ${copies} ${copies === 1 ? "copy" : "copies"} of ${version.name} to Sell.`,
+          action: {
+            label: "Undo",
+            onAction: () => void undo().catch(failed(`${version.name} couldn't be taken out of Sell.`)),
+          },
+        });
+        await saved.catch(failed(`${version.name} wasn't added to Sell.`));
       },
       async moveOwned(card, amount, to) {
         const copies = Math.min(amount, card.copiesAcquired);

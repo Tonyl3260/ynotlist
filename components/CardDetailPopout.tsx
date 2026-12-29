@@ -461,7 +461,7 @@ function SavedControls({
   );
 }
 
-/** How many copies, and the button that puts them in Collection. `children` can add another button for the same amount. */
+/** How many copies, and the buttons that put them in Collection or Sell. `children` can add another button for the same amount. */
 function AddCopies({
   version,
   entries,
@@ -501,6 +501,19 @@ function AddCopies({
         <button type="button" onClick={add} disabled={pending} aria-busy={pending} className="btn btn-add-outline">
           Add {copies} to Collection
         </button>
+        {/* Copies you already own are moved to Sell instead: see MoveCopies. */}
+        {entries.length === 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              void actions.addToSell(version, copies, excludeIfNew);
+              setCopies(1);
+            }}
+            className="btn btn-quiet"
+          >
+            Add {copies} to Sell
+          </button>
+        )}
       </div>
       {version.isAltArt && (
         <div className="-ml-2 flex">

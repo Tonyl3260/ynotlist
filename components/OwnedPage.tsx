@@ -8,11 +8,11 @@ import { PillTabs, type PillTab } from "./ui/PillTabs";
 type View = "cards" | "performance" | "sell";
 const VIEWS: PillTab<View>[] = [
   { value: "cards", label: "Cards" },
-  { value: "performance", label: "Performance" },
   { value: "sell", label: "Sell" },
+  { value: "performance", label: "Performance" },
 ];
 
-/** Collection: the cards you own, what they and your other portfolios are worth, and what you're selling. */
+/** Collection: the cards you own, what you're selling, and what they and your other portfolios are worth. */
 export default function OwnedPage({ initialView }: { initialView: View }) {
   const [view, setView] = useState(initialView);
   const panelId = useId();

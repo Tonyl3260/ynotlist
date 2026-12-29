@@ -476,6 +476,46 @@ export async function moveToCompleted(
   await batch.commit();
 }
 
+/** What an owned card saves about its catalog version. */
+function ownedVersion({ name, cardNumber, imageUrl, printingKey, productId }: CatalogCard) {
+  return {
+    section: "aa_wishlist" as const,
+    name,
+    cardNumber,
+    imageUrl,
+    printingKey,
+    productId: productId ?? undefined,
+  };
+}
+
+/**
+ * Adds copies of a catalog version straight to Sell. `existing` is that
+ * version's entries there. `undo` puts Sell back as it was.
+ */
+export function addVersionToSell(
+  uid: string,
+  version: CatalogCard,
+  amount: number,
+  existing: Card[],
+  excludeFromPlayset: boolean
+): { saved: Promise<void>; undo: () => Promise<void> } {
+  const batch = writeBatch(db);
+  const added = existing.length === 0 ? doc(cardsCollection(uid)) : null;
+  if (added) {
+    batch.set(added, { ...completedCopyOf(ownedVersion(version), amount, excludeFromPlayset), status: "selling" });
+  } else addToExisting(batch, uid, existing, amount);
+
+  return {
+    saved: batch.commit(),
+    async undo() {
+      const back = writeBatch(db);
+      if (added) back.delete(added);
+      for (const card of existing) back.set(cardDoc(uid, card.id), savedData(card));
+      await back.commit();
+    },
+  };
+}
+
 /**
  * Adds owned copies of a catalog version straight to Collection, with their
  * Portfolio details if there are any. `from` is the holding they came out
@@ -493,17 +533,8 @@ export async function addVersionToCompleted(
   if (existing.length > 0) {
     addToExisting(batch, uid, existing, amount, { lot });
   } else {
-    const { name, cardNumber, imageUrl, printingKey } = version;
-    const card = {
-      section: "aa_wishlist" as const,
-      name,
-      cardNumber,
-      imageUrl,
-      printingKey,
-      productId: version.productId ?? undefined,
-    };
     batch.set(doc(cardsCollection(uid)), {
-      ...completedCopyOf(card, amount, excludeFromPlayset),
+      ...completedCopyOf(ownedVersion(version), amount, excludeFromPlayset),
       ...(lot ? { lots: [lot] } : {}),
     });
   }
