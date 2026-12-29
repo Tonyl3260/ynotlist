@@ -126,7 +126,7 @@ interface CollectionContextValue {
   /** Shared by every page but Discover. Never "custom", which is the Wishlist's own: see wishlistMyOrder. */
   sort: SortOption;
   setSort: (sort: SortOption) => void;
-  /** Discover's own sort, which starts with the most expensive cards. */
+  /** Discover's own sort, so picking one there doesn't change the other pages. */
   discoverSort: SortOption;
   setDiscoverSort: (sort: SortOption) => void;
   /** The Wishlist shows the user's own drag order instead of the shared sort. */
@@ -177,7 +177,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
     []
   );
   const [sort, setSort] = useState<SortOption>("newest");
-  const [discoverSort, setDiscoverSort] = useState<SortOption>("price-desc");
+  const [discoverSort, setDiscoverSort] = useState<SortOption>("newest");
   const [excludeAlts, setExcludeAlts] = useSavedSwitch(EXCLUDE_ALTS_KEY);
   const [chaseOnly, setChaseOnly] = useSavedSwitch(CHASE_ONLY_KEY);
   const [chaseWithSr, setChaseWithSr] = useSavedSwitch(CHASE_WITH_SR_KEY);
