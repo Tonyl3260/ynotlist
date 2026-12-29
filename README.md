@@ -140,7 +140,7 @@ A fork needs its own address in `PRICES_URL` in `lib/use-prices.ts`.
 
 ## Leaks
 
-The **Update leaks** workflow (`.github/workflows/update-leaks.yml`) runs every 3 hours and saves
+The **Update leaks** workflow (`.github/workflows/update-leaks.yml`) runs every hour and saves
 the revealed cards of the sets in `data/leak-sets.json` to the `leak-data` branch, which
 Discover's Leaks tab reads. To check now, use **Run workflow** on the workflow's page. Pictures and
 reveal dates come from optcg.gg's spoilers page, card text from TCGCSV (synced at most once a day,

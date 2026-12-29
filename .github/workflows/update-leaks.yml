@@ -5,8 +5,8 @@ name: Update leaks
 
 on:
   schedule:
-    # Every 3 hours, away from the start of the hour, when GitHub is busiest.
-    - cron: "47 */3 * * *"
+    # Every hour, away from the start of it, when GitHub is busiest.
+    - cron: "47 * * * *"
   workflow_dispatch:
   # So a new set, typed text, a catalog update or a change to the job shows up right away.
   push:

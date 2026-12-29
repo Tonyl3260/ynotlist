@@ -1,6 +1,6 @@
 /**
  * Lists the revealed cards of the sets in data/leak-sets.json, for the Leaks
- * page. Run every 3 hours by .github/workflows/update-leaks.yml, which
+ * page. Run every hour by .github/workflows/update-leaks.yml, which
  * publishes the list and its pictures to the public `leak-data` branch.
  *
  * Usage: tsx scripts/update-leaks.ts <folder>

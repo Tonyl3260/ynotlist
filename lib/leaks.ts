@@ -44,7 +44,7 @@ export interface UpcomingSet {
 }
 
 export interface LeaksFile {
-  /** ISO time. Missing in files from before the checks ran every 3 hours. */
+  /** ISO time. Missing in files from before the checks ran more than once a day. */
   checkedAt?: string;
   /** YYYY-MM-DD. For copies of the app that were open before `checkedAt`. */
   checkedOn: string;
@@ -56,7 +56,7 @@ export interface LeaksFile {
   retired?: Record<string, string>;
 }
 
-/** Public, and only holds card details. Written every 3 hours by .github/workflows/update-leaks.yml. */
+/** Public, and only holds card details. Written every hour by .github/workflows/update-leaks.yml. */
 const LEAKS_BASE = "https://raw.githubusercontent.com/Tonyl3260/ynotlist/leak-data/";
 const LEAKS_URL = `${LEAKS_BASE}leaks.json`;
 
