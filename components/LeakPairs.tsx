@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { rotationBlock } from "@/lib/blocks";
 import { catalogCardId, colorsOf } from "@/lib/catalog";
-import { findPairs, sortPairs, typesOf, type PairSort } from "@/lib/leak-pairs";
+import { findPairs, fitsType, sortPairs, typesOf, type PairSort } from "@/lib/leak-pairs";
 import type { LeakedCard } from "@/lib/leaks";
 import type { CatalogCard } from "@/lib/types";
 import type { PriceChange } from "@/lib/use-price-changes";
@@ -41,12 +41,14 @@ export function LeakPairs({ card, prices, onOpen }: { card: LeakedCard; prices: 
   const allPairs = useMemo(() => findPairs(card), [card]);
   const pairs = showAlts ? allPairs.alts : allPairs.recommended;
   const sorted = useMemo(() => sortPairs(pairs, sort, priceOf), [pairs, sort, priceOf]);
-  const shown = sorted.filter(
-    ({ card: c }) =>
-      typesOf(c.subTypes).some((t) => pickedTypes.includes(t)) &&
+  const shown = sorted.filter(({ card: c }) => {
+    const own = typesOf(c.subTypes);
+    return (
+      pickedTypes.some((t) => fitsType(own, t)) &&
       (colors.length === 0 || colorsOf(c).some((color) => colors.includes(color))) &&
       !(hideBlock1 && rotationBlock(c.cardNumber) === "1")
-  );
+    );
+  });
   const { count, sentinel } = useProgressiveList(shown.length, JSON.stringify([showAlts, sort, pickedTypes, colors, hideBlock1]));
 
   const chips: FilterChip[] = colors.map((c) => ({ label: c, onRemove: () => setColors(colors.filter((v) => v !== c)) }));

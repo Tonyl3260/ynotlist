@@ -45,14 +45,18 @@ export const typesOf = (subTypes: string | null): string[] => [
   ...new Set(splitSubTypes(subTypes).flatMap((t) => RUN_TOGETHER.get(t) ?? [t])),
 ];
 
-/** Every released card that shares at least one of these types. */
+/** Whether a card with `own` types fits a type. "Former Roger Pirates" takes in "Roger Pirates" too, but not the other way around. */
+export const fitsType = (own: string[], type: string): boolean =>
+  own.includes(type) || (type.startsWith("Former ") && own.includes(type.slice("Former ".length)));
+
+/** Every released card that fits at least one of these types. */
 export function findPairs(leaked: Pick<LeakedCard, "cardNumber" | "subTypes">): LeakPairs {
   const types = typesOf(leaked.subTypes);
   const pair = (cards: CatalogCard[]): Pair[] =>
     cards.flatMap((card) => {
       if (card.cardNumber === leaked.cardNumber) return [];
       const own = typesOf(card.subTypes);
-      const shared = types.filter((t) => own.includes(t)).length;
+      const shared = types.filter((t) => fitsType(own, t)).length;
       return shared > 0 ? [{ card, shared }] : [];
     });
   return {
