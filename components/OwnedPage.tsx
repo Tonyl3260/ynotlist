@@ -8,8 +8,8 @@ import { PillTabs, type PillTab } from "./ui/PillTabs";
 type View = "cards" | "performance" | "sell" | "incoming";
 const VIEWS: PillTab<View>[] = [
   { value: "cards", label: "Cards" },
-  { value: "sell", label: "Sell" },
   { value: "incoming", label: "Incoming" },
+  { value: "sell", label: "Sell" },
   { value: "performance", label: "Performance" },
 ];
 

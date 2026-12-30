@@ -13,8 +13,7 @@ import { cardImageSrc, remainingCopies, type Card, type CatalogCard } from "@/li
 import { formatDate } from "@/lib/use-amounts";
 import { meterFor } from "./CardTile";
 import { MarketWatch } from "./MarketWatch";
-import { MoveCopies } from "./MoveCopies";
-import { EXCLUDE_ALTS_HINT, ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
+import { ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
 import { PlaysetMeter, playsetLabel } from "./PlaysetMeter";
 import { PriceHistory } from "./PriceHistory";
 import { PriceLink } from "./PriceLink";
@@ -337,8 +336,6 @@ function SavedControls({
   /** Null for a card with no match in the catalog, which can't be added to the Wishlist from here. */
   printing: CatalogCard | null;
 }) {
-  const isSelling = card.status === "selling";
-  const isIncoming = card.status === "incoming";
   const isCompleted = card.status !== "active";
   const isWishlist = !isCompleted && card.section === "aa_wishlist";
   // This entry's own setting, in the Add row like on Discover.
@@ -354,52 +351,38 @@ function SavedControls({
   return (
     <div className="space-y-4">
       {isCompleted ? (
-        <>
-          <ControlRow
-            label={isSelling ? "For sale" : isIncoming ? "On the way" : "In Collection"}
-            hint={
-              printing?.marketPrice != null
-                ? `Worth\u00a0${formatMoney(printing.marketPrice * card.copiesAcquired)}`
-                : undefined
-            }
-          >
+        printing ? (
+          <AddCopies
+            version={printing}
+            entries={completedOf(printing)}
+            actions={actions}
+            from={card}
+            toggle={excludeSwitch}
+          />
+        ) : (
+          // No catalog match, so nothing to add from: just its count.
+          <ControlRow label="Copies">
             <Stepper
-              label={isSelling ? "Copies to sell" : isIncoming ? "Copies on the way" : "Copies of this version"}
+              label="Copies"
               value={card.copiesAcquired}
               min={0}
               onStep={(v) => void actions.setCompletedCount(card, v)}
             />
           </ControlRow>
-          {printing ? (
-            <AddCopies version={printing} entries={completedOf(printing)} actions={actions} toggle={excludeSwitch} />
-          ) : (
-            excludeSwitch && <div className="-ml-2 flex">{excludeSwitch}</div>
-          )}
-          <MoveCopies card={card} actions={actions} />
-        </>
+        )
       ) : (
-        <>
-          <ControlRow label="Copies needed">
-            <Stepper
-              label="Copies needed"
-              value={remainingCopies(card)}
-              min={0}
-              onStep={(v) => void actions.setNeeded(card, v)}
-            />
-          </ControlRow>
-          <AddPanel
-            buttons={[
-              { place: "Collection", onAdd: (copies) => actions.addCopies(card, copies) },
-              { place: "Incoming", onAdd: (copies) => actions.moveToIncoming(card, copies) },
-              isWishlist && {
-                place: "Buylist",
-                onAdd: (copies) => actions.setNeeded(card, remainingCopies(card) + copies),
-              },
-            ]}
-            toggle={card.section === "playables" && <ExcludeAltsSwitch quiet />}
-          />
-          {card.section === "playables" && <p className="-mt-2 text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>}
-        </>
+        <AddPanel
+          buttons={[
+            { place: "Collection", verb: "Add", onAdd: (copies) => actions.addCopies(card, copies) },
+            { place: "Incoming", verb: "Add", onAdd: (copies) => actions.moveToIncoming(card, copies) },
+            isWishlist && {
+              place: "Buylist",
+              verb: "Add",
+              onAdd: (copies) => actions.setNeeded(card, remainingCopies(card) + copies),
+            },
+          ]}
+          toggle={card.section === "playables" && <ExcludeAltsSwitch quiet />}
+        />
       )}
       {card.notes && <p className="max-w-[65ch] whitespace-pre-line text-sm text-muted">{card.notes}</p>}
       {(card.soldPrice !== undefined || card.soldDate) && (
@@ -422,19 +405,24 @@ function SavedControls({
   );
 }
 
-type Place = "Collection" | "Incoming" | "Sell" | "Buylist";
+type Place = "Collection" | "Incoming" | "Sell" | "Buylist" | "Remove";
 
 const PLACE_ICONS: Record<Place, IconName> = {
   Collection: "completed",
   Incoming: "incoming",
   Sell: "portfolio",
   Buylist: "missing",
+  Remove: "trash",
 };
 
 interface AddButton {
   place: Place;
+  /** Add copies there, or move this card's copies there. */
+  verb: "Add" | "Move" | "Remove";
   onAdd: (copies: number) => void | Promise<void>;
 }
+
+const buttonLabel = (b: AddButton) => (b.verb === "Remove" ? "Remove copies" : `${b.verb} to ${b.place}`);
 
 /** The last place picked in the Add menu, kept for the next card. */
 const PLACE_KEY = "ynotlist:add-to";
@@ -452,16 +440,27 @@ function rememberedPlace(): Place | null {
  * count and a split button. Its menu picks where copies go, and the main
  * button keeps that choice.
  */
-function AddPanel({ buttons, toggle }: { buttons: (AddButton | false | null | undefined)[]; toggle?: ReactNode }) {
+function AddPanel({
+  buttons,
+  toggle,
+  initial,
+}: {
+  buttons: (AddButton | false | null | undefined)[];
+  toggle?: ReactNode;
+  /** Starts on this instead of the remembered choice. */
+  initial?: Place;
+}) {
   const [copies, setCopies] = useState(1);
   const [pending, setPending] = useState(false);
-  const [picked, setPicked] = useState(rememberedPlace);
+  const [picked, setPicked] = useState(() => initial ?? rememberedPlace());
   const shown = buttons.filter((b): b is AddButton => !!b);
   const current = shown.find((b) => b.place === picked) ?? shown[0];
   if (!current) return null;
 
   function pick(place: Place) {
     setPicked(place);
+    // Removing is never the choice it starts on.
+    if (place === "Remove") return;
     try {
       localStorage.setItem(PLACE_KEY, place);
     } catch {
@@ -491,19 +490,20 @@ function AddPanel({ buttons, toggle }: { buttons: (AddButton | false | null | un
             onClick={() => void add()}
             disabled={pending}
             aria-busy={pending}
-            className="btn btn-add rounded-r-none! pr-4!"
+            className={`btn ${current.verb === "Remove" ? "btn-danger" : "btn-add"} rounded-r-none! pr-4!`}
           >
-            Add to {current.place}
+            {buttonLabel(current)}
           </button>
           <Menu
             label="Choose where to add"
             items={shown.map((b) => ({
-              label: b.place,
+              label: buttonLabel(b),
               icon: PLACE_ICONS[b.place],
+              danger: b.verb === "Remove",
               checked: b.place === current.place,
               onSelect: () => pick(b.place),
             }))}
-            className="btn btn-add rounded-l-none! border-l-black/25! px-2.5!"
+            className={`btn ${current.verb === "Remove" ? "btn-danger" : "btn-add"} rounded-l-none! border-l-black/25! px-2.5!`}
           >
             <Icon name="chevron" className="h-4 w-4" />
           </Menu>
@@ -513,17 +513,24 @@ function AddPanel({ buttons, toggle }: { buttons: (AddButton | false | null | un
   );
 }
 
-/** Adds copies of one version to Collection, Incoming or Sell. */
+/**
+ * Adds copies of one version to Collection, Incoming or Sell, the same on
+ * every card. Opened from a card you have (`from`), it moves that card's
+ * copies to Collection or Sell instead, and can remove some.
+ */
 function AddCopies({
   version,
   entries,
   actions,
+  from,
   toggle,
 }: {
   version: CatalogCard;
   /** This version's entries in Collection. */
   entries: Card[];
   actions: CardActions;
+  /** The saved card it's opened from, in Collection, Incoming or Sell. */
+  from?: Card;
   /** Replaces the "Exclude from playset" switch, for a saved card's own. */
   toggle?: ReactNode;
 }) {
@@ -531,16 +538,33 @@ function AddCopies({
   // Used for the first copies added; after that the Collection entry has its own setting.
   const [excludeIfNew, setExcludeIfNew] = useState(excludeAlts && version.isAltArt);
   const excluded = entries.length > 0 ? !!entries[0].excludeFromPlayset : excludeIfNew;
+  const sellFrom = from ? (from.status === "selling" ? undefined : from) : entries[0];
 
   return (
     <AddPanel
+      // An Incoming or Sell card's usual next step is Collection.
+      initial={from && from.status !== "completed" ? "Collection" : undefined}
       buttons={[
-        { place: "Collection", onAdd: (copies) => actions.addVersion(version, copies, excludeIfNew) },
-        { place: "Incoming", onAdd: (copies) => actions.addToOwned("incoming", version, copies, excludeIfNew) },
-        // Copies you already own are moved to Sell instead: see MoveCopies.
-        entries.length === 0 && {
-          place: "Sell",
-          onAdd: (copies) => actions.addToOwned("selling", version, copies, excludeIfNew),
+        from && from.status !== "completed"
+          ? { place: "Collection", verb: "Move", onAdd: (copies) => actions.moveOwned(from, copies, "completed") }
+          : { place: "Collection", verb: "Add", onAdd: (copies) => actions.addVersion(version, copies, excludeIfNew) },
+        {
+          place: "Incoming",
+          verb: "Add",
+          onAdd: (copies) => actions.addToOwned("incoming", version, copies, excludeIfNew),
+        },
+        // Copies you already have go to Sell from where they are.
+        sellFrom
+          ? { place: "Sell", verb: "Move", onAdd: (copies) => actions.moveOwned(sellFrom, copies, "selling") }
+          : {
+              place: "Sell",
+              verb: "Add",
+              onAdd: (copies) => actions.addToOwned("selling", version, copies, excludeIfNew),
+            },
+        from && {
+          place: "Remove",
+          verb: "Remove",
+          onAdd: (copies) => actions.setCompletedCount(from, Math.max(0, from.copiesAcquired - copies)),
         },
       ]}
       toggle={
@@ -640,7 +664,6 @@ function OtherVersionControls({
         playsetOwned={playsetOwned}
       />
       <AddCopies version={version} entries={entries} actions={actions} />
-      {entries[0] && <MoveCopies card={entries[0]} actions={actions} />}
       <div className="flex flex-wrap gap-2 border-t border-line pt-4">
         {onUse && (
           <button type="button" onClick={onUse} className="btn btn-quiet">
@@ -662,7 +685,6 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
   return (
     <div className="space-y-4">
       <AddCopies version={version} entries={entries} actions={catalog.actions} />
-      {entries[0] && <MoveCopies card={entries[0]} actions={catalog.actions} />}
     </div>
   );
 }
