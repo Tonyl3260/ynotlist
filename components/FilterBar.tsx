@@ -93,6 +93,9 @@ export function FilterBar({
   for (const s of filters.set) {
     chips.push({ label: s, onRemove: () => set({ set: filters.set.filter((v) => v !== s) }) });
   }
+  if (filters.hideAlts) {
+    chips.push({ label: "No alt arts", onRemove: () => set({ hideAlts: false }) });
+  }
   if (hasHideBase && filters.hideBase) {
     chips.push({ label: "No base cards", onRemove: () => set({ hideBase: false }) });
   }
@@ -167,13 +170,23 @@ export function FilterBar({
               always show.
             </p>
           </FilterSection>
+          <div className="-mx-2">
+            <Switch
+              label="Hide alt arts"
+              title="Leaves out alt arts (AA, SP, Manga, TR and more)"
+              checked={!!filters.hideAlts}
+              // Hiding both would leave nothing, so turning one on turns the other off.
+              onToggle={() => set({ hideAlts: !filters.hideAlts, ...(filters.hideAlts ? {} : { hideBase: false }) })}
+              stateText={filters.hideAlts ? "On" : "Off"}
+            />
+          </div>
           {hasHideBase && (
             <div className="-mx-2">
               <Switch
                 label="Hide base cards"
                 title="Shows only alt arts (AA, SP, Manga, TR and more), promos and DON!! cards"
                 checked={filters.hideBase}
-                onToggle={() => set({ hideBase: !filters.hideBase })}
+                onToggle={() => set({ hideBase: !filters.hideBase, ...(filters.hideBase ? {} : { hideAlts: false }) })}
                 stateText={filters.hideBase ? "On" : "Off"}
               />
             </div>

@@ -51,6 +51,8 @@ export interface ListFilters {
   color: string[];
   /** Collection only: leaves out regular printings, so only alt arts, promos and DON!! cards show. */
   hideBase: boolean;
+  /** Leaves out alt arts (AA, SP, Manga, TR and more). Saved filters from before it existed don't have it. */
+  hideAlts?: boolean;
   /** Leaves out the cards of these blocks. */
   hideBlocks: HideableBlock[];
 }

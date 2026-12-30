@@ -79,6 +79,8 @@ export const catalogSubTypes = uniqueSorted(catalogCards.flatMap((c) => splitSub
 export interface CatalogFilters {
   /** Leaves out the cards of these blocks (rotationBlock). */
   hideBlocks?: HideableBlock[];
+  /** Leaves out alt arts. */
+  hideAlts?: boolean;
   query: string;
   /** Any of these rarities match. */
   rarity: string[];
@@ -118,6 +120,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
       const block = rotationBlock(c.cardNumber);
       if (block && filters.hideBlocks.includes(block)) return false;
     }
+    if (filters.hideAlts && c.isAltArt) return false;
     if (filters.chaseOnly && !isChaseCard(c) && !(filters.chaseWithSr && c.rarity === "SR")) return false;
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;
