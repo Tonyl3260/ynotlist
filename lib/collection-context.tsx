@@ -285,7 +285,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         amount,
         excludeIfNew
       );
-      await addVersionToCompleted(uid, version, amount, target, lot, from);
+      await addVersionToCompleted(uid, version, amount, target, lot, from, wishlistEntries(version)[0] ?? null);
     };
 
     const addToWishlist: CardActions["addToWishlist"] = async (card, copies) => {
@@ -402,7 +402,8 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       },
       async addToOwned(to, version, copies, excludeIfNew) {
         const existing = latest.current.cards.filter((c) => c.status === to && resolveCatalogCard(c) === version);
-        const { saved, undo } = addVersionTo(uid, to, version, copies, existing, excludeIfNew);
+        const wishlist = to === "incoming" ? (wishlistEntries(version)[0] ?? null) : null;
+        const { saved, undo } = addVersionTo(uid, to, version, copies, existing, excludeIfNew, wishlist);
         const place = OWNED_PLACES[to];
         const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
         // Before it's saved, which doesn't finish while offline.

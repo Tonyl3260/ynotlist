@@ -506,13 +506,16 @@ export function addVersionTo(
   version: CatalogCard,
   amount: number,
   existing: Card[],
-  excludeFromPlayset: boolean
+  excludeFromPlayset: boolean,
+  wishlist: Card | null = null
 ): { saved: Promise<void>; undo: () => Promise<void> } {
   const batch = writeBatch(db);
   const added = existing.length === 0 ? doc(cardsCollection(uid)) : null;
   if (added) {
     batch.set(added, { ...completedCopyOf(ownedVersion(version), amount, excludeFromPlayset), status: to });
   } else addToExisting(batch, uid, existing, amount);
+  // Bought copies come off the Wishlist.
+  if (wishlist) needFewer(batch, uid, wishlist, amount);
 
   return {
     saved: batch.commit(),
@@ -520,6 +523,7 @@ export function addVersionTo(
       const back = writeBatch(db);
       if (added) back.delete(added);
       for (const card of existing) back.set(cardDoc(uid, card.id), savedData(card));
+      if (wishlist) back.set(cardDoc(uid, wishlist.id), savedData(wishlist));
       await back.commit();
     },
   };
@@ -566,7 +570,8 @@ export async function addVersionToCompleted(
   amount: number,
   { existing, missing, playsetChange, excludeFromPlayset }: CompletedTarget,
   lot?: Lot,
-  from?: { id: string; left: NewHolding | null }
+  from?: { id: string; left: NewHolding | null },
+  wishlist: Card | null = null
 ): Promise<void> {
   const batch = writeBatch(db);
   if (existing.length > 0) {
@@ -580,6 +585,8 @@ export async function addVersionToCompleted(
   if (from?.left) batch.set(holdingDoc(uid, from.id), holdingData(from.left));
   else if (from) batch.delete(holdingDoc(uid, from.id));
   if (missing && playsetChange !== 0) needFewer(batch, uid, missing, playsetChange);
+  // Bought copies come off the Wishlist.
+  if (wishlist) needFewer(batch, uid, wishlist, amount);
   await batch.commit();
 }
 
