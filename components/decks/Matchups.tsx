@@ -23,7 +23,7 @@ import { PillTabs } from "../ui/PillTabs";
 import { DeckColors } from "./DeckColors";
 
 const numberFormat = new Intl.NumberFormat("en-US");
-const MATCHUPS_PATH = "/decks?view=matchups";
+const MATCHUPS_PATH = "/decks/matchups";
 
 /** Matchups with fewer games than this are marked as a small sample. */
 const SMALL_SAMPLE = 1000;
@@ -115,7 +115,7 @@ export function Matchups({ decks }: { decks: Deck[] }) {
   const notInData = leaderParam && selected.id !== leaderParam ? leaderParam : null;
 
   function pick(id: string) {
-    router.replace(`${MATCHUPS_PATH}&leader=${encodeURIComponent(id)}`, { scroll: false });
+    router.replace(`${MATCHUPS_PATH}?leader=${encodeURIComponent(id)}`, { scroll: false });
     // Stacked on phones: bring the details into view, since they're below the list.
     if (window.matchMedia("(width < 64rem)").matches) {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

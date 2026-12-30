@@ -1,12 +1,10 @@
-"use client";
+import type { Metadata } from "next";
+import { DiscoverPage } from "@/components/pages";
 
-import dynamic from "next/dynamic";
-import { Loader } from "@/components/Loader";
-
-// No SSR: see components/AppRoot.tsx.
-const CatalogPageContent = dynamic(() => import("@/components/CatalogPageContent"), { ssr: false, loading: Loader });
+// The layout's title template doesn't reach a page beside it.
+export const metadata: Metadata = { title: { absolute: "Discover · Ynotlist" } };
 
 /** Discover is the landing page. */
-export default function HomePage() {
-  return <CatalogPageContent />;
+export default function Page() {
+  return <DiscoverPage />;
 }

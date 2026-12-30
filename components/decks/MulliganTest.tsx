@@ -50,7 +50,7 @@ interface Session {
 
 /**
  * A one-player game for testing a deck: shuffle and draw 5, keep or mulligan once, deal Life, then play out
- * turns with DON!!. The odds and the deck list sit beside it. At /decks?view=mulligan&deck=<deck ID>.
+ * turns with DON!!. The odds and the deck list sit beside it. At /decks/mulligan?deck=<deck ID>.
  */
 export function MulliganTest({ decks }: { decks: Deck[] }) {
   const router = useRouter();
@@ -171,7 +171,7 @@ export function MulliganTest({ decks }: { decks: Deck[] }) {
                 />
               ),
             }))}
-            onChange={(id) => router.replace(`/decks?view=mulligan&deck=${encodeURIComponent(id)}`)}
+            onChange={(id) => router.replace(`/decks/mulligan?deck=${encodeURIComponent(id)}`)}
             className="w-full"
           />
         </div>

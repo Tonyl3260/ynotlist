@@ -1,11 +1,8 @@
-"use client";
+import type { Metadata } from "next";
+import { DecksPage } from "@/components/pages";
 
-import dynamic from "next/dynamic";
-import { Loader } from "@/components/Loader";
+export const metadata: Metadata = { title: "Decks" };
 
-// No SSR: see components/AppRoot.tsx.
-const DecksPage = dynamic(() => import("@/components/DecksPage"), { ssr: false, loading: Loader });
-
-export default function DecksRoute() {
-  return <DecksPage />;
+export default function Page() {
+  return <DecksPage view="decks" />;
 }

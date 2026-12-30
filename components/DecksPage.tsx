@@ -18,32 +18,26 @@ import { Matchups } from "./decks/Matchups";
 import { MulliganTest } from "./decks/MulliganTest";
 import { PageHeader } from "./PageHeader";
 import { Icon } from "./ui/icons";
-import { PillTabs, type PillTab } from "./ui/PillTabs";
+import { PathTabs, type PathTab } from "./ui/PathTabs";
 
 type View = "decks" | "matchups" | "mulligan";
-const VIEWS: PillTab<View>[] = [
-  { value: "decks", label: "My decks" },
-  { value: "matchups", label: "Matchups" },
-  { value: "mulligan", label: "Mulligan" },
+const VIEWS: PathTab<View>[] = [
+  { value: "decks", label: "My decks", path: "/decks" },
+  { value: "matchups", label: "Matchups", path: "/decks/matchups" },
+  { value: "mulligan", label: "Mulligan", path: "/decks/mulligan" },
 ];
-const isView = (value: string | null): value is View => VIEWS.some((v) => v.value === value);
-const PANEL_ID = "decks-panel";
 
-/**
- * Every deck, the one in /decks?id=<deck ID>, the rank sim matchups at
- * /decks?view=matchups, or the mulligan test at /decks?view=mulligan.
- */
 /** Wide enough for two columns on desktop, without stretching across very wide screens. */
 const WIDTH = "mx-auto w-full max-w-[87.5rem]";
 
-export default function DecksPage() {
+/** Every deck, or the one in /decks?id=<deck ID>. Also the rank sim matchups and the mulligan test. */
+export default function DecksPage({ view }: { view: View }) {
+  const panelId = `decks-${view}`;
   const { uid, loading } = useCollection();
   const { showToast } = useToast();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const id = searchParams.get("id");
-  const viewParam = searchParams.get("view");
-  const view: View = isView(viewParam) ? viewParam : "decks";
+  const idParam = useSearchParams().get("id");
+  const id = view === "decks" ? idParam : null;
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [dialog, setDialog] = useState<"new" | "import" | null>(null);
@@ -140,15 +134,8 @@ export default function DecksPage() {
         </EmptyState>
       ) : (
         <>
-          <PillTabs
-            label="Decks views"
-            value={view}
-            options={VIEWS}
-            onChange={(next) => router.replace(next === "decks" ? "/decks" : `/decks?view=${next}`)}
-            panelId={PANEL_ID}
-            className="mb-3 mt-1 max-sm:w-full sm:w-fit"
-          />
-          <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-${view}`}>
+          <PathTabs label="Decks views" value={view} options={VIEWS} panelId={panelId} />
+          <div id={panelId} role="tabpanel" aria-labelledby={`${panelId}-${view}`}>
             {view === "matchups" ? (
               <Matchups decks={decks} />
             ) : view === "mulligan" ? (

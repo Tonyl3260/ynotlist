@@ -1,11 +1,8 @@
-"use client";
+import type { Metadata } from "next";
+import { LeaksPage } from "@/components/pages";
 
-import dynamic from "next/dynamic";
-import { Loader } from "@/components/Loader";
+export const metadata: Metadata = { title: "Leaks" };
 
-// No SSR: see components/AppRoot.tsx.
-const LeaksPage = dynamic(() => import("@/components/LeaksPage"), { ssr: false, loading: Loader });
-
-export default function Leaks() {
+export default function Page() {
   return <LeaksPage />;
 }

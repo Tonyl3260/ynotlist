@@ -1,11 +1,8 @@
-"use client";
+import type { Metadata } from "next";
+import { WantedPage } from "@/components/pages";
 
-import dynamic from "next/dynamic";
-import { Loader } from "@/components/Loader";
+export const metadata: Metadata = { title: "Buylist" };
 
-// No SSR: see components/AppRoot.tsx.
-const WantedPage = dynamic(() => import("@/components/WantedPage"), { ssr: false, loading: Loader });
-
-export default function BuylistPage() {
+export default function Page() {
   return <WantedPage view="aa_wishlist" />;
 }

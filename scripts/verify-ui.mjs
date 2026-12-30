@@ -48,7 +48,7 @@ const go = async (label, heading = label) => {
     await go("Buylist");
     if (label === "Playset") {
       await page.getByRole("tab", { name: "Playset" }).click();
-      await page.waitForURL("**/missing");
+      await page.waitForURL("**/buylist/playset");
     }
     return;
   }
@@ -475,7 +475,7 @@ await check("Each page keeps its own search", async () => {
 
 // ---------- Phone ----------
 await page.setViewportSize({ width: 390, height: 844 });
-for (const path of ["/", "/missing", "/completed", "/catalog"]) {
+for (const path of ["/", "/buylist/playset", "/collection"]) {
   await check(`Phone ${path}: 3 columns, no sideways scroll, 44px targets`, async () => {
     await page.goto(BASE_URL + path);
     await tiles.first().waitFor();

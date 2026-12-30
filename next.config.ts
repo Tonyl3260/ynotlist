@@ -18,6 +18,22 @@ const nextConfig: NextConfig = {
       { source: "/__/firebase/:path*", destination: `${firebase}/__/firebase/:path*` },
     ];
   },
+  // Addresses from before the pages were renamed. Bookmarks and old links still work.
+  async redirects() {
+    return [
+      { source: "/catalog", destination: "/", permanent: true },
+      { source: "/completed", destination: "/collection", permanent: true },
+      { source: "/portfolio", destination: "/collection/performance", permanent: true },
+      { source: "/missing", destination: "/buylist/playset", permanent: true },
+      { source: "/watch", destination: "/market-watch", permanent: true },
+      ...["matchups", "mulligan"].map((view) => ({
+        source: "/decks",
+        has: [{ type: "query" as const, key: "view", value: view }],
+        destination: `/decks/${view}`,
+        permanent: true,
+      })),
+    ];
+  },
   async headers() {
     return [
       {

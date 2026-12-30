@@ -1,11 +1,8 @@
-"use client";
+import type { Metadata } from "next";
+import { SettingsPage } from "@/components/pages";
 
-import dynamic from "next/dynamic";
-import { Loader } from "@/components/Loader";
+export const metadata: Metadata = { title: "Settings" };
 
-// No SSR: see components/AppRoot.tsx.
-const SettingsPage = dynamic(() => import("@/components/SettingsPage"), { ssr: false, loading: Loader });
-
-export default function SettingsRoute() {
+export default function Page() {
   return <SettingsPage />;
 }

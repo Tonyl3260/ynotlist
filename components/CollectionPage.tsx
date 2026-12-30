@@ -102,14 +102,11 @@ export default function CollectionPage({
   tab,
   tabs,
   panel,
-  onShowCards,
 }: {
   tab: Tab;
   /** The page's tabs, and the attributes of the panel they switch. */
   tabs: ReactNode;
   panel: HTMLAttributes<HTMLDivElement>;
-  /** Sell only: goes to the cards you own. */
-  onShowCards?: () => void;
 }) {
   const { uid, cards, loading, error, actions, sort: sharedSort, setSort, wishlistMyOrder, setWishlistMyOrder } =
     useCollection();
@@ -390,10 +387,10 @@ export default function CollectionPage({
       <EmptyState
         title="Nothing to sell yet"
         action={
-          <button type="button" onClick={onShowCards} className="btn btn-add">
+          <Link href="/collection" className="btn btn-add">
             <Icon name="completed" className="h-4 w-4" />
             Pick from your cards
-          </button>
+          </Link>
         }
       >
         Keep the cards you want to sell here, apart from the ones you&apos;re keeping. Open any card in your Collection

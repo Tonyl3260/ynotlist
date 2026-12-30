@@ -65,7 +65,7 @@ function WatchedList() {
         <EmptyState
           title="No watched cards yet"
           action={
-            <Link href="/catalog" className="btn btn-primary">
+            <Link href="/" className="btn btn-primary">
               Find a card
             </Link>
           }

@@ -1,11 +1,8 @@
-"use client";
+import type { Metadata } from "next";
+import { NotificationsPage } from "@/components/pages";
 
-import dynamic from "next/dynamic";
-import { Loader } from "@/components/Loader";
+export const metadata: Metadata = { title: "Notifications" };
 
-// No SSR: see components/AppRoot.tsx.
-const NotificationsPage = dynamic(() => import("@/components/NotificationsPage"), { ssr: false, loading: Loader });
-
-export default function NotificationsRoute() {
+export default function Page() {
   return <NotificationsPage />;
 }

@@ -7,14 +7,17 @@ import { AccountMenu } from "./AccountMenu";
 import { CardFan } from "./Logo";
 import { Icon, type IconName } from "./ui/icons";
 
-/** `shortLabel` is for phones and narrow windows. */
+/** `shortLabel` is for phones and narrow windows. `alsoAt` is for tabs whose address isn't under the page's own. */
 const PAGES: { href: string; label: string; shortLabel?: string; icon: IconName; alsoAt?: string[] }[] = [
-  { href: "/", label: "Discover", icon: "catalog", alsoAt: ["/catalog", "/sealed", "/leaks"] },
-  { href: "/completed", label: "Collection", icon: "completed", alsoAt: ["/portfolio"] },
-  { href: "/buylist", label: "Buylist", icon: "wishlist", alsoAt: ["/missing"] },
+  { href: "/", label: "Discover", icon: "catalog", alsoAt: ["/sealed", "/leaks"] },
+  { href: "/collection", label: "Collection", icon: "completed" },
+  { href: "/buylist", label: "Buylist", icon: "wishlist" },
   { href: "/decks", label: "Decks", icon: "deck" },
-  { href: "/watch", label: "Market Watch", shortLabel: "Watch", icon: "eye" },
+  { href: "/market-watch", label: "Market Watch", shortLabel: "Watch", icon: "eye" },
 ];
+
+const isOn = (page: (typeof PAGES)[number], pathname: string) =>
+  pathname === page.href || pathname.startsWith(`${page.href}/`) || !!page.alsoAt?.includes(pathname);
 
 /** Discover's search box, which the search icon goes to. */
 export const DISCOVER_SEARCH_ID = "discover-search";
@@ -45,7 +48,7 @@ export function AppNav() {
 
   // The search icon was pressed on another page, and Discover is open now.
   useEffect(() => {
-    if (wantsSearch.current && (pathname === "/" || pathname === "/catalog")) focusSearch();
+    if (wantsSearch.current && pathname === "/") focusSearch();
     wantsSearch.current = false;
   }, [pathname]);
 
@@ -60,7 +63,7 @@ export function AppNav() {
           </div>
           <nav aria-label="Pages" className="flex h-full gap-1 max-sm:hidden lg:gap-2">
             {PAGES.map((p) => {
-              const isCurrent = pathname === p.href || !!p.alsoAt?.includes(pathname);
+              const isCurrent = isOn(p, pathname);
               return (
                 <Link
                   key={p.href}
@@ -84,7 +87,7 @@ export function AppNav() {
               aria-label="Search cards"
               title="Search cards"
               onClick={() => {
-                if (pathname === "/" || pathname === "/catalog") focusSearch();
+                if (pathname === "/") focusSearch();
                 else wantsSearch.current = true;
               }}
               className="btn btn-bare btn-icon"
@@ -101,7 +104,7 @@ export function AppNav() {
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {PAGES.map((p) => {
-          const isCurrent = pathname === p.href || !!p.alsoAt?.includes(pathname);
+          const isCurrent = isOn(p, pathname);
           return (
             <Link
               key={p.href}

@@ -58,7 +58,7 @@ export default function NotificationsPage() {
           <EmptyState
             title="No notifications yet"
             action={
-              <Link href="/watch" className="btn btn-quiet">
+              <Link href="/market-watch" className="btn btn-quiet">
                 <Icon name="eye" className="h-4 w-4" />
                 Open Market Watch
               </Link>
