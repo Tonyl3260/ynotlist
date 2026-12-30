@@ -26,7 +26,7 @@ import {
   versionKey,
 } from "./printings";
 import { catalogSearch } from "./search";
-import { remainingCopies, type Card, type CatalogCard } from "./types";
+import { countsTowardPlayset, remainingCopies, type Card, type CatalogCard } from "./types";
 
 export const catalogCards = cardsData as CatalogCard[];
 
@@ -389,8 +389,8 @@ export function computeOwnedByCardNumber(
 ): Map<string, number> {
   const owned = new Map<string, number>();
   for (const c of userCards) {
-    // Copies in Sell are on their way out, so they don't fill a playset.
-    if (!c.cardNumber || c.excludeFromPlayset || c.status === "selling") continue;
+    // Copies on a list are wanted, not owned.
+    if (!c.cardNumber || c.excludeFromPlayset || !countsTowardPlayset(c.status)) continue;
     owned.set(c.cardNumber, (owned.get(c.cardNumber) ?? 0) + c.copiesAcquired);
   }
   return owned;

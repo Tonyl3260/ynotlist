@@ -348,8 +348,7 @@ function SavedControls({
                 onStep={(v) => void actions.setCompletedCount(card, v)}
               />
             </ControlRow>
-            {/* Sell's copies never fill a playset. */}
-            {!isSelling && isAltVersion(card) && (
+            {isAltVersion(card) && (
               <div className="-mx-2">
                 <Switch
                   spread

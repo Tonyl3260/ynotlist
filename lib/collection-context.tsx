@@ -204,7 +204,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       );
     const isOnWishlist = (version: CatalogCard) => wishlistEntries(version).length > 0;
 
-    /** Collection and Incoming cards that count toward this number's playset, same version first. */
+    /** Collection, Incoming and Sell cards that count toward this number's playset, same version first. */
     const countedOf = (card: Card) =>
       card.cardNumber
         ? latest.current.cards
@@ -451,10 +451,10 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         // An entry that's already where they're going keeps its own setting.
         const counts = !(existing || card).excludeFromPlayset;
         const before = sumOwned(countedOf(card));
-        // Copies in Collection and Incoming fill a playset; Sell's don't.
+        // Copies in Collection, Incoming and Sell all fill a playset, so moving them changes nothing unless one is excluded.
         const change = (countsTowardPlayset(to) ? copies : 0) - (countsTowardPlayset(card.status) ? copies : 0);
         const after = before + (counts ? change : 0);
-        // Changes a need that's already on Playset, but selling a card never puts it there.
+        // Changes a need that's already on Playset, but never puts a new one there.
         const syncPlayset = (owned: number) => (counts ? reconcileMissing(card, owned, false) : Promise.resolve());
 
         const { saved, undo } = moveOwned(uid, card, copies, to, existing);

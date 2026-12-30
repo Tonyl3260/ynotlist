@@ -8,8 +8,9 @@ export type Section = "aa_wishlist" | "playables" | "rebuy_dip";
 export type CardStatus = "active" | "completed" | "selling" | "incoming";
 /** The statuses of copies you have or have bought. */
 export type OwnedStatus = Exclude<CardStatus, "active">;
-/** Copies in Collection or Incoming fill a playset. Sell's are on their way out. */
-export const countsTowardPlayset = (status: CardStatus | undefined) => status === "completed" || status === "incoming";
+/** Copies in Collection, Incoming or Sell are owned, so they fill a playset until they're gone. */
+export const countsTowardPlayset = (status: CardStatus | undefined) =>
+  status === "completed" || status === "incoming" || status === "selling";
 
 // Labels are UI-only; stored section values are unchanged ("aa_wishlist"
 // still means Wishlist, "playables" still means Playset).
