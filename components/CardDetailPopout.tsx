@@ -177,7 +177,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
             <div className="space-y-4 rounded-lg border border-line p-4">
               {saved && !otherVersion && (
                 <>
-                  {saved.card.status === "active" && <SavedMeter {...saved} />}
+                  <SavedHeader {...saved} printing={openedPrinting} />
                   <SavedControls {...saved} printing={openedPrinting} />
                 </>
               )}
@@ -281,7 +281,32 @@ function VersionOwned({ count }: { count: number }) {
   return <p className="mb-1.5 text-sm font-semibold">You own {count} of this version</p>;
 }
 
-/** For Buylist cards. Collection's count is part of its controls. */
+/** "Your copies" on every saved card, like Discover's. Cards with no catalog match keep the plain meter. */
+function SavedHeader({
+  printing,
+  ...saved
+}: Pick<SavedCardControls, "card" | "ownedCopies" | "versionOwned" | "playsetOwned" | "otherOwned"> & {
+  printing: CatalogCard | null;
+}) {
+  if (!printing) return saved.card.status === "active" ? <SavedMeter {...saved} /> : null;
+  return (
+    <div>
+      <YourCopies version={printing} versionOwned={saved.versionOwned} playsetOwned={saved.playsetOwned} />
+      <OtherOwned cards={saved.otherOwned} />
+    </div>
+  );
+}
+
+function OtherOwned({ cards }: { cards: Card[] }) {
+  if (cards.length === 0) return null;
+  return (
+    <p className="mt-1.5 text-sm text-gain">
+      Other versions you own: {cards.map((c) => `${c.copiesAcquired} × ${c.name || "Untitled card"}`).join(", ")}
+    </p>
+  );
+}
+
+/** For Buylist cards with no catalog match. */
 function SavedMeter({
   card,
   ownedCopies,
@@ -295,12 +320,7 @@ function SavedMeter({
       {card.section === "playables" && <VersionOwned count={versionOwned} />}
       <p className="mb-1.5 text-sm font-semibold">{meter.label}</p>
       <PlaysetMeter {...meter} className="h-2!" />
-      {otherOwned.length > 0 && (
-        <p className="mt-1.5 text-sm text-gain">
-          Other versions you own:{" "}
-          {otherOwned.map((c) => `${c.copiesAcquired} × ${c.name || "Untitled card"}`).join(", ")}
-        </p>
-      )}
+      <OtherOwned cards={otherOwned} />
     </div>
   );
 }
@@ -321,44 +341,39 @@ function SavedControls({
   const isIncoming = card.status === "incoming";
   const isCompleted = card.status !== "active";
   const isWishlist = !isCompleted && card.section === "aa_wishlist";
+  // This entry's own setting, in the Add row like on Discover.
+  const excludeSwitch = isAltVersion(card) && (
+    <Switch
+      label="Exclude from playset"
+      checked={!!card.excludeFromPlayset}
+      onToggle={() => void actions.setExcluded([card], !card.excludeFromPlayset)}
+      stateText={card.excludeFromPlayset ? "On" : "Off"}
+    />
+  );
 
   return (
     <div className="space-y-4">
       {isCompleted ? (
         <>
-          <div className="space-y-2">
-            <ControlRow
-              label={isSelling ? "For sale" : isIncoming ? "On the way" : "You own"}
-              hint={[
-                // Without a number there's no playset to count towards.
-                card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
-                printing?.marketPrice != null && `Worth\u00a0${formatMoney(printing.marketPrice * card.copiesAcquired)}`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            >
-              <Stepper
-                label={isSelling ? "Copies to sell" : isIncoming ? "Copies on the way" : "Copies of this version"}
-                value={card.copiesAcquired}
-                min={0}
-                onStep={(v) => void actions.setCompletedCount(card, v)}
-              />
-            </ControlRow>
-            {isAltVersion(card) && (
-              <div className="-mx-2">
-                <Switch
-                  spread
-                  label="Exclude from playset"
-                  checked={!!card.excludeFromPlayset}
-                  onToggle={() => void actions.setExcluded([card], !card.excludeFromPlayset)}
-                  stateText={card.excludeFromPlayset ? "On" : "Off"}
-                />
-              </div>
-            )}
-          </div>
-          {printing && (
-            // Its own "Exclude from playset" is above.
-            <AddCopies version={printing} entries={completedOf(printing)} actions={actions} showExclude={false} />
+          <ControlRow
+            label={isSelling ? "For sale" : isIncoming ? "On the way" : "In Collection"}
+            hint={
+              printing?.marketPrice != null
+                ? `Worth\u00a0${formatMoney(printing.marketPrice * card.copiesAcquired)}`
+                : undefined
+            }
+          >
+            <Stepper
+              label={isSelling ? "Copies to sell" : isIncoming ? "Copies on the way" : "Copies of this version"}
+              value={card.copiesAcquired}
+              min={0}
+              onStep={(v) => void actions.setCompletedCount(card, v)}
+            />
+          </ControlRow>
+          {printing ? (
+            <AddCopies version={printing} entries={completedOf(printing)} actions={actions} toggle={excludeSwitch} />
+          ) : (
+            excludeSwitch && <div className="-ml-2 flex">{excludeSwitch}</div>
           )}
           <MoveCopies card={card} actions={actions} />
         </>
@@ -381,16 +396,10 @@ function SavedControls({
                 onAdd: (copies) => actions.setNeeded(card, remainingCopies(card) + copies),
               },
             ]}
+            toggle={card.section === "playables" && <ExcludeAltsSwitch />}
           />
+          {card.section === "playables" && <p className="-mt-2 text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>}
         </>
-      )}
-      {!isCompleted && card.section === "playables" && (
-        <div>
-          <div className="-ml-2 flex">
-            <ExcludeAltsSwitch />
-          </div>
-          <p className="text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>
-        </div>
       )}
       {card.notes && <p className="max-w-[65ch] whitespace-pre-line text-sm text-muted">{card.notes}</p>}
       {(card.soldPrice !== undefined || card.soldDate) && (
@@ -510,14 +519,14 @@ function AddCopies({
   version,
   entries,
   actions,
-  showExclude = true,
+  toggle,
 }: {
   version: CatalogCard;
   /** This version's entries in Collection. */
   entries: Card[];
   actions: CardActions;
-  /** Off where the card shows its own switch. */
-  showExclude?: boolean;
+  /** Replaces the "Exclude from playset" switch, for a saved card's own. */
+  toggle?: ReactNode;
 }) {
   const { excludeAlts } = useCollection();
   // Used for the first copies added; after that the Collection entry has its own setting.
@@ -536,8 +545,9 @@ function AddCopies({
         },
       ]}
       toggle={
-        showExclude &&
-        version.isAltArt && (
+        toggle !== undefined
+          ? toggle
+          : version.isAltArt && (
           <Switch
             label="Exclude from playset"
             checked={excluded}
