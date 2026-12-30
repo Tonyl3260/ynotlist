@@ -172,6 +172,15 @@
   .btn-quiet:hover:not(:disabled) {
     background: var(--color-hover);
   }
+  /* A filter that's on. */
+  .btn-picked {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+    color: var(--color-text);
+  }
+  .btn-picked:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-accent) 24%, var(--color-surface));
+  }
   .btn-bare {
     color: var(--color-muted);
   }

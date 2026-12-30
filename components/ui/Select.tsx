@@ -128,7 +128,7 @@ export function MultiSelect({
             setOpen(true);
           }
         }}
-        className={`field flex items-center gap-2 rounded-full! px-4! text-left transition-colors duration-(--duration-press) hover:bg-hover! ${className}`}
+        className={`field flex items-center gap-2 px-4! text-left transition-colors duration-(--duration-press) hover:bg-hover! ${className}`}
       >
         <span className="min-w-0 flex-1 truncate">{summary}</span>
         <Icon name="chevron" className="h-4 w-4 text-muted" />

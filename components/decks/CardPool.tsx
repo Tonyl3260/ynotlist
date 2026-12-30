@@ -11,11 +11,10 @@ import type { CatalogCard } from "@/lib/types";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { CardArt } from "../CardArt";
 import { ColorDot } from "../ColorDot";
-import { FilterChips, FilterPills, FiltersButton, FilterSection, type FilterChip } from "../ui/Filters";
+import { FilterChips, FilterPills, FiltersButton, FilterSection, FilterSwitch, type FilterChip } from "../ui/Filters";
 import { Icon } from "../ui/icons";
 import { SearchBox } from "../ui/SearchBox";
 import { Select } from "../ui/Select";
-import { Switch } from "../ui/Switch";
 
 // Leaders and DON!! cards are picked on their own.
 const RARITY_OPTIONS = catalogRarities
@@ -98,7 +97,7 @@ export function CardPool({
             placeholder="Name, number, set, type or text"
             label="Search by name, number, type or card text"
           />
-          <FiltersButton activeCount={chips.length} onClear={clearFilters}>
+          <FiltersButton activeCount={chips.length} resultCount={shown.length} onClear={clearFilters}>
             {/* With one color, every card shown already has it. */}
             {colors.length > 1 && (
               <FilterSection title="Color">
@@ -116,14 +115,7 @@ export function CardPool({
             <FilterSection title="Set">
               <Select label="Set" value={set} options={setOptions} onChange={setSet} />
             </FilterSection>
-            <div className="-mx-2">
-              <Switch
-                label="Only cards I own"
-                checked={ownedOnly}
-                onToggle={() => setOwnedOnly(!ownedOnly)}
-                stateText={ownedOnly ? "On" : "Off"}
-              />
-            </div>
+            <FilterSwitch label="Only cards I own" checked={ownedOnly} onToggle={() => setOwnedOnly(!ownedOnly)} />
           </FiltersButton>
         </div>
         <FilterChips chips={chips} onClear={clearFilters} />

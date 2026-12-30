@@ -4,15 +4,21 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Floating } from "./Floating";
 import { Icon } from "./icons";
 import { Modal } from "./Modal";
+import { Switch } from "./Switch";
 
 interface FiltersButtonProps {
   activeCount: number;
+  /** How many cards the filters leave, for the button that closes them. */
+  resultCount: number;
   onClear: () => void;
+  /** FilterSections and FilterSwitches. A line goes between them. */
   children: ReactNode;
 }
 
+const SECTIONS = "divide-y divide-line *:py-4";
+
 /** The "Filters" pill. Opens them in a dropdown under it, or a bottom sheet on phones. */
-export function FiltersButton({ activeCount, onClear, children }: FiltersButtonProps) {
+export function FiltersButton({ activeCount, resultCount, onClear, children }: FiltersButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<"dropdown" | "sheet" | null>(null);
@@ -49,7 +55,7 @@ export function FiltersButton({ activeCount, onClear, children }: FiltersButtonP
       </button>
       {open === "dropdown" && (
         // Filtering can shorten the page and scroll it, which shouldn't close this.
-        <Floating anchorRef={buttonRef} onClose={close} align="end" followsAnchor maxHeight={560} className="w-104">
+        <Floating anchorRef={buttonRef} onClose={close} align="end" followsAnchor maxHeight={760} className="flex w-104 flex-col overflow-hidden! p-0!">
           <div
             ref={panelRef}
             role="dialog"
@@ -60,38 +66,108 @@ export function FiltersButton({ activeCount, onClear, children }: FiltersButtonP
               e.preventDefault();
               backToButton();
             }}
-            className="outline-none"
+            className="flex min-h-0 flex-col outline-none"
           >
-            <div className="space-y-5 p-3">{children}</div>
-            <div className="sticky -bottom-1 -mx-1 -mb-1 border-t border-line bg-surface px-4 py-3">
-              <FiltersFooter activeCount={activeCount} onClear={clearAll} />
-            </div>
+            <header className="flex items-center justify-between border-b border-line py-2 pl-5 pr-3">
+              <h2 className="text-lg font-bold">Filters</h2>
+              <button type="button" onClick={backToButton} aria-label="Close" className="btn btn-bare btn-icon">
+                <Icon name="close" />
+              </button>
+            </header>
+            <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 ${SECTIONS}`}>{children}</div>
+            <footer className="border-t border-line px-5 py-3">
+              <FiltersFooter
+                activeCount={activeCount}
+                resultCount={resultCount}
+                onClear={clearAll}
+                onClose={backToButton}
+              />
+            </footer>
           </div>
         </Floating>
       )}
       {open === "sheet" && (
-        <Modal title="Filters" onClose={close} footer={<FiltersFooter activeCount={activeCount} onClear={onClear} />}>
-          <div className="space-y-6 pt-1">{children}</div>
+        <Modal
+          title="Filters"
+          onClose={close}
+          footer={(closeSheet) => (
+            <FiltersFooter
+              activeCount={activeCount}
+              resultCount={resultCount}
+              onClear={onClear}
+              onClose={closeSheet}
+            />
+          )}
+        >
+          <div className={`border-t border-line ${SECTIONS}`}>{children}</div>
         </Modal>
       )}
     </>
   );
 }
 
-function FiltersFooter({ activeCount, onClear }: Omit<FiltersButtonProps, "children">) {
+function FiltersFooter({
+  activeCount,
+  resultCount,
+  onClear,
+  onClose,
+}: Omit<FiltersButtonProps, "children"> & { onClose: () => void }) {
   return (
-    <button type="button" onClick={onClear} disabled={activeCount === 0} className="btn btn-bare">
-      Clear all
-    </button>
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        onClick={onClear}
+        disabled={activeCount === 0}
+        className="btn btn-bare -ml-2 px-2! underline underline-offset-4"
+      >
+        Clear all
+      </button>
+      <button type="button" onClick={onClose} className="btn btn-add min-h-11! flex-1 font-bold!">
+        Show {resultCount.toLocaleString("en-US")} {resultCount === 1 ? "card" : "cards"}
+      </button>
+    </div>
   );
 }
 
-export function FilterSection({ title, children }: { title: string; children: ReactNode }) {
+export function FilterSection({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  /** What's picked, at the end of the title's line: "2 selected". */
+  note?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section>
-      <h3 className="mb-2 text-sm font-semibold">{title}</h3>
+      <div className="mb-2.5 flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-bold">{title}</h3>
+        {note && <span className="text-xs text-link">{note}</span>}
+      </div>
       {children}
     </section>
+  );
+}
+
+/** An on/off row of its own in the Filters panel. */
+export function FilterSwitch({
+  label,
+  title,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  title?: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div>
+      <div className="-mx-2">
+        <Switch label={label} title={title} checked={checked} onToggle={onToggle} spread />
+      </div>
+    </div>
   );
 }
 
@@ -125,6 +201,8 @@ export function TogglePill({
   );
 }
 
+const PickedCheck = () => <Icon name="check" className="h-3.5 w-3.5 text-link" />;
+
 /** Pills to pick one from. Pressing the picked one turns it off. */
 export function FilterPills({
   label,
@@ -145,8 +223,9 @@ export function FilterPills({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(value === o.value ? "" : o.value)}
-          className={`btn ${value === o.value ? "btn-primary" : "btn-quiet"}`}
+          className={`btn ${value === o.value ? "btn-picked" : "btn-quiet"}`}
         >
+          {value === o.value && <PickedCheck />}
           {o.mark}
           {o.label}
         </button>
@@ -177,8 +256,9 @@ export function MultiFilterPills({
             type="button"
             aria-pressed={picked}
             onClick={() => onChange(picked ? value.filter((v) => v !== o.value) : [...value, o.value])}
-            className={`btn ${picked ? "btn-primary" : "btn-quiet"}`}
+            className={`btn ${picked ? "btn-picked" : "btn-quiet"}`}
           >
+            {picked && <PickedCheck />}
             {o.mark}
             {o.label}
           </button>

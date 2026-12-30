@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { HIDEABLE_BLOCKS, type HideableBlock } from "@/lib/blocks";
+import { HIDEABLE_BLOCKS } from "@/lib/blocks";
 import { catalogColors, catalogSets } from "@/lib/catalog";
 import { NO_FILTERS, type ListFilters } from "@/lib/collection-context";
 import { isDateAddedSort, type SortOption } from "@/lib/sort";
@@ -9,7 +9,7 @@ import { ColorDot } from "./ColorDot";
 import { FilterChips, FiltersButton, FilterSection, MultiFilterPills, type FilterChip } from "./ui/Filters";
 import { SearchBox } from "./ui/SearchBox";
 import { MultiSelect, Select } from "./ui/Select";
-import { Switch } from "./ui/Switch";
+import { PillTabs, type PillTab } from "./ui/PillTabs";
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "newest", label: "Newest set first" },
@@ -30,17 +30,26 @@ const CUSTOM_SORT_OPTION: { value: SortOption; label: string } = { value: "custo
 export const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
 const BLOCK_OPTIONS = HIDEABLE_BLOCKS.map((b) => ({ value: b, label: `Block ${b}` }));
 
+type Version = "all" | "alts" | "base";
+const VERSION_OPTIONS: PillTab<Version>[] = [
+  { value: "all", label: "All" },
+  { value: "alts", label: "Alt arts only", title: "Shows only alt arts (AA, SP, Manga, TR and more)" },
+  { value: "base", label: "Base only", title: "Leaves out alt arts (AA, SP, Manga, TR and more)" },
+];
+
+const selectedNote = (count: number) => count > 0 && `${count} selected`;
+
 interface FilterBarProps {
   filters: ListFilters;
   rarities: string[];
   /** The sets to choose from. Every set if left out. */
   sets?: string[];
   onChange: (filters: ListFilters) => void;
+  /** How many cards the filters leave. */
+  resultCount: number;
   sort: SortOption;
   onSortChange: (sort: SortOption) => void;
   searchId?: string;
-  /** Adds the switch that hides regular printings, leaving alt arts, promos and DON!! cards. */
-  hasHideBase?: boolean;
   /** Adds sorting by how much a card's price rose or fell over the last week. */
   hasPriceChangeSort?: boolean;
   /** Adds sorting by when a card was put on the list. */
@@ -49,7 +58,7 @@ interface FilterBarProps {
   hasCustomSort?: boolean;
   /** A pill beside the Filters button. On phones, the buttons then get a row of their own under the search. */
   pill?: ReactNode;
-  /** Extra controls at the end of the filters. */
+  /** Extra controls at the end of the filters: FilterSwitches or FilterSections. */
   extra?: ReactNode;
   /** The extra controls that are on. "Clear all" turns them off too. */
   extraChips?: FilterChip[];
@@ -61,10 +70,10 @@ export function FilterBar({
   rarities,
   sets = catalogSets,
   onChange,
+  resultCount,
   sort,
   onSortChange,
   searchId,
-  hasHideBase = false,
   hasPriceChangeSort = false,
   hasDateAddedSort = false,
   hasCustomSort = false,
@@ -84,6 +93,8 @@ export function FilterBar({
     onChange({ ...NO_FILTERS, search: filters.search, chaseOnly: filters.chaseOnly });
     extraChips.forEach((c) => c.onRemove());
   };
+  const version: Version = filters.hideBase ? "alts" : filters.hideAlts ? "base" : "all";
+  const shownBlocks = HIDEABLE_BLOCKS.filter((b) => !filters.hideBlocks.includes(b));
   const chips: FilterChip[] = [];
   for (const r of filters.rarity) {
     chips.push({ label: r, onRemove: () => set({ rarity: filters.rarity.filter((v) => v !== r) }) });
@@ -95,10 +106,10 @@ export function FilterBar({
     chips.push({ label: s, onRemove: () => set({ set: filters.set.filter((v) => v !== s) }) });
   }
   if (filters.hideAlts) {
-    chips.push({ label: "No alt arts", onRemove: () => set({ hideAlts: false }) });
+    chips.push({ label: "Base only", onRemove: () => set({ hideAlts: false }) });
   }
-  if (hasHideBase && filters.hideBase) {
-    chips.push({ label: "No base cards", onRemove: () => set({ hideBase: false }) });
+  if (filters.hideBase) {
+    chips.push({ label: "Alt arts only", onRemove: () => set({ hideBase: false }) });
   }
   for (const b of filters.hideBlocks) {
     chips.push({
@@ -128,8 +139,8 @@ export function FilterBar({
           align="end"
           icon="sort"
         />
-        <FiltersButton activeCount={chips.length} onClear={clear}>
-          <FilterSection title="Rarity">
+        <FiltersButton activeCount={chips.length} resultCount={resultCount} onClear={clear}>
+          <FilterSection title="Rarity" note={selectedNote(filters.rarity.length)}>
             <MultiFilterPills
               label="Rarity"
               value={filters.rarity}
@@ -137,7 +148,7 @@ export function FilterBar({
               onChange={(rarity) => set({ rarity })}
             />
           </FilterSection>
-          <FilterSection title="Color">
+          <FilterSection title="Color" note={selectedNote(filters.color.length)}>
             <MultiFilterPills
               label="Color"
               value={filters.color}
@@ -145,7 +156,16 @@ export function FilterBar({
               onChange={(color) => set({ color })}
             />
           </FilterSection>
-          <FilterSection title="Set">
+          <FilterSection title="Version">
+            <PillTabs
+              label="Version"
+              value={version}
+              options={VERSION_OPTIONS}
+              onChange={(v) => set({ hideBase: v === "alts", hideAlts: v === "base" })}
+              className="bg-raised [&_[data-picked]]:text-text"
+            />
+          </FilterSection>
+          <FilterSection title="Set" note={selectedNote(filters.set.length)}>
             <MultiSelect
               label="Set"
               allLabel="All sets"
@@ -157,41 +177,20 @@ export function FilterBar({
                   .map((s) => ({ value: s, label: s }))
               }
               onChange={(value) => set({ set: value })}
+              className="bg-raised!"
             />
           </FilterSection>
-          <FilterSection title="Hide blocks">
+          <FilterSection title="Blocks" note={`${shownBlocks.length} of ${HIDEABLE_BLOCKS.length} shown`}>
             <MultiFilterPills
-              label="Hide blocks"
-              value={filters.hideBlocks}
+              label="Blocks to show"
+              value={shownBlocks}
               options={BLOCK_OPTIONS}
-              onChange={(hideBlocks) => set({ hideBlocks: hideBlocks as HideableBlock[] })}
+              onChange={(shown) => set({ hideBlocks: HIDEABLE_BLOCKS.filter((b) => !shown.includes(b)) })}
             />
-            <p className="mt-2 text-xs text-muted">
-              Block 1 cards reprinted in PRB02 count as Block 4. Cards with a manga rare never rotate out, so they
-              always show.
+            <p className="mt-2.5 text-xs text-muted">
+              Cards with a manga rare always show. PRB02 reprints count as Block 4.
             </p>
           </FilterSection>
-          <div className="-mx-2">
-            <Switch
-              label="Hide alt arts"
-              title="Leaves out alt arts (AA, SP, Manga, TR and more)"
-              checked={!!filters.hideAlts}
-              // Hiding both would leave nothing, so turning one on turns the other off.
-              onToggle={() => set({ hideAlts: !filters.hideAlts, ...(filters.hideAlts ? {} : { hideBase: false }) })}
-              stateText={filters.hideAlts ? "On" : "Off"}
-            />
-          </div>
-          {hasHideBase && (
-            <div className="-mx-2">
-              <Switch
-                label="Hide base cards"
-                title="Shows only alt arts (AA, SP, Manga, TR and more), promos and DON!! cards"
-                checked={filters.hideBase}
-                onToggle={() => set({ hideBase: !filters.hideBase, ...(filters.hideBase ? {} : { hideAlts: false }) })}
-                stateText={filters.hideBase ? "On" : "Off"}
-              />
-            </div>
-          )}
           {extra}
         </FiltersButton>
         {pill}

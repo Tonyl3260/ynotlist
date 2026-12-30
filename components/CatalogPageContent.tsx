@@ -22,8 +22,7 @@ import { DiscoverTabs } from "./DiscoverTabs";
 import { FilterBar } from "./FilterBar";
 import { CardFan } from "./Logo";
 import { PageHeader } from "./PageHeader";
-import { TogglePill } from "./ui/Filters";
-import { Switch } from "./ui/Switch";
+import { FilterSwitch, TogglePill } from "./ui/Filters";
 
 // Sorting by set keeps this order within a set.
 const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeCompare(b.cardNumber));
@@ -63,6 +62,7 @@ export default function CatalogPageContent() {
         subTypes: [],
         hideBlocks: deferredFilters.hideBlocks,
         hideAlts: deferredFilters.hideAlts,
+        hideBase: deferredFilters.hideBase,
         chaseOnly,
         chaseWithSr,
       }),
@@ -93,6 +93,7 @@ export default function CatalogPageContent() {
           filters={filters}
           rarities={catalogRarities}
           onChange={setFilters}
+          resultCount={filtered.length}
           sort={sort}
           onSortChange={setSort}
           searchId={DISCOVER_SEARCH_ID}
@@ -105,15 +106,12 @@ export default function CatalogPageContent() {
             />
           }
           extra={
-            <div className="-mx-2">
-              <Switch
-                label="Chase cards + SR"
-                title="Shows only SECs, alt arts and promos, plus every SR"
-                checked={showsSr}
-                onToggle={() => setChase(true, !showsSr)}
-                stateText={showsSr ? "On" : "Off"}
-              />
-            </div>
+            <FilterSwitch
+              label="Chase cards + SR"
+              title="Shows only SECs, alt arts and promos, plus every SR"
+              checked={showsSr}
+              onToggle={() => setChase(true, !showsSr)}
+            />
           }
           extraChips={showsSr ? [{ label: "SRs added", onRemove: () => setChase(true, false) }] : []}
         />

@@ -76,7 +76,7 @@ export function LeakPairs({ card, prices, onOpen }: { card: LeakedCard; prices: 
           <TogglePill label="AA & SP" on={showAlts} onToggle={() => setShowAlts(!showAlts)} />
           <div className="ml-auto flex gap-2">
             <Select label="Sort by" value={sort} options={SORTS} onChange={(v) => setSort(v as PairSort)} align="end" icon="sort" />
-            <FiltersButton activeCount={chips.length} onClear={clear}>
+            <FiltersButton activeCount={chips.length} resultCount={shown.length} onClear={clear}>
               <FilterSection title="Color">
                 <MultiFilterPills label="Color" value={colors} options={COLOR_OPTIONS} onChange={setColors} />
               </FilterSection>

@@ -81,6 +81,8 @@ export interface CatalogFilters {
   hideBlocks?: HideableBlock[];
   /** Leaves out alt arts. */
   hideAlts?: boolean;
+  /** Shows only alt arts. */
+  hideBase?: boolean;
   query: string;
   /** Any of these rarities match. */
   rarity: string[];
@@ -121,6 +123,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
       if (block && filters.hideBlocks.includes(block)) return false;
     }
     if (filters.hideAlts && c.isAltArt) return false;
+    if (filters.hideBase && !c.isAltArt) return false;
     if (filters.chaseOnly && !isChaseCard(c) && !(filters.chaseWithSr && c.rarity === "SR")) return false;
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;
@@ -219,16 +222,11 @@ export function isAltVersion(card: SavedPrinting): boolean {
   return resolveCatalogCard(card)?.isAltArt ?? hasAltArtTag(card.name ?? "");
 }
 
-/**
- * Whether a card is anything but a regular printing: an alt art (AA, SP,
- * Manga, TR and the rest), a promo or a DON!! card. Plain reprints count as
- * regular.
- */
-export function isSpecialVersion(card: SavedPrinting): boolean {
-  if (isAltVersion(card)) return true;
-  const rarity = resolveCatalogCard(card)?.rarity;
-  if (rarity) return rarity === PROMO_RARITY || rarity === DON_RARITY;
-  return !!card.cardNumber && isPromoOrDonNumber(card.cardNumber);
+/** isChaseCard for a saved card. One with no catalog match goes by its name and number. */
+export function isChaseVersion(card: SavedPrinting): boolean {
+  const printing = resolveCatalogCard(card);
+  if (printing) return isChaseCard(printing) || printing.isAltArt;
+  return hasChaseArtTag(card.name ?? "") || !!card.cardNumber?.startsWith("P-");
 }
 
 /** hasBase is false when the number has no base printing — sync never adds those. */

@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState, type HTMLAttributes, type ReactNode } f
 import { saveCardOrder, updatePrintingsBatch, type PrintingUpdate } from "@/lib/cards";
 import {
   isAltVersion,
-  isSpecialVersion,
+  isChaseVersion,
   catalogCardId,
   catalogRarities,
   colorsOf,
@@ -154,9 +154,9 @@ export default function CollectionPage({
     const filtered = tabCards.filter((c) => {
       const match = resolveCatalogCard(c);
       if (!matches(match ?? { name: c.name }, c.name, c.cardNumber, match?.set, match?.subTypes)) return false;
-      if (filters.hideBase && !isSpecialVersion(c)) return false;
+      if (filters.hideBase && !isAltVersion(c)) return false;
       if (filters.hideAlts && isAltVersion(c)) return false;
-      if (filters.chaseOnly && match?.rarity !== "SEC" && !isAltVersion(c)) return false;
+      if (filters.chaseOnly && !isChaseVersion(c)) return false;
       if (filters.hideBlocks.length > 0) {
         const block = c.cardNumber ? rotationBlock(c.cardNumber) : null;
         if (block && filters.hideBlocks.includes(block)) return false;
@@ -513,13 +513,13 @@ export default function CollectionPage({
           rarities={catalogRarities}
           sets={missingSets}
           onChange={setFilters}
+          resultCount={visibleCards.length}
           sort={sort}
           onSortChange={changeSort}
-          hasHideBase
           pill={
             <TogglePill
               label="Chase cards"
-              title="Shows only SECs and alt arts (AA, SP, Manga, TR and more)"
+              title="Shows only SECs, promos and alt arts (AA, SP, Manga, TR and more)"
               on={!!filters.chaseOnly}
               onToggle={() => setFilters({ ...filters, chaseOnly: !filters.chaseOnly })}
             />
@@ -529,8 +529,10 @@ export default function CollectionPage({
           hasCustomSort={tab === "aa_wishlist"}
           extra={
             tab === "playables" && (
-              <div className="-mx-2">
-                <ExcludeAltsSwitch />
+              <div>
+                <div className="-mx-2">
+                  <ExcludeAltsSwitch />
+                </div>
               </div>
             )
           }

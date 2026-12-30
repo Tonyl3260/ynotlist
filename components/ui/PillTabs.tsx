@@ -49,7 +49,8 @@ export function PillTabs<T extends string>({
     place(highlight.style.width !== "");
     let isFirst = true;
     const observer = new ResizeObserver(() => {
-      if (!isFirst) place(false);
+      // In a dialog, the first measure can come before it opens, when everything is 0 wide.
+      if (!isFirst || highlight.offsetWidth === 0) place(false);
       isFirst = false;
     });
     observer.observe(list);
