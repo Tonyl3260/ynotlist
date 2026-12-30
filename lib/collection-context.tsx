@@ -53,6 +53,8 @@ export interface ListFilters {
   hideBase: boolean;
   /** Leaves out alt arts (AA, SP, Manga, TR and more). Saved filters from before it existed don't have it. */
   hideAlts?: boolean;
+  /** Collection and Buylist: only SECs and alt arts (AA, SP, Manga, TR and more). */
+  chaseOnly?: boolean;
   /** Leaves out the cards of these blocks. */
   hideBlocks: HideableBlock[];
 }

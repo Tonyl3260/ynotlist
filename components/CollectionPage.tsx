@@ -31,6 +31,7 @@ import { CardTile } from "./CardTile";
 import { BaseMergeModal } from "./BaseMergeModal";
 import { ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
 import { FilterBar } from "./FilterBar";
+import { TogglePill } from "./ui/Filters";
 import { CardFan } from "./Logo";
 import { PageHeader, type Stat } from "./PageHeader";
 import { PrintingReviewModal } from "./PrintingReviewModal";
@@ -155,6 +156,7 @@ export default function CollectionPage({
       if (!matches(match ?? { name: c.name }, c.name, c.cardNumber, match?.set, match?.subTypes)) return false;
       if (filters.hideBase && !isSpecialVersion(c)) return false;
       if (filters.hideAlts && isAltVersion(c)) return false;
+      if (filters.chaseOnly && match?.rarity !== "SEC" && !isAltVersion(c)) return false;
       if (filters.hideBlocks.length > 0) {
         const block = c.cardNumber ? rotationBlock(c.cardNumber) : null;
         if (block && filters.hideBlocks.includes(block)) return false;
@@ -192,6 +194,7 @@ export default function CollectionPage({
     filters.set.length > 0 ||
     filters.hideBase ||
     !!filters.hideAlts ||
+    !!filters.chaseOnly ||
     filters.hideBlocks.length > 0;
   const canDrag = tab === "aa_wishlist" && !hasActiveFilter && shown.length > 1;
   const drag = useDragOrder(shown, canDrag, (ids) => {
@@ -512,7 +515,15 @@ export default function CollectionPage({
           onChange={setFilters}
           sort={sort}
           onSortChange={changeSort}
-          hasHideBase={isOwnedTab(tab)}
+          hasHideBase
+          pill={
+            <TogglePill
+              label="Chase cards"
+              title="Shows only SECs and alt arts (AA, SP, Manga, TR and more)"
+              on={!!filters.chaseOnly}
+              onToggle={() => setFilters({ ...filters, chaseOnly: !filters.chaseOnly })}
+            />
+          }
           hasPriceChangeSort
           hasDateAddedSort={!isOwnedTab(tab)}
           hasCustomSort={tab === "aa_wishlist"}

@@ -80,7 +80,8 @@ export function FilterBar({
   ];
   const set = (patch: Partial<ListFilters>) => onChange({ ...filters, ...patch });
   const clear = () => {
-    onChange({ ...NO_FILTERS, search: filters.search });
+    // The Chase cards pill is beside Filters, not in it, so it stays.
+    onChange({ ...NO_FILTERS, search: filters.search, chaseOnly: filters.chaseOnly });
     extraChips.forEach((c) => c.onRemove());
   };
   const chips: FilterChip[] = [];
