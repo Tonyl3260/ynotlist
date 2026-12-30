@@ -21,6 +21,7 @@ function describePrinting(c: CatalogCard): string {
 function whereSaved(card: Card): string {
   if (card.status === "completed") return "Collection";
   if (card.status === "selling") return "Sell";
+  if (card.status === "incoming") return "Incoming";
   return SECTIONS.find((s) => s.id === card.section)?.label ?? "Rebuy on Dip";
 }
 

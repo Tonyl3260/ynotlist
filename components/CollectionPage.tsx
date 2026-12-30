@@ -39,16 +39,20 @@ import { useDragOrder } from "./use-drag-order";
 import { WishlistSearch } from "./WishlistSearch";
 import { Icon } from "./ui/icons";
 
-type Tab = "aa_wishlist" | "playables" | "completed" | "selling";
+type Tab = "aa_wishlist" | "playables" | "completed" | "selling" | "incoming";
 
-/** Collection and Sell hold copies you have. The others hold copies you want. */
-const isOwnedTab = (tab: Tab): tab is "completed" | "selling" => tab === "completed" || tab === "selling";
+/** Collection, Sell and Incoming hold copies you have or have bought. The others hold copies you want. */
+const isOwnedTab = (tab: Tab): tab is "completed" | "selling" | "incoming" =>
+  tab === "completed" || tab === "selling" || tab === "incoming";
+
+const OWNED_COUNT_LABELS = { completed: "owned", selling: "to sell", incoming: "on the way" } as const;
 
 const TITLES: Record<Tab, { title: string }> = {
   aa_wishlist: { title: "Buylist" },
   playables: { title: "Buylist" },
   completed: { title: "Collection" },
   selling: { title: "Collection" },
+  incoming: { title: "Collection" },
 };
 
 /** Copies and money for a page: the cost to finish it, or what it's worth once owned. */
@@ -67,7 +71,7 @@ function statsFor(tab: Tab, tabCards: Card[]): Stat[] {
   const noun = copies === 1 ? "copy" : "copies";
   const suffix = unpriced > 0 ? `, ${unpriced} unpriced` : "";
   return [
-    { value: copies.toLocaleString("en-US"), label: `${noun} ${tab === "selling" ? "to sell" : isCompleted ? "owned" : "needed"}` },
+    { value: copies.toLocaleString("en-US"), label: `${noun} ${isOwnedTab(tab) ? OWNED_COUNT_LABELS[tab] : "needed"}` },
     {
       value: formatMoney(total),
       label: `${isCompleted ? "total value" : "to finish"}${suffix}`,
@@ -385,6 +389,21 @@ export default function CollectionPage({
       >
         Keep the cards you want to sell here, apart from the ones you&apos;re keeping. Open any card in your Collection
         and choose &ldquo;Move to Sell&rdquo;.
+      </EmptyState>
+    );
+  } else if (tab === "incoming") {
+    content = (
+      <EmptyState
+        title="Nothing on the way"
+        action={
+          <Link href="/" className="btn btn-add">
+            <Icon name="catalog" className="h-4 w-4" />
+            Go to Discover
+          </Link>
+        }
+      >
+        Keep cards you&apos;ve bought here until they&apos;re delivered. Open any card in Discover and choose &ldquo;Add
+        to Incoming&rdquo;, then &ldquo;Move to Collection&rdquo; once it arrives.
       </EmptyState>
     );
   } else {

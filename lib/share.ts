@@ -39,7 +39,7 @@ export const shareUrl = (shareId: string) => `${window.location.origin}/share?id
 
 function listOf(card: Card): ShareList | null {
   if (card.status === "completed") return "completed";
-  if (card.status === "selling") return null;
+  if (card.status === "selling" || card.status === "incoming") return null;
   if (card.section === "aa_wishlist") return "wishlist";
   return card.section === "playables" ? "missing" : null;
 }

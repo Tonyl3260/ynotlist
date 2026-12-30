@@ -4,8 +4,10 @@ import type { Timestamp } from "firebase/firestore";
 // stored cards still type-check — it's no longer selectable anywhere in
 // the UI. See CollectionPage's legacy-section notice.
 export type Section = "aa_wishlist" | "playables" | "rebuy_dip";
-/** On a list, in Collection, or taken out of Collection to sell. */
-export type CardStatus = "active" | "completed" | "selling";
+/** On a list, in Collection, taken out of Collection to sell, or bought and on its way. */
+export type CardStatus = "active" | "completed" | "selling" | "incoming";
+/** The statuses of copies you have or have bought. */
+export type OwnedStatus = Exclude<CardStatus, "active">;
 
 // Labels are UI-only; stored section values are unchanged ("aa_wishlist"
 // still means Wishlist, "playables" still means Playset).

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   addCard,
   addVersionToCompleted,
-  addVersionToSell,
+  addVersionTo,
   chooseVersion,
   deleteCard,
   restoreCard,
@@ -37,7 +37,7 @@ import { isPromoOrDonNumber, type HideableBlock } from "./blocks";
 import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
-import { remainingCopies, type Card, type CatalogCard, type Lot } from "./types";
+import { remainingCopies, type Card, type CatalogCard, type Lot, type OwnedStatus } from "./types";
 import { useCards } from "./use-cards";
 
 export interface ListFilters {
@@ -57,7 +57,10 @@ export interface ListFilters {
 export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], hideBase: false, hideBlocks: [] };
 
 /** Each page has its own search and filters. */
-export type FilterPage = "aa_wishlist" | "playables" | "completed" | "selling" | "catalog";
+/** What each owned status is called on the page. */
+export const OWNED_PLACES: Record<OwnedStatus, string> = { completed: "Collection", selling: "Sell", incoming: "Incoming" };
+
+export type FilterPage = "aa_wishlist" | "playables" | "completed" | "selling" | "incoming" | "catalog";
 
 export interface CardActions {
   /** Marks copies as owned (moves them to Collection). */
@@ -76,15 +79,15 @@ export interface CardActions {
     lot?: Lot,
     from?: { id: string; left: NewHolding | null }
   ) => Promise<void>;
-  /** Adds copies of any version to Sell, with Undo on the toast. `excludeIfNew` matters if they move to Collection. */
-  addToSell: (version: CatalogCard, copies: number, excludeIfNew: boolean) => Promise<void>;
+  /** Adds copies of any version to Sell or Incoming, with Undo on the toast. `excludeIfNew` matters if they move to Collection. */
+  addToOwned: (to: "selling" | "incoming", version: CatalogCard, copies: number, excludeIfNew: boolean) => Promise<void>;
   /** Saves a Collection card's copies with their Portfolio details. `moveTo` puts copies in another portfolio. */
   saveOwned: (card: Card, copies: number, lots: Lot[], moveTo?: NewHolding) => Promise<void>;
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
   setNeeded: (card: Card, needed: number) => Promise<void>;
   setCompletedCount: (card: Card, count: number) => Promise<void>;
-  /** Moves copies between Collection and Sell, with Undo on the toast. */
-  moveOwned: (card: Card, copies: number, to: "completed" | "selling") => Promise<void>;
+  /** Moves copies between Collection, Sell and Incoming, with Undo on the toast. */
+  moveOwned: (card: Card, copies: number, to: OwnedStatus) => Promise<void>;
   /** Whether a Collection alt's copies count toward the playset. Takes every entry of that version. */
   setExcluded: (entries: Card[], excluded: boolean) => Promise<void>;
   /** Tracks another version in Playset. */
@@ -394,21 +397,20 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
           await reconcileMissing(card, sumOwned(others) + copies);
         }
       },
-      async addToSell(version, copies, excludeIfNew) {
-        const existing = latest.current.cards.filter(
-          (c) => c.status === "selling" && resolveCatalogCard(c) === version
-        );
-        const { saved, undo } = addVersionToSell(uid, version, copies, existing, excludeIfNew);
+      async addToOwned(to, version, copies, excludeIfNew) {
+        const existing = latest.current.cards.filter((c) => c.status === to && resolveCatalogCard(c) === version);
+        const { saved, undo } = addVersionTo(uid, to, version, copies, existing, excludeIfNew);
+        const place = OWNED_PLACES[to];
         const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
         // Before it's saved, which doesn't finish while offline.
         showToast({
-          message: `Added ${copies} ${copies === 1 ? "copy" : "copies"} of ${version.name} to Sell.`,
+          message: `Added ${copies} ${copies === 1 ? "copy" : "copies"} of ${version.name} to ${place}.`,
           action: {
             label: "Undo",
-            onAction: () => void undo().catch(failed(`${version.name} couldn't be taken out of Sell.`)),
+            onAction: () => void undo().catch(failed(`${version.name} couldn't be taken out of ${place}.`)),
           },
         });
-        await saved.catch(failed(`${version.name} wasn't added to Sell.`));
+        await saved.catch(failed(`${version.name} wasn't added to ${place}.`));
       },
       async moveOwned(card, amount, to) {
         const copies = Math.min(amount, card.copiesAcquired);
@@ -418,13 +420,15 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         // An entry that's already in Collection keeps its own setting.
         const counts = !((to === "completed" && existing) || card).excludeFromPlayset;
         const before = sumOwned(countedOf(card));
-        const after = before + (counts ? (to === "completed" ? copies : -copies) : 0);
+        // Only copies in Collection fill a playset.
+        const change = (to === "completed" ? copies : 0) - (card.status === "completed" ? copies : 0);
+        const after = before + (counts ? change : 0);
         // Changes a need that's already on Playset, but selling a card never puts it there.
         const syncPlayset = (owned: number) => (counts ? reconcileMissing(card, owned, false) : Promise.resolve());
 
         const { saved, undo } = moveOwned(uid, card, copies, to, existing);
         const name = card.name || "Untitled card";
-        const place = to === "completed" ? "Collection" : "Sell";
+        const place = OWNED_PLACES[to];
         const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
         // Before it's saved, which doesn't finish while offline.
         showToast({

@@ -5,14 +5,15 @@ import CollectionPage from "./CollectionPage";
 import PortfolioPage from "./PortfolioPage";
 import { PillTabs, type PillTab } from "./ui/PillTabs";
 
-type View = "cards" | "performance" | "sell";
+type View = "cards" | "performance" | "sell" | "incoming";
 const VIEWS: PillTab<View>[] = [
   { value: "cards", label: "Cards" },
   { value: "sell", label: "Sell" },
+  { value: "incoming", label: "Incoming" },
   { value: "performance", label: "Performance" },
 ];
 
-/** Collection: the cards you own, what you're selling, and what they and your other portfolios are worth. */
+/** Collection: the cards you own, what you're selling, what's on the way, and what they and your other portfolios are worth. */
 export default function OwnedPage({ initialView }: { initialView: View }) {
   const [view, setView] = useState(initialView);
   const panelId = useId();
@@ -42,5 +43,6 @@ export default function OwnedPage({ initialView }: { initialView: View }) {
   const panel = { id: panelId, role: "tabpanel", "aria-labelledby": `${panelId}-${view}` };
   if (view === "cards") return <CollectionPage key="cards" tab="completed" tabs={tabs} panel={panel} />;
   if (view === "performance") return <PortfolioPage tabs={tabs} panel={panel} />;
+  if (view === "incoming") return <CollectionPage key="incoming" tab="incoming" tabs={tabs} panel={panel} />;
   return <CollectionPage key="selling" tab="selling" tabs={tabs} panel={panel} onShowCards={() => setView("cards")} />;
 }

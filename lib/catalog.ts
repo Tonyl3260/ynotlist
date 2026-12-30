@@ -389,8 +389,8 @@ export function computeOwnedByCardNumber(
 ): Map<string, number> {
   const owned = new Map<string, number>();
   for (const c of userCards) {
-    // Copies in Sell are on their way out, so they don't fill a playset.
-    if (!c.cardNumber || c.excludeFromPlayset || c.status === "selling") continue;
+    // Copies in Sell are on their way out, and Incoming ones aren't here yet, so they don't fill a playset.
+    if (!c.cardNumber || c.excludeFromPlayset || c.status === "selling" || c.status === "incoming") continue;
     owned.set(c.cardNumber, (owned.get(c.cardNumber) ?? 0) + c.copiesAcquired);
   }
   return owned;

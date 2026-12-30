@@ -54,7 +54,14 @@ export const CardTile = memo(function CardTile({
   const printing = resolveCatalogCard(card);
   const price = printing?.marketPrice ?? null;
   const name = card.name || "Untitled card";
-  const countName = card.status === "selling" ? "copies to sell" : isCompleted ? "copies of this version" : "copies needed";
+  const countName =
+    card.status === "selling"
+      ? "copies to sell"
+      : card.status === "incoming"
+        ? "copies on the way"
+        : isCompleted
+          ? "copies of this version"
+          : "copies needed";
 
   async function addCopies() {
     if (pending) return;

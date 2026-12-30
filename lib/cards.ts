@@ -18,7 +18,15 @@ import { db } from "./firebase";
 import type { BaseMerge } from "./catalog";
 import { lotsOf, lotsWithin, splitLots } from "./lots";
 import { holdingData, holdingDoc, newHoldingDoc, type NewHolding } from "./portfolio-store";
-import { remainingCopies, type Card, type CatalogCard, type Lot, type NewCardInput, type Section } from "./types";
+import {
+  remainingCopies,
+  type Card,
+  type CatalogCard,
+  type Lot,
+  type NewCardInput,
+  type OwnedStatus,
+  type Section,
+} from "./types";
 
 function cardsCollection(uid: string) {
   return collection(db, "users", uid, "cards");
@@ -289,7 +297,7 @@ export async function restoreCard(uid: string, card: Card): Promise<void> {
 }
 
 /**
- * Moves copies between Collection and Sell in one write, with their Portfolio
+ * Moves copies between Collection, Sell and Incoming in one write, with their Portfolio
  * details. `existing` is the same version where they're going, if it's there.
  * `undo` puts both back exactly as they were.
  */
@@ -297,7 +305,7 @@ export function moveOwned(
   uid: string,
   card: Card,
   copies: number,
-  to: "completed" | "selling",
+  to: OwnedStatus,
   existing: Card | undefined
 ): { saved: Promise<void>; undo: () => Promise<void> } {
   const left = card.copiesAcquired - copies;
@@ -489,11 +497,12 @@ function ownedVersion({ name, cardNumber, imageUrl, printingKey, productId }: Ca
 }
 
 /**
- * Adds copies of a catalog version straight to Sell. `existing` is that
- * version's entries there. `undo` puts Sell back as it was.
+ * Adds copies of a catalog version straight to Sell or Incoming. `existing` is
+ * that version's entries there. `undo` puts that page back as it was.
  */
-export function addVersionToSell(
+export function addVersionTo(
   uid: string,
+  to: "selling" | "incoming",
   version: CatalogCard,
   amount: number,
   existing: Card[],
@@ -502,7 +511,7 @@ export function addVersionToSell(
   const batch = writeBatch(db);
   const added = existing.length === 0 ? doc(cardsCollection(uid)) : null;
   if (added) {
-    batch.set(added, { ...completedCopyOf(ownedVersion(version), amount, excludeFromPlayset), status: "selling" });
+    batch.set(added, { ...completedCopyOf(ownedVersion(version), amount, excludeFromPlayset), status: to });
   } else addToExisting(batch, uid, existing, amount);
 
   return {

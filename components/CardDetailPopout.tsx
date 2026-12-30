@@ -323,6 +323,9 @@ function SavedControls({
   const [amount, setAmount] = useState(1);
   const [pending, setPending] = useState(false);
   const isSelling = card.status === "selling";
+  const isIncoming = card.status === "incoming";
+  // Copies in Collection proper, which count toward a playset.
+  const isKept = card.status === "completed";
   const isCompleted = card.status !== "active";
   const isWishlist = !isCompleted && card.section === "aa_wishlist";
 
@@ -343,23 +346,23 @@ function SavedControls({
         <>
           <div className="space-y-2">
             <ControlRow
-              label={isSelling ? "For sale" : "You own"}
+              label={isSelling ? "For sale" : isIncoming ? "On the way" : "You own"}
               hint={[
                 // Without a number there's no playset to count towards.
-                !isSelling && card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
+                isKept && card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
                 printing?.marketPrice != null && `Worth\u00a0${formatMoney(printing.marketPrice * card.copiesAcquired)}`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
             >
               <Stepper
-                label={isSelling ? "Copies to sell" : "Copies of this version"}
+                label={isSelling ? "Copies to sell" : isIncoming ? "Copies on the way" : "Copies of this version"}
                 value={card.copiesAcquired}
                 min={0}
                 onStep={(v) => void actions.setCompletedCount(card, v)}
               />
             </ControlRow>
-            {!isSelling && isAltVersion(card) && (
+            {isKept && isAltVersion(card) && (
               <div className="-mx-2">
                 <Switch
                   spread
@@ -372,7 +375,7 @@ function SavedControls({
             )}
           </div>
           <MoveCopies card={card} actions={actions} />
-          {!isSelling && printing && (
+          {isKept && printing && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
               <p className="text-sm font-semibold">Want more?</p>
               <div className="flex flex-wrap gap-2 max-sm:w-full">
@@ -506,7 +509,7 @@ function AddCopies({
           <button
             type="button"
             onClick={() => {
-              void actions.addToSell(version, copies, excludeIfNew);
+              void actions.addToOwned("selling", version, copies, excludeIfNew);
               setCopies(1);
             }}
             className="btn btn-quiet"
@@ -514,6 +517,17 @@ function AddCopies({
             Add {copies} to Sell
           </button>
         )}
+        {/* Bought, but not here yet. */}
+        <button
+          type="button"
+          onClick={() => {
+            void actions.addToOwned("incoming", version, copies, excludeIfNew);
+            setCopies(1);
+          }}
+          className="btn btn-quiet"
+        >
+          Add {copies} to Incoming
+        </button>
       </div>
       {version.isAltArt && (
         <div className="-ml-2 flex">
