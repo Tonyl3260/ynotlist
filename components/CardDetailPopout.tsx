@@ -324,8 +324,6 @@ function SavedControls({
   const [pending, setPending] = useState(false);
   const isSelling = card.status === "selling";
   const isIncoming = card.status === "incoming";
-  // Copies in Collection proper, which count toward a playset.
-  const isKept = card.status === "completed";
   const isCompleted = card.status !== "active";
   const isWishlist = !isCompleted && card.section === "aa_wishlist";
 
@@ -349,7 +347,7 @@ function SavedControls({
               label={isSelling ? "For sale" : isIncoming ? "On the way" : "You own"}
               hint={[
                 // Without a number there's no playset to count towards.
-                isKept && card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
+                card.cardNumber && playsetLabel(playsetOwned, targetCopies(card.cardNumber)),
                 printing?.marketPrice != null && `Worth\u00a0${formatMoney(printing.marketPrice * card.copiesAcquired)}`,
               ]
                 .filter(Boolean)
@@ -362,7 +360,8 @@ function SavedControls({
                 onStep={(v) => void actions.setCompletedCount(card, v)}
               />
             </ControlRow>
-            {isKept && isAltVersion(card) && (
+            {/* Only Collection copies fill a playset. */}
+            {card.status === "completed" && isAltVersion(card) && (
               <div className="-mx-2">
                 <Switch
                   spread
@@ -375,7 +374,7 @@ function SavedControls({
             )}
           </div>
           <MoveCopies card={card} actions={actions} />
-          {isKept && printing && (
+          {printing && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
               <p className="text-sm font-semibold">Want more?</p>
               <div className="flex flex-wrap gap-2 max-sm:w-full">
