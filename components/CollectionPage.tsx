@@ -328,6 +328,7 @@ export default function CollectionPage({
                 <CardTile
                   card={card}
                   ownedCopies={ownedCopies(card)}
+                  versionOwned={versionOwned(card)}
                   change={changeOf(resolveCatalogCard(card)?.productId)}
                   actions={actions}
                   onOpen={handleOpen}
@@ -339,6 +340,7 @@ export default function CollectionPage({
                 key={card.id}
                 card={card}
                 ownedCopies={ownedCopies(card)}
+                versionOwned={versionOwned(card)}
                 change={changeOf(resolveCatalogCard(card)?.productId)}
                 actions={actions}
                 onOpen={handleOpen}

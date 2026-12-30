@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { resolveCatalogCard } from "@/lib/catalog";
+import { resolveCatalogCard, targetCopies } from "@/lib/catalog";
 import { getEbayLink } from "@/lib/ebay";
 import type { CardActions } from "@/lib/collection-context";
 import { getTcgplayerLink } from "@/lib/tcgplayer";
@@ -18,6 +18,8 @@ interface CardTileProps {
   card: Card;
   /** Copies owned: of this version, or on Playset of any version that counts. */
   ownedCopies: number;
+  /** Copies of exactly this version in Collection, Incoming and Sell. */
+  versionOwned: number;
   change: PriceChange | null;
   actions: CardActions;
   onOpen: (card: Card) => void;
@@ -42,6 +44,7 @@ const ROUND = "press flex h-7 w-7 items-center justify-center rounded-full borde
 export const CardTile = memo(function CardTile({
   card,
   ownedCopies,
+  versionOwned,
   change,
   actions,
   onOpen,
@@ -128,8 +131,16 @@ export const CardTile = memo(function CardTile({
         </div>
       </div>
 
-      {/* The Wishlist is about what's still wanted, so it only shows the count on the art. */}
-      {!isCompleted && card.section === "playables" && <TileMeter {...meterFor(card, ownedCopies)} />}
+      {/* Playset counts every version; everywhere else it's this version out of a playset, like Discover. */}
+      <TileMeter
+        {...(!isCompleted && card.section === "playables"
+          ? meterFor(card, ownedCopies)
+          : {
+              owned: versionOwned,
+              total: targetCopies(card.cardNumber),
+              label: versionLabel(versionOwned, targetCopies(card.cardNumber)),
+            })}
+      />
       <TileInfo name={name} number={card.cardNumber} printing={printing} onOpen={() => onOpen(card)} />
       {card.notes && <p className="truncate text-xs leading-4 text-muted">{card.notes}</p>}
       <TilePrice price={price} change={change} link={getTcgplayerLink(printing, card)} ebay={getEbayLink(printing ?? card)} name={name}>
