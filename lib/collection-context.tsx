@@ -38,7 +38,7 @@ import { isPromoOrDonNumber, type HideableBlock } from "./blocks";
 import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
-import { remainingCopies, type Card, type CatalogCard, type Lot, type OwnedStatus } from "./types";
+import { countsTowardPlayset, remainingCopies, type Card, type CatalogCard, type Lot, type OwnedStatus } from "./types";
 import { useCards } from "./use-cards";
 
 export interface ListFilters {
@@ -59,7 +59,7 @@ export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color:
 
 /** Each page has its own search and filters. */
 /** What each owned status is called on the page. */
-export const OWNED_PLACES: Record<OwnedStatus, string> = { completed: "Collection", selling: "Sell", incoming: "Incoming" };
+export const OWNED_PLACES: Record<OwnedStatus, string> = { completed: "Collection", incoming: "Incoming", selling: "Sell" };
 
 export type FilterPage = "aa_wishlist" | "playables" | "completed" | "selling" | "incoming" | "catalog";
 
@@ -204,11 +204,11 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       );
     const isOnWishlist = (version: CatalogCard) => wishlistEntries(version).length > 0;
 
-    /** Collection cards that count toward this number's playset, same version first. */
+    /** Collection and Incoming cards that count toward this number's playset, same version first. */
     const countedOf = (card: Card) =>
       card.cardNumber
         ? latest.current.cards
-            .filter((c) => c.status === "completed" && c.cardNumber === card.cardNumber && !c.excludeFromPlayset)
+            .filter((c) => countsTowardPlayset(c.status) && c.cardNumber === card.cardNumber && !c.excludeFromPlayset)
             .sort((a, b) => Number(isSameVersion(b, card)) - Number(isSameVersion(a, card)))
         : [];
     const sumOwned = (list: Card[]) => list.reduce((sum, c) => sum + c.copiesAcquired, 0);
@@ -391,7 +391,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         if (count === card.copiesAcquired) return;
         const others = countedOf(card).filter((c) => c.id !== card.id);
         await setCompletedCount(uid, card, count);
-        if (card.status === "completed" && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others) + count);
+        if (countsTowardPlayset(card.status) && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others) + count);
       },
       async saveOwned(card, copies, lots, moveTo) {
         const others = countedOf(card).filter((c) => c.id !== card.id);
@@ -424,25 +424,35 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
           : [];
         const exclude = card.section !== "playables" && latest.current.excludeAlts && isAltVersion(card);
         const { saved, undo } = moveWantedToIncoming(uid, card, copies, existing, exclude);
+        // A Playset card lowers its own need; a Wishlist card's copies fill the Playset entry.
+        const counted = card.section !== "playables" && !(existing[0] ?? { excludeFromPlayset: exclude }).excludeFromPlayset;
+        const before = sumOwned(countedOf(card));
+        const syncPlayset = (owned: number) => (counted ? reconcileMissing(card, owned, false) : Promise.resolve());
         const name = card.name || "Untitled card";
         const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
         // Before it's saved, which doesn't finish while offline.
         showToast({
           message: `Moved ${copies} ${copies === 1 ? "copy" : "copies"} of ${name} to Incoming.`,
-          action: { label: "Undo", onAction: () => void undo().catch(failed(`${name} couldn't be moved back.`)) },
+          action: {
+            label: "Undo",
+            onAction: () =>
+              void undo()
+                .then(() => syncPlayset(before))
+                .catch(failed(`${name} couldn't be moved back.`)),
+          },
         });
-        await saved.catch(failed(`${name} wasn't moved.`));
+        await saved.then(() => syncPlayset(before + copies)).catch(failed(`${name} wasn't moved.`));
       },
       async moveOwned(card, amount, to) {
         const copies = Math.min(amount, card.copiesAcquired);
         const existing = latest.current.cards.find(
           (c) => c.status === to && c.cardNumber === card.cardNumber && isSameVersion(c, card)
         );
-        // An entry that's already in Collection keeps its own setting.
-        const counts = !((to === "completed" && existing) || card).excludeFromPlayset;
+        // An entry that's already where they're going keeps its own setting.
+        const counts = !(existing || card).excludeFromPlayset;
         const before = sumOwned(countedOf(card));
-        // Only copies in Collection fill a playset.
-        const change = (to === "completed" ? copies : 0) - (card.status === "completed" ? copies : 0);
+        // Copies in Collection and Incoming fill a playset; Sell's don't.
+        const change = (countsTowardPlayset(to) ? copies : 0) - (countsTowardPlayset(card.status) ? copies : 0);
         const after = before + (counts ? change : 0);
         // Changes a need that's already on Playset, but selling a card never puts it there.
         const syncPlayset = (owned: number) => (counts ? reconcileMissing(card, owned, false) : Promise.resolve());
@@ -468,12 +478,12 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         const others = countedOf(card).filter((c) => c.id !== card.id);
         await deleteCard(uid, card.id);
         // Those copies aren't owned anymore, so Playset needs them again.
-        if (card.status === "completed" && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others));
+        if (countsTowardPlayset(card.status) && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others));
       },
       async restore(card) {
         const others = countedOf(card).filter((c) => c.id !== card.id);
         await restoreCard(uid, card);
-        if (card.status === "completed" && !card.excludeFromPlayset) {
+        if (countsTowardPlayset(card.status) && !card.excludeFromPlayset) {
           await reconcileMissing(card, sumOwned(others) + card.copiesAcquired);
         }
       },

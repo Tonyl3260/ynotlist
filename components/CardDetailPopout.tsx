@@ -18,7 +18,7 @@ import { PlaysetMeter, playsetLabel, versionLabel } from "./PlaysetMeter";
 import { PriceHistory } from "./PriceHistory";
 import { PriceLink } from "./PriceLink";
 import { Stepper } from "./Stepper";
-import { Icon } from "./ui/icons";
+import { Icon, type IconName } from "./ui/icons";
 import { Modal } from "./ui/Modal";
 import { Switch } from "./ui/Switch";
 
@@ -313,30 +313,18 @@ function SavedControls({
   card,
   playsetOwned,
   printing,
+  completedOf,
   actions,
   onEdit,
   onDelete,
-}: Pick<SavedCardControls, "card" | "playsetOwned" | "actions" | "onEdit" | "onDelete"> & {
+}: Pick<SavedCardControls, "card" | "playsetOwned" | "completedOf" | "actions" | "onEdit" | "onDelete"> & {
   /** Null for a card with no match in the catalog, which can't be added to the Wishlist from here. */
   printing: CatalogCard | null;
 }) {
-  const [amount, setAmount] = useState(1);
-  const [pending, setPending] = useState(false);
   const isSelling = card.status === "selling";
   const isIncoming = card.status === "incoming";
   const isCompleted = card.status !== "active";
   const isWishlist = !isCompleted && card.section === "aa_wishlist";
-
-  async function addCopies() {
-    if (pending) return;
-    setPending(true);
-    try {
-      await actions.addCopies(card, amount);
-      setAmount(1);
-    } finally {
-      setPending(false);
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -360,8 +348,8 @@ function SavedControls({
                 onStep={(v) => void actions.setCompletedCount(card, v)}
               />
             </ControlRow>
-            {/* Only Collection copies fill a playset. */}
-            {card.status === "completed" && isAltVersion(card) && (
+            {/* Sell's copies never fill a playset. */}
+            {!isSelling && isAltVersion(card) && (
               <div className="-mx-2">
                 <Switch
                   spread
@@ -373,26 +361,15 @@ function SavedControls({
               </div>
             )}
           </div>
-          <MoveCopies card={card} actions={actions} />
           {printing && (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
-              <p className="text-sm font-semibold">Want more?</p>
-              <div className="flex flex-wrap gap-2 max-sm:w-full">
-                <Stepper label="More copies you want" value={amount} min={1} onStep={setAmount} />
-                <button
-                  type="button"
-                  onClick={() => {
-                    void actions.addMoreToWishlist(printing, amount);
-                    setAmount(1);
-                  }}
-                  className="btn btn-add-outline flex-auto px-3!"
-                >
-                  <Icon name="heart" className="h-4 w-4" />
-                  Add {amount} to Wishlist
-                </button>
-              </div>
-            </div>
+            <AddCopies
+              version={printing}
+              entries={completedOf(printing)}
+              actions={actions}
+              want={{ label: "Wishlist", onAdd: (copies) => void actions.addMoreToWishlist(printing, copies) }}
+            />
           )}
+          <MoveCopies card={card} actions={actions} />
         </>
       ) : (
         <>
@@ -404,45 +381,16 @@ function SavedControls({
               onStep={(v) => void actions.setNeeded(card, v)}
             />
           </ControlRow>
-          <div className="space-y-3 border-t border-line pt-4">
-            <ControlRow label={isWishlist ? "Copies to add" : "Copies you got"}>
-              <Stepper label="Copies to add" value={amount} min={1} onStep={setAmount} />
-            </ControlRow>
-            <div className={ACTIONS}>
-              {isWishlist && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void actions.setNeeded(card, remainingCopies(card) + amount);
-                    setAmount(1);
-                  }}
-                  className="btn btn-add"
-                >
-                  Add {amount} to Buylist
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={addCopies}
-                disabled={pending}
-                aria-busy={pending}
-                className={`btn ${isWishlist ? "btn-add-outline" : "btn-add"}`}
-              >
-                Add {amount} to Collection
-              </button>
-              {/* Bought, but not delivered yet. */}
-              <button
-                type="button"
-                onClick={() => {
-                  void actions.moveToIncoming(card, amount);
-                  setAmount(1);
-                }}
-                className="btn btn-quiet"
-              >
-                Add {amount} to Incoming
-              </button>
-            </div>
-          </div>
+          <AddPanel
+            buttons={[
+              { place: "Collection", onAdd: (copies) => actions.addCopies(card, copies) },
+              { place: "Incoming", onAdd: (copies) => actions.moveToIncoming(card, copies) },
+              isWishlist && {
+                place: "Buylist",
+                onAdd: (copies) => actions.setNeeded(card, remainingCopies(card) + copies),
+              },
+            ]}
+          />
         </>
       )}
       {!isCompleted && card.section === "playables" && (
@@ -453,7 +401,7 @@ function SavedControls({
           <p className="text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>
         </div>
       )}
-      {card.notes && <p className="whitespace-pre-line text-sm text-muted">{card.notes}</p>}
+      {card.notes && <p className="max-w-[65ch] whitespace-pre-line text-sm text-muted">{card.notes}</p>}
       {(card.soldPrice !== undefined || card.soldDate) && (
         <p className="text-sm text-muted">
           Sold{card.soldPrice !== undefined && ` for ${formatMoney(card.soldPrice)}`}
@@ -474,71 +422,98 @@ function SavedControls({
   );
 }
 
-/** How many copies, and the buttons that put them in Collection or Sell. `children` can add another button for the same amount. */
+type Place = "Collection" | "Incoming" | "Wishlist" | "Buylist" | "Sell";
+
+const PLACE_ICONS: Record<Place, IconName> = {
+  Collection: "completed",
+  Incoming: "incoming",
+  Wishlist: "heart",
+  Buylist: "missing",
+  Sell: "portfolio",
+};
+
+interface AddButton {
+  place: Place;
+  onAdd: (copies: number) => void | Promise<void>;
+}
+
+/**
+ * The one "Add copies" block on every card, so its buttons are always in the
+ * same order: Collection first (the main one), then Incoming, then the rest.
+ */
+function AddPanel({ buttons, children }: { buttons: (AddButton | false | null | undefined)[]; children?: ReactNode }) {
+  const [copies, setCopies] = useState(1);
+  const [pending, setPending] = useState<Place | null>(null);
+  const shown = buttons.filter((b): b is AddButton => !!b);
+
+  async function add({ place, onAdd }: AddButton) {
+    if (pending) return;
+    setPending(place);
+    try {
+      await onAdd(copies);
+      setCopies(1);
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <div className="space-y-3 border-t border-line pt-4">
+      <ControlRow label="Add copies">
+        <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
+      </ControlRow>
+      <div className={ACTIONS}>
+        {shown.map((b, i) => (
+          <button
+            key={b.place}
+            type="button"
+            onClick={() => void add(b)}
+            disabled={pending !== null}
+            aria-busy={pending === b.place}
+            className={`btn ${i === 0 ? "btn-add" : "btn-quiet"} whitespace-nowrap`}
+          >
+            <Icon name={PLACE_ICONS[b.place]} className={`h-4 w-4 ${i === 0 ? "" : "text-muted"}`} />
+            Add {copies} to {b.place}
+          </button>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Adds copies of one version to Collection, Incoming, a list, or Sell. */
 function AddCopies({
   version,
   entries,
   actions,
-  children,
+  want,
 }: {
   version: CatalogCard;
   /** This version's entries in Collection. */
   entries: Card[];
   actions: CardActions;
-  children?: (copies: number) => ReactNode;
+  /** The list it can also go on, if any. */
+  want?: { label: "Wishlist" | "Buylist"; onAdd: (copies: number) => void };
 }) {
   const { excludeAlts } = useCollection();
-  const [copies, setCopies] = useState(1);
-  const [pending, setPending] = useState(false);
   // Used for the first copies added; after that the Collection entry has its own setting.
   const [excludeIfNew, setExcludeIfNew] = useState(excludeAlts && version.isAltArt);
   const excluded = entries.length > 0 ? !!entries[0].excludeFromPlayset : excludeIfNew;
 
-  async function add() {
-    setPending(true);
-    try {
-      await actions.addVersion(version, copies, excludeIfNew);
-      setCopies(1);
-    } finally {
-      setPending(false);
-    }
-  }
-
   return (
-    <div className="space-y-3">
-      <ControlRow label="Copies to add">
-        <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
-      </ControlRow>
-      <div className={ACTIONS}>
-        {children?.(copies)}
-        <button type="button" onClick={add} disabled={pending} aria-busy={pending} className="btn btn-add-outline">
-          Add {copies} to Collection
-        </button>
-        {/* Copies you already own are moved to Sell instead: see MoveCopies. */}
-        {entries.length === 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              void actions.addToOwned("selling", version, copies, excludeIfNew);
-              setCopies(1);
-            }}
-            className="btn btn-quiet"
-          >
-            Add {copies} to Sell
-          </button>
-        )}
-        {/* Bought, but not here yet. */}
-        <button
-          type="button"
-          onClick={() => {
-            void actions.addToOwned("incoming", version, copies, excludeIfNew);
-            setCopies(1);
-          }}
-          className="btn btn-quiet"
-        >
-          Add {copies} to Incoming
-        </button>
-      </div>
+    <AddPanel
+      buttons={[
+        { place: "Collection", onAdd: (copies) => actions.addVersion(version, copies, excludeIfNew) },
+        { place: "Incoming", onAdd: (copies) => actions.addToOwned("incoming", version, copies, excludeIfNew) },
+        want && { place: want.label, onAdd: want.onAdd },
+        // Copies you already own are moved to Sell instead: see MoveCopies.
+        entries.length === 0 && {
+          place: "Sell",
+          onAdd: (copies) => actions.addToOwned("selling", version, copies, excludeIfNew),
+        },
+      ]}
+    >
       {version.isAltArt && (
         <div className="-ml-2 flex">
           <Switch
@@ -551,7 +526,7 @@ function AddCopies({
           />
         </div>
       )}
-    </div>
+    </AddPanel>
   );
 }
 
@@ -578,22 +553,16 @@ function OtherVersionControls({
   onBack: () => void;
 }) {
   return (
-    <div>
+    <div className="space-y-4">
       <VersionOwned count={entries.reduce((sum, c) => sum + c.copiesAcquired, 0)} />
-      <AddCopies version={version} entries={entries} actions={actions}>
-        {onWant &&
-          ((copies) => (
-            <button type="button" onClick={() => onWant(copies)} className="btn btn-add">
-              Add {copies} to {wantedIn}
-            </button>
-          ))}
-      </AddCopies>
-      {entries[0] && (
-        <div className="mt-4">
-          <MoveCopies card={entries[0]} actions={actions} />
-        </div>
-      )}
-      <div className="mt-2 flex flex-wrap gap-2">
+      <AddCopies
+        version={version}
+        entries={entries}
+        actions={actions}
+        want={onWant && { label: wantedIn, onAdd: onWant }}
+      />
+      {entries[0] && <MoveCopies card={entries[0]} actions={actions} />}
+      <div className="flex flex-wrap gap-2 border-t border-line pt-4">
         {onUse && (
           <button type="button" onClick={onUse} className="btn btn-quiet">
             Use this version in Playset
@@ -614,7 +583,7 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
   return (
     <div className="space-y-4">
       {wishlisted && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <Icon name="heart" className="h-4 w-4" filled />
             On your Wishlist
@@ -624,16 +593,12 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
           </button>
         </div>
       )}
-      <AddCopies version={version} entries={entries} actions={catalog.actions}>
-        {(copies) =>
-          !wishlisted && (
-            <button type="button" onClick={() => catalog.onAdd(version, copies)} className="btn btn-add">
-              <Icon name="heart" className="h-4 w-4" />
-              Add to Wishlist
-            </button>
-          )
-        }
-      </AddCopies>
+      <AddCopies
+        version={version}
+        entries={entries}
+        actions={catalog.actions}
+        want={wishlisted ? undefined : { label: "Wishlist", onAdd: (copies) => catalog.onAdd(version, copies) }}
+      />
       {entries[0] && <MoveCopies card={entries[0]} actions={catalog.actions} />}
     </div>
   );
