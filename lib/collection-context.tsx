@@ -5,6 +5,7 @@ import {
   addCard,
   addVersionToCompleted,
   addVersionTo,
+  moveWantedToIncoming,
   chooseVersion,
   deleteCard,
   restoreCard,
@@ -86,6 +87,8 @@ export interface CardActions {
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
   setNeeded: (card: Card, needed: number) => Promise<void>;
   setCompletedCount: (card: Card, count: number) => Promise<void>;
+  /** Moves bought copies off a Buylist or Wishlist card into Incoming, with Undo on the toast. */
+  moveToIncoming: (card: Card, copies: number) => Promise<void>;
   /** Moves copies between Collection, Sell and Incoming, with Undo on the toast. */
   moveOwned: (card: Card, copies: number, to: OwnedStatus) => Promise<void>;
   /** Whether a Collection alt's copies count toward the playset. Takes every entry of that version. */
@@ -411,6 +414,24 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
           },
         });
         await saved.catch(failed(`${version.name} wasn't added to ${place}.`));
+      },
+      async moveToIncoming(card, amount) {
+        const copies = Math.max(1, Math.min(amount, remainingCopies(card)));
+        const existing = card.cardNumber
+          ? latest.current.cards.filter(
+              (c) => c.status === "incoming" && c.cardNumber === card.cardNumber && isSameVersion(c, card)
+            )
+          : [];
+        const exclude = card.section !== "playables" && latest.current.excludeAlts && isAltVersion(card);
+        const { saved, undo } = moveWantedToIncoming(uid, card, copies, existing, exclude);
+        const name = card.name || "Untitled card";
+        const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
+        // Before it's saved, which doesn't finish while offline.
+        showToast({
+          message: `Moved ${copies} ${copies === 1 ? "copy" : "copies"} of ${name} to Incoming.`,
+          action: { label: "Undo", onAction: () => void undo().catch(failed(`${name} couldn't be moved back.`)) },
+        });
+        await saved.catch(failed(`${name} wasn't moved.`));
       },
       async moveOwned(card, amount, to) {
         const copies = Math.min(amount, card.copiesAcquired);

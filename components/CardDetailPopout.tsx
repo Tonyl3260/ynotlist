@@ -431,6 +431,17 @@ function SavedControls({
               >
                 Add {amount} to Collection
               </button>
+              {/* Bought, but not delivered yet. */}
+              <button
+                type="button"
+                onClick={() => {
+                  void actions.moveToIncoming(card, amount);
+                  setAmount(1);
+                }}
+                className="btn btn-quiet"
+              >
+                Add {amount} to Incoming
+              </button>
             </div>
           </div>
         </>

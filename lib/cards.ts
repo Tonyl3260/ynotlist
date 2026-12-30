@@ -526,6 +526,36 @@ export function addVersionTo(
 }
 
 /**
+ * Moves copies off a Buylist or Wishlist card into Incoming, once they're
+ * bought, lowering what it still needs. `existing` is that version's Incoming
+ * entries. `undo` puts both back as they were.
+ */
+export function moveWantedToIncoming(
+  uid: string,
+  card: Card,
+  amount: number,
+  existing: Card[],
+  excludeFromPlayset: boolean
+): { saved: Promise<void>; undo: () => Promise<void> } {
+  const batch = writeBatch(db);
+  const added = existing.length === 0 ? doc(cardsCollection(uid)) : null;
+  if (added) {
+    batch.set(added, { ...completedCopyOf(card, amount, excludeFromPlayset), status: "incoming" });
+  } else addToExisting(batch, uid, existing, amount);
+  needFewer(batch, uid, card, amount);
+
+  return {
+    saved: batch.commit(),
+    async undo() {
+      const back = writeBatch(db);
+      if (added) back.delete(added);
+      for (const c of [...existing, card]) back.set(cardDoc(uid, c.id), savedData(c));
+      await back.commit();
+    },
+  };
+}
+
+/**
  * Adds owned copies of a catalog version straight to Collection, with their
  * Portfolio details if there are any. `from` is the holding they came out
  * of, changed in the same write.
