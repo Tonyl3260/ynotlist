@@ -20,7 +20,7 @@ import { catalogSearch } from "@/lib/search";
 import { sortCards, type SortOption } from "@/lib/sort";
 import { formatMoney } from "@/lib/tcgplayer";
 import { useToast } from "@/lib/toast-context";
-import { remainingCopies, type Card } from "@/lib/types";
+import { countsTowardPlayset, remainingCopies, type Card } from "@/lib/types";
 import { usePriceChanges } from "@/lib/use-price-changes";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { CardDetailPopout } from "./CardDetailPopout";
@@ -226,7 +226,8 @@ export default function CollectionPage({
   const ownedByVersion = useMemo(() => {
     const result = new Map<string, number>();
     for (const c of cards) {
-      const key = c.status === "completed" && versionId(c);
+      // Incoming copies are bought, so they count as owned.
+      const key = countsTowardPlayset(c.status) && versionId(c);
       if (key) result.set(key, (result.get(key) ?? 0) + c.copiesAcquired);
     }
     return result;
@@ -535,7 +536,7 @@ export default function CollectionPage({
               openCard.section === "aa_wishlist" && openCard.status === "active" && openCard.cardNumber
                 ? cards.filter(
                     (c) =>
-                      c.status === "completed" &&
+                      countsTowardPlayset(c.status) &&
                       c.cardNumber === openCard.cardNumber &&
                       versionId(c) !== versionId(openCard)
                   )

@@ -301,7 +301,7 @@ function SavedMeter({
       <PlaysetMeter {...meter} className="h-2!" />
       {otherOwned.length > 0 && (
         <p className="mt-1.5 text-sm text-gain">
-          Other versions in Collection:{" "}
+          Other versions you own:{" "}
           {otherOwned.map((c) => `${c.copiesAcquired} × ${c.name || "Untitled card"}`).join(", ")}
         </p>
       )}
