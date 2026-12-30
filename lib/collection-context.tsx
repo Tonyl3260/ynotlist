@@ -130,9 +130,6 @@ interface CollectionContextValue {
   /** Discover shows only chase cards. */
   chaseOnly: boolean;
   setChaseOnly: (on: boolean) => void;
-  /** Adds every SR to the chase cards. Only matters while chaseOnly is on. */
-  chaseWithSr: boolean;
-  setChaseWithSr: (on: boolean) => void;
   /** Shared by every page but Discover. Never "custom", which is the Wishlist's own: see wishlistMyOrder. */
   sort: SortOption;
   setSort: (sort: SortOption) => void;
@@ -146,7 +143,6 @@ interface CollectionContextValue {
 
 const EXCLUDE_ALTS_KEY = "ynotlist:exclude-alts";
 const CHASE_ONLY_KEY = "ynotlist:chase-only";
-const CHASE_WITH_SR_KEY = "ynotlist:chase-with-sr";
 const WISHLIST_MY_ORDER_KEY = "ynotlist:wishlist-my-order";
 
 function readSwitch(key: string): boolean {
@@ -190,7 +186,6 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
   const [discoverSort, setDiscoverSort] = useState<SortOption>("newest");
   const [excludeAlts, setExcludeAlts] = useSavedSwitch(EXCLUDE_ALTS_KEY);
   const [chaseOnly, setChaseOnly] = useSavedSwitch(CHASE_ONLY_KEY);
-  const [chaseWithSr, setChaseWithSr] = useSavedSwitch(CHASE_WITH_SR_KEY);
   const [wishlistMyOrder, setWishlistMyOrder] = useSavedSwitch(WISHLIST_MY_ORDER_KEY);
 
   // Lets the actions below read current cards without being recreated on
@@ -547,8 +542,6 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       setExcludeAlts,
       chaseOnly,
       setChaseOnly,
-      chaseWithSr,
-      setChaseWithSr,
       sort,
       setSort,
       discoverSort,
@@ -556,7 +549,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       wishlistMyOrder,
       setWishlistMyOrder,
     }),
-    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr, sort, discoverSort, wishlistMyOrder, setWishlistMyOrder]
+    [uid, cards, loading, error, actions, filters, setFilters, excludeAlts, setExcludeAlts, chaseOnly, setChaseOnly, sort, discoverSort, wishlistMyOrder, setWishlistMyOrder]
   );
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;

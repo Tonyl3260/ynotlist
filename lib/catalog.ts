@@ -93,8 +93,6 @@ export interface CatalogFilters {
   subTypes: string[];
   /** Only chase cards (isChaseCard). */
   chaseOnly?: boolean;
-  /** With chaseOnly, shows every SR too. */
-  chaseWithSr?: boolean;
 }
 
 export const EMPTY_CATALOG_FILTERS: CatalogFilters = { query: "", rarity: [], set: [], color: [], subTypes: [] };
@@ -124,7 +122,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
     }
     if (filters.hideAlts && c.isAltArt) return false;
     if (filters.hideBase && !c.isAltArt) return false;
-    if (filters.chaseOnly && !isChaseCard(c) && !(filters.chaseWithSr && c.rarity === "SR")) return false;
+    if (filters.chaseOnly && !isChaseCard(c)) return false;
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;
     if (filters.color.length > 0 && !colorsOf(c).some((col) => filters.color.includes(col))) return false;

@@ -22,20 +22,13 @@ import { DiscoverTabs } from "./DiscoverTabs";
 import { FilterBar } from "./FilterBar";
 import { CardFan } from "./Logo";
 import { PageHeader } from "./PageHeader";
-import { FilterSwitch, TogglePill } from "./ui/Filters";
+import { TogglePill } from "./ui/Filters";
 
 // Sorting by set keeps this order within a set.
 const CARDS_BY_NUMBER = [...catalogCards].sort((a, b) => a.cardNumber.localeCompare(b.cardNumber));
 
 export default function CatalogPageContent() {
-  const { actions, discoverSort: sort, setDiscoverSort: setSort, excludeAlts, chaseOnly, setChaseOnly, chaseWithSr, setChaseWithSr } =
-    useCollection();
-  const showsSr = chaseOnly && chaseWithSr;
-  // The pill always starts without SRs. The switch in Filters adds them.
-  const setChase = (on: boolean, withSr: boolean) => {
-    setChaseOnly(on);
-    setChaseWithSr(withSr);
-  };
+  const { actions, discoverSort: sort, setDiscoverSort: setSort, excludeAlts, chaseOnly, setChaseOnly } = useCollection();
   const [filters, setFilters] = usePageFilters("catalog");
   // Typing stays quick: the box shows each letter at once, and the cards catch up after.
   const deferredFilters = useDeferredValue(filters);
@@ -64,12 +57,11 @@ export default function CatalogPageContent() {
         hideAlts: deferredFilters.hideAlts,
         hideBase: deferredFilters.hideBase,
         chaseOnly,
-        chaseWithSr,
       }),
-    [deferredFilters, chaseOnly, chaseWithSr]
+    [deferredFilters, chaseOnly]
   );
   const sorted = useMemo(() => sortCards(filtered, sort, (c) => c.marketPrice), [filtered, sort]);
-  const { count, sentinel } = useProgressiveList(sorted.length, JSON.stringify([deferredFilters, sort, chaseOnly, chaseWithSr]));
+  const { count, sentinel } = useProgressiveList(sorted.length, JSON.stringify([deferredFilters, sort, chaseOnly]));
 
   const { ownedByVersion, wishlisted } = useOwnedCopies();
   const addOwned = useCallback(
@@ -99,21 +91,12 @@ export default function CatalogPageContent() {
           searchId={DISCOVER_SEARCH_ID}
           pill={
             <TogglePill
-              label={showsSr ? "Chase cards + SR" : "Chase cards"}
-              title={`Shows only SECs, alt arts and promos${showsSr ? ", plus every SR" : ""}`}
+              label="Chase cards"
+              title="Shows only SECs, alt arts and promos"
               on={chaseOnly}
-              onToggle={() => setChase(!chaseOnly, false)}
+              onToggle={() => setChaseOnly(!chaseOnly)}
             />
           }
-          extra={
-            <FilterSwitch
-              label="Chase cards + SR"
-              title="Shows only SECs, alt arts and promos, plus every SR"
-              checked={showsSr}
-              onToggle={() => setChase(true, !showsSr)}
-            />
-          }
-          extraChips={showsSr ? [{ label: "SRs added", onRemove: () => setChase(true, false) }] : []}
         />
 
         {filtered.length === 0 ? (
@@ -125,7 +108,7 @@ export default function CatalogPageContent() {
                 type="button"
                 onClick={() => {
                   setFilters(NO_FILTERS);
-                  setChase(false, false);
+                  setChaseOnly(false);
                 }}
                 className="btn btn-quiet"
               >
@@ -134,7 +117,7 @@ export default function CatalogPageContent() {
             }
           >
             {chaseOnly
-              ? `Chase cards is on, so regular commons, uncommons, rares${showsSr ? "" : ", SRs"} and leaders are hidden.`
+              ? "Chase cards is on, so regular commons, uncommons, rares, SRs and leaders are hidden."
               : "Try a different name, number or set."}
           </EmptyState>
         ) : (

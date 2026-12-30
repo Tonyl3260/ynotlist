@@ -60,8 +60,6 @@ interface FilterBarProps {
   pill?: ReactNode;
   /** Extra controls at the end of the filters: FilterSwitches or FilterSections. */
   extra?: ReactNode;
-  /** The extra controls that are on. "Clear all" turns them off too. */
-  extraChips?: FilterChip[];
 }
 
 /** Search, sort and filters, in one row that stays under the nav. */
@@ -79,7 +77,6 @@ export function FilterBar({
   hasCustomSort = false,
   pill,
   extra,
-  extraChips = [],
 }: FilterBarProps) {
   const sortOptions = [
     ...(hasCustomSort ? [CUSTOM_SORT_OPTION] : []),
@@ -91,7 +88,6 @@ export function FilterBar({
   const clear = () => {
     // The Chase cards pill is beside Filters, not in it, so it stays.
     onChange({ ...NO_FILTERS, search: filters.search, chaseOnly: filters.chaseOnly });
-    extraChips.forEach((c) => c.onRemove());
   };
   const version: Version = filters.hideBase ? "alts" : filters.hideAlts ? "base" : "all";
   const shownBlocks = HIDEABLE_BLOCKS.filter((b) => !filters.hideBlocks.includes(b));
@@ -117,7 +113,6 @@ export function FilterBar({
       onRemove: () => set({ hideBlocks: filters.hideBlocks.filter((v) => v !== b) }),
     });
   }
-  chips.push(...extraChips);
 
   return (
     <div className="sticky top-[calc(3rem+var(--safe-top))] z-20 -mx-3 mb-2 bg-ink px-3 py-2 sm:top-[calc(3.5rem+var(--safe-top))] sm:-mx-6 sm:mb-3 sm:px-6 lg:-mx-8 lg:px-8">

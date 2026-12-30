@@ -480,12 +480,6 @@ assert.deepEqual(
   filterCatalog(catalogCards, luffys).filter(isChaseCard),
   "works together with the search and other filters"
 );
-const allCards = { query: "", rarity: [], set: [], color: [], subTypes: [] };
-assert.deepEqual(
-  filterCatalog(catalogCards, { ...allCards, chaseOnly: true, chaseWithSr: true }),
-  catalogCards.filter((c) => isChaseCard(c) || c.rarity === "SR"),
-  "SRs can be added to the chase cards"
-);
-console.log("PASS: chase cards are SECs, promos and alt arts, with SRs if added");
+console.log("PASS: chase cards are SECs, promos and alt arts");
 
 console.log("\nAll catalog logic checks passed.");
