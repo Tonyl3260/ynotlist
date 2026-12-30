@@ -658,21 +658,10 @@ function OtherVersionControls({
 
 /** Adds the version being looked at to Collection, Incoming or Sell. */
 function CatalogCardControls({ version, catalog }: { version: CatalogCard; catalog: CatalogControls }) {
-  const wishlisted = catalog.wishlisted.has(catalogCardId(version));
   const entries = catalog.completedOf(version);
+  // The heart on the picture shows and changes whether it's on the Wishlist.
   return (
     <div className="space-y-4">
-      {wishlisted && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <Icon name="heart" className="h-4 w-4" filled />
-            On your Wishlist
-          </p>
-          <button type="button" onClick={() => catalog.onRemove(version)} className="btn btn-quiet">
-            Remove from Wishlist
-          </button>
-        </div>
-      )}
       <AddCopies version={version} entries={entries} actions={catalog.actions} />
       {entries[0] && <MoveCopies card={entries[0]} actions={catalog.actions} />}
     </div>
