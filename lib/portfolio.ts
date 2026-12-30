@@ -1,6 +1,6 @@
 import { resolveCatalogCard } from "./catalog";
 import { countLots, lotsOf } from "./lots";
-import { PERSONAL, type SavedHolding } from "./portfolio-store";
+import type { SavedHolding } from "./portfolio-store";
 import { addDays, CARRY_DAYS, dayNumber } from "./price-history";
 import { stripVersionTags, versionTags } from "./printings";
 import { cardImageSrc, type Card, type Condition, type HoldingDetails } from "./types";
@@ -14,10 +14,9 @@ export const CONDITIONS: { value: Condition; label: string }[] = [
   { value: "DMG", label: "Damaged" },
 ];
 
-/** One row in a portfolio: copies of one version with the same details. */
+/** One row on Performance: copies of one version with the same details. */
 export interface Holding extends HoldingDetails {
   key: string;
-  portfolioId: string;
   productId: number | null;
   set: string | null;
   name: string;
@@ -25,8 +24,9 @@ export interface Holding extends HoldingDetails {
   imageUrl: string;
   quantity: number;
   source:
-    | { type: "holding"; id: string }
-    /** Copies in Collection. No lotId = the ones without details yet. */
+    /** Copies held outside Collection. */
+    | { type: "holding"; id: string; portfolioId: string }
+    /** Copies in Collection, Incoming or Sell. No lotId = the ones without details yet. */
     | { type: "card"; card: Card; lotId: string | null };
 }
 
@@ -35,13 +35,12 @@ export function localDate(date: Date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** Personal Collection's rows for the Collection cards: the same records, not a copy of them. */
+/** The rows for the cards in Collection, Incoming and Sell: the same records, not a copy of them. */
 export function holdingsFromCards(cards: Card[]): Holding[] {
   return cards.flatMap((card) => {
-    if (card.status !== "completed" || card.copiesAcquired <= 0) return [];
+    if (card.status === "active" || card.copiesAcquired <= 0) return [];
     const printing = resolveCatalogCard(card);
     const shared = {
-      portfolioId: PERSONAL,
       productId: printing?.productId ?? null,
       set: printing?.set ?? null,
       name: card.name || printing?.name || "Untitled card",
@@ -72,10 +71,10 @@ export function holdingsFromCards(cards: Card[]): Holding[] {
   });
 }
 
-export const holdingFromSaved = ({ id, ...saved }: SavedHolding): Holding => ({
+export const holdingFromSaved = ({ id, portfolioId, ...saved }: SavedHolding): Holding => ({
   ...saved,
   key: id,
-  source: { type: "holding", id },
+  source: { type: "holding", id, portfolioId },
 });
 
 /** "Nami (Alternate Art)" -> "Nami" and "Alternate Art". */

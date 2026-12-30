@@ -17,7 +17,7 @@ import {
 import { db } from "./firebase";
 import type { BaseMerge } from "./catalog";
 import { lotsOf, lotsWithin, splitLots } from "./lots";
-import { holdingData, holdingDoc, newHoldingDoc, type NewHolding } from "./portfolio-store";
+import { holdingDoc } from "./portfolio-store";
 import {
   remainingCopies,
   type Card,
@@ -568,10 +568,10 @@ export interface PendingWrite {
 
 /**
  * Adds owned copies of a catalog version straight to Collection, with their
- * Portfolio details if there are any. `from` is the holding they came out
- * of, changed in the same write. `undo` takes only these copies back out, so it
+ * Portfolio details if there are any. `fromHolding` is the holding they came
+ * from, deleted in the same write. `undo` takes only these copies back out, so it
  * works after more were added. It needs the cards as they are by then, and
- * leaves `from` alone.
+ * doesn't bring that holding back.
  */
 export function addVersionToCompleted(
   uid: string,
@@ -579,7 +579,7 @@ export function addVersionToCompleted(
   amount: number,
   { existing, missing, playsetChange, excludeFromPlayset }: CompletedTarget,
   lot?: Lot,
-  from?: { id: string; left: NewHolding | null },
+  fromHolding?: string,
   wishlist: Card | null = null
 ): PendingWrite & { undo: (current: Card[]) => PendingWrite } {
   const batch = writeBatch(db);
@@ -592,8 +592,7 @@ export function addVersionToCompleted(
       ...(lot ? { lots: [lot] } : {}),
     });
   }
-  if (from?.left) batch.set(holdingDoc(uid, from.id), holdingData(from.left));
-  else if (from) batch.delete(holdingDoc(uid, from.id));
+  if (fromHolding) batch.delete(holdingDoc(uid, fromHolding));
   const hasCopies = (copies: number) => (current: Card[]) =>
     (current.find((c) => c.id === entry.id)?.copiesAcquired ?? 0) === copies;
   /** The list entries that need fewer now, and by how many. */
@@ -675,13 +674,12 @@ export async function setCompletedCount(uid: string, card: Card, newCount: numbe
   await updateDoc(cardDoc(uid, card.id), ownedCount(card, newCount));
 }
 
-/** Saves a Collection card's copies and their details. `moveTo` adds copies to another portfolio in the same write. */
+/** Saves a Collection card's copies and their details. */
 export async function saveOwned(
   uid: string,
   card: Card,
   copies: number,
-  lots: Lot[],
-  moveTo?: NewHolding
+  lots: Lot[]
 ): Promise<void> {
   const batch = writeBatch(db);
   if (copies <= 0) batch.delete(cardDoc(uid, card.id));
@@ -693,7 +691,6 @@ export async function saveOwned(
       updatedAt: serverTimestamp(),
     });
   }
-  if (moveTo) batch.set(newHoldingDoc(uid), holdingData(moveTo));
   await batch.commit();
 }
 

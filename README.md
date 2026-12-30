@@ -22,8 +22,8 @@ want, how many copies you still need, and what it would cost to finish.
   by set.
 - **Sell**, a tab on the Collection page: move copies there from any card you own, or add them from Discover, and see what they're worth. They
   stop counting toward your Collection and playsets until you move them back.
-- **Performance**, a tab on the Collection page: what your cards are worth over time, with price charts, what
-  you paid, and separate portfolios such as "For Sale". Single, ungraded cards
+- **Performance**, a tab on the Collection page: what the cards in your Cards, Incoming and Sell tabs are worth
+  over time, with price charts and what you paid. Single, ungraded cards
   only.
 - **Decks**: pick a leader, 50 cards in its colors and 10 DON!!, see what you own and
   what the rest costs, and send the cards you need to Playset. Deck lists can
@@ -115,7 +115,7 @@ ignored by Git. TCGCSV files refresh at most once a day. To get new card details
 from optcgapi, delete `data/raw-*.json` first.
 
 Cards the catalog leaves out go to `data/extra-cards.json`, so you can still add
-them to a portfolio. Sealed products go to `data/sealed.json`. Commit both files too.
+them on Performance. Sealed products go to `data/sealed.json`. Commit both files too.
 
 ## Price history
 

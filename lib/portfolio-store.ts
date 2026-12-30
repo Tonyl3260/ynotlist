@@ -1,33 +1,14 @@
-import {
-  addDoc,
-  collection,
-  doc,
-  getDocs,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  updateDoc,
-  where,
-  writeBatch,
-  type Unsubscribe,
-} from "firebase/firestore";
+import { collection, doc, onSnapshot, writeBatch, type Unsubscribe } from "firebase/firestore";
 import { db } from "./firebase";
 import type { HoldingDetails } from "./types";
 
-/** The built-in portfolio. Its cards are the Collection ones, plus any the catalog leaves out. */
+/** Marks a card added on Performance that the catalog leaves out. */
 export const PERSONAL = "personal";
 
-/** One the user made, at users/{uid}/portfolios/{id}. */
-export interface Portfolio {
-  id: string;
-  name: string;
-}
-
 /**
- * Cards held outside Collection, at users/{uid}/holdings/{id}: everything in
- * the user's own portfolios, and cards in Personal Collection that the
- * catalog leaves out. They never count toward playsets.
+ * Cards held outside Collection, at users/{uid}/holdings/{id}: ones the
+ * catalog leaves out, and ones from when the user could make more portfolios,
+ * which have that portfolio's ID. They never count toward playsets.
  */
 export interface SavedHolding extends HoldingDetails {
   id: string;
@@ -41,12 +22,9 @@ export interface SavedHolding extends HoldingDetails {
 }
 export type NewHolding = Omit<SavedHolding, "id">;
 
-const BATCH_LIMIT = 500;
-
-const portfoliosCollection = (uid: string) => collection(db, "users", uid, "portfolios");
 const holdingsCollection = (uid: string) => collection(db, "users", uid, "holdings");
 export const holdingDoc = (uid: string, id: string) => doc(holdingsCollection(uid), id);
-export const newHoldingDoc = (uid: string) => doc(holdingsCollection(uid));
+const newHoldingDoc = (uid: string) => doc(holdingsCollection(uid));
 
 /** Firestore rejects undefined values. Takes exactly the saved fields, so nothing else slips in. */
 export function holdingData(h: NewHolding) {
@@ -66,18 +44,6 @@ export function holdingData(h: NewHolding) {
   };
 }
 
-export function subscribeToPortfolios(
-  uid: string,
-  onChange: (portfolios: Portfolio[]) => void,
-  onError: (error: Error) => void
-): Unsubscribe {
-  return onSnapshot(
-    query(portfoliosCollection(uid), orderBy("createdAt")),
-    (snapshot) => onChange(snapshot.docs.map((d) => ({ id: d.id, name: d.data().name as string }))),
-    onError
-  );
-}
-
 export function subscribeToHoldings(
   uid: string,
   onChange: (holdings: SavedHolding[]) => void,
@@ -88,27 +54,6 @@ export function subscribeToHoldings(
     (snapshot) => onChange(snapshot.docs.map((d) => ({ ...(d.data() as NewHolding), id: d.id }))),
     onError
   );
-}
-
-export async function createPortfolio(uid: string, name: string): Promise<string> {
-  return (await addDoc(portfoliosCollection(uid), { name, createdAt: serverTimestamp() })).id;
-}
-
-export async function renamePortfolio(uid: string, id: string, name: string): Promise<void> {
-  await updateDoc(doc(portfoliosCollection(uid), id), { name });
-}
-
-/** Deletes a portfolio and what's in it. The portfolio goes last, so a failure partway can be retried. */
-export async function deletePortfolio(uid: string, id: string): Promise<void> {
-  const { docs } = await getDocs(query(holdingsCollection(uid), where("portfolioId", "==", id)));
-  for (let i = 0; i < docs.length; i += BATCH_LIMIT) {
-    const batch = writeBatch(db);
-    for (const d of docs.slice(i, i + BATCH_LIMIT)) batch.delete(d.ref);
-    await batch.commit();
-  }
-  const batch = writeBatch(db);
-  batch.delete(doc(portfoliosCollection(uid), id));
-  await batch.commit();
 }
 
 /** Several changes to holdings in one write: null deletes, no ID creates. */

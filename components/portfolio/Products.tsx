@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { CONDITIONS, percentOf, plainTitle, versionOf, type Holding, type ValueChange } from "@/lib/portfolio";
+import { OWNED_PLACES } from "@/lib/collection-context";
 import { changeTone, formatDate, signedPercent, type Amounts } from "@/lib/use-amounts";
+import { canMoveToCollection } from "@/lib/use-portfolio";
 import { useProgressiveList } from "@/lib/use-progressive-list";
 import { Icon } from "../ui/icons";
 import { Menu } from "../ui/Menu";
@@ -22,7 +24,6 @@ interface ProductsProps {
   changes: Map<string, ValueChange>;
   rangeLabel: string;
   amounts: Amounts;
-  canMove: boolean;
   onPrices: (h: Holding) => void;
   onEdit: (h: Holding) => void;
   onMove: (h: Holding) => void;
@@ -84,7 +85,6 @@ function ProductRow({
   priceOf,
   changes,
   amounts,
-  canMove,
   onPrices,
   onEdit,
   onMove,
@@ -96,6 +96,8 @@ function ProductRow({
   const paid = h.pricePaid;
   const profit = price !== null && paid !== undefined ? (price - paid) * h.quantity : null;
   const title = plainTitle(h.name);
+  const { source } = h;
+  const place = source.type === "card" && source.card.status !== "active" ? OWNED_PLACES[source.card.status] : null;
   const condition = CONDITIONS.find((c) => c.value === h.condition)?.label;
 
   return (
@@ -110,6 +112,7 @@ function ProductRow({
             {h.cardNumber && ` · ${h.cardNumber}`}
           </p>
           <p className="truncate text-xs text-muted">
+            {place && `${place} · `}
             Added {formatDate(h.addedOn)}
             {condition && ` · ${condition}`}
             {h.notes && ` · ${h.notes}`}
@@ -149,9 +152,8 @@ function ProductRow({
               ]
             : []),
           { label: "Edit", icon: "edit", onSelect: () => onEdit(h) },
-          // A pasted card that isn't matched to a version can only live in Collection.
-          ...(canMove && h.productId !== null
-            ? [{ label: "Move", icon: "move" as const, onSelect: () => onMove(h) }]
+          ...(canMoveToCollection(h)
+            ? [{ label: "Move to Collection", icon: "move" as const, onSelect: () => onMove(h) }]
             : []),
           { label: "Remove", icon: "trash", danger: true, onSelect: () => onRemove(h) },
         ]}

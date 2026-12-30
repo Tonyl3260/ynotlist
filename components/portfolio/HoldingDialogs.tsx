@@ -3,7 +3,6 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { catalogCards } from "@/lib/catalog";
 import { CONDITIONS, localDate, plainTitle, versionOf, type Holding } from "@/lib/portfolio";
-import type { Portfolio } from "@/lib/portfolio-store";
 import { catalogSearch } from "@/lib/search";
 import { parsePrice } from "@/lib/tcgplayer";
 import type { CatalogCard, Condition, ExtraCard, HoldingDetails } from "@/lib/types";
@@ -166,11 +165,9 @@ function DetailFields({
 
 /** Finds a card in the catalog, or among the cards it leaves out, then asks for the details. */
 export function AddHolding({
-  portfolio,
   actions,
   onClose,
 }: {
-  portfolio: Portfolio;
   actions: HoldingActions;
   onClose: () => void;
 }) {
@@ -200,12 +197,12 @@ export function AddHolding({
     const submit = () => {
       const details = detailsOf(draft);
       if (!details) setError(PRICE_ERROR);
-      else void save(() => actions.add(portfolio.id, card, draft.quantity, details));
+      else void save(() => actions.add(card, draft.quantity, details));
     };
     return (
       <Modal
         key="details"
-        title={`Add to ${portfolio.name}`}
+        title="Add to Collection"
         onClose={onClose}
         footer={(close) => <DialogFooter close={close} error={error} saving={saving} label="Add" onSubmit={submit} />}
       >
@@ -221,7 +218,7 @@ export function AddHolding({
   }
 
   return (
-    <Modal key="search" title={`Add to ${portfolio.name}`} width="sm:max-w-2xl" onClose={onClose}>
+    <Modal key="search" title="Add to Collection" width="sm:max-w-2xl" onClose={onClose}>
       <div className="sticky top-0 z-10 bg-surface pb-3 pt-1">
         <SearchBox
           autoFocus
@@ -310,67 +307,11 @@ export function EditHolding({
                 stateText={keepRest ? "On" : "Off"}
               />
               <p className="px-2 text-muted">
-                {keepRest ? "They stay as they are, in their own row." : "They'll be removed from this portfolio."}
+                {keepRest ? "They stay as they are, in their own row." : "They'll be removed."}
               </p>
             </div>
           )}
         </DetailFields>
-      </div>
-    </Modal>
-  );
-}
-
-export function MoveHolding({
-  holding,
-  portfolios,
-  actions,
-  onClose,
-}: {
-  holding: Holding;
-  /** Where it can go. */
-  portfolios: Portfolio[];
-  actions: HoldingActions;
-  onClose: () => void;
-}) {
-  const [target, setTarget] = useState(portfolios[0].id);
-  const [picked, setPicked] = useState(holding.quantity);
-  const quantity = Math.min(picked, holding.quantity);
-  const { saving, error, save } = useSave(onClose);
-  return (
-    <Modal
-      title="Move to another portfolio"
-      description={
-        holding.source.type === "card"
-          ? "Copies you move leave your Personal Collection and stop counting toward your playset."
-          : undefined
-      }
-      onClose={onClose}
-      footer={(close) => (
-        <DialogFooter
-          close={close}
-          error={error}
-          saving={saving}
-          label="Move"
-          onSubmit={() => void save(() => actions.move(holding, target, quantity))}
-        />
-      )}
-    >
-      <div className="flex flex-col gap-4 text-sm">
-        <CardSummary card={holding} />
-        <div>
-          <p className="mb-1 font-semibold">Move to</p>
-          <Select
-            label="Move to"
-            value={target}
-            options={portfolios.map((p) => ({ value: p.id, label: p.name }))}
-            onChange={setTarget}
-          />
-        </div>
-        <div>
-          <p className="mb-1 font-semibold">Copies</p>
-          <Stepper label="Copies to move" value={quantity} min={1} onStep={setPicked} />
-          <span className="ml-3 text-muted">of {holding.quantity}</span>
-        </div>
       </div>
     </Modal>
   );

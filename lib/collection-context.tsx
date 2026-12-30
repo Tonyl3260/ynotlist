@@ -36,7 +36,6 @@ import {
   type BaseMerge,
 } from "./catalog";
 import { isPromoOrDonNumber, type HideableBlock } from "./blocks";
-import type { NewHolding } from "./portfolio-store";
 import type { SortOption } from "./sort";
 import { useToast } from "./toast-context";
 import { countsTowardPlayset, remainingCopies, type Card, type CatalogCard, type Lot, type OwnedStatus } from "./types";
@@ -79,20 +78,20 @@ export interface CardActions {
   moveGotCopies: (cards: Card[]) => Promise<void>;
   /**
    * Adds owned copies of any version to Collection for the Portfolio, without
-   * a toast. `lot` is the copies' details, and `from` the holding they came out
-   * of. Everywhere else uses addToOwned.
+   * a toast. `lot` is the copies' details, and `fromHolding` the holding
+   * they came from, if any. Everywhere else uses addToOwned.
    */
   addVersion: (
     version: CatalogCard,
     amount: number,
     excludeIfNew: boolean,
     lot?: Lot,
-    from?: { id: string; left: NewHolding | null }
+    fromHolding?: string
   ) => Promise<void>;
   /** Adds copies of any version to Collection, Sell or Incoming, with Undo on the toast. `excludeIfNew` applies if none are there yet. */
   addToOwned: (to: OwnedStatus, version: CatalogCard, copies: number, excludeIfNew: boolean) => Promise<void>;
-  /** Saves a Collection card's copies with their Portfolio details. `moveTo` puts copies in another portfolio. */
-  saveOwned: (card: Card, copies: number, lots: Lot[], moveTo?: NewHolding) => Promise<void>;
+  /** Saves an owned card's copies with their details, like the price paid. */
+  saveOwned: (card: Card, copies: number, lots: Lot[]) => Promise<void>;
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
   setNeeded: (card: Card, needed: number) => Promise<void>;
   setCompletedCount: (card: Card, count: number) => Promise<void>;
@@ -304,14 +303,14 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
       }
     }
 
-    const addVersion: CardActions["addVersion"] = async (version, amount, excludeIfNew, lot, from) => {
+    const addVersion: CardActions["addVersion"] = async (version, amount, excludeIfNew, lot, fromHolding) => {
       const target = completedTarget(
         version.cardNumber,
         (c) => resolveCatalogCard(c) === version,
         amount,
         excludeIfNew
       );
-      await addVersionToCompleted(uid, version, amount, target, lot, from, wishlistEntries(version)[0] ?? null).saved;
+      await addVersionToCompleted(uid, version, amount, target, lot, fromHolding, wishlistEntries(version)[0] ?? null).saved;
     };
 
     const addToWishlist: CardActions["addToWishlist"] = async (card, copies) => {
@@ -419,10 +418,10 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         await setCompletedCount(uid, card, count);
         if (countsTowardPlayset(card.status) && !card.excludeFromPlayset) await reconcileMissing(card, sumOwned(others) + count);
       },
-      async saveOwned(card, copies, lots, moveTo) {
+      async saveOwned(card, copies, lots) {
         const others = countedOf(card).filter((c) => c.id !== card.id);
-        await saveOwned(uid, card, copies, lots, moveTo);
-        if (copies !== card.copiesAcquired && !card.excludeFromPlayset) {
+        await saveOwned(uid, card, copies, lots);
+        if (copies !== card.copiesAcquired && countsTowardPlayset(card.status) && !card.excludeFromPlayset) {
           await reconcileMissing(card, sumOwned(others) + copies);
         }
       },

@@ -6,21 +6,16 @@ import { ValueChart } from "./ValueChart";
 
 const items = (n: number) => `${n.toLocaleString("en-US")} item${n === 1 ? "" : "s"}`;
 
-/** One panel: which portfolio, what it's worth, and its value over time. */
+/** One panel: what your cards are worth, and its value over time. */
 export function Overview({
-  switcher,
   total,
-  combined,
   view,
   rangeLabel,
   rangePicker,
   amounts,
   onToggleAmounts,
 }: {
-  /** Picks and manages portfolios. */
-  switcher: ReactNode;
   total: number;
-  combined: number;
   view: RangeView | null;
   rangeLabel: string;
   rangePicker: ReactNode;
@@ -29,25 +24,10 @@ export function Overview({
 }) {
   return (
     <section aria-label="Overview" className="rounded-lg border border-line bg-surface p-4 sm:p-6">
-      <div className="flex items-center justify-between gap-2">
-        {switcher}
-        <button
-          type="button"
-          onClick={onToggleAmounts}
-          aria-pressed={amounts.hidden}
-          aria-label="Hide dollar amounts"
-          title={amounts.hidden ? "Show dollar amounts" : "Hide dollar amounts"}
-          className="btn btn-bare btn-icon -mr-2 shrink-0"
-        >
-          <Icon name={amounts.hidden ? "eyeOff" : "eye"} />
-        </button>
-      </div>
-
-      <dl className="mt-3 flex flex-wrap items-end gap-x-10 gap-y-3">
-        <div>
+      <div className="flex items-start justify-between gap-2">
+        <dl>
           <dt className="text-sm text-muted">Total value</dt>
           <dd className="text-5xl font-black leading-tight tracking-tight sm:text-6xl">{amounts.money(total)}</dd>
-          {/* The change belongs to this total, so it stays under it when "All portfolios" wraps below. */}
           <dd className="mt-1 min-h-6 text-sm">
             {view && (
               <>
@@ -61,12 +41,18 @@ export function Overview({
               </>
             )}
           </dd>
-        </div>
-        <div className="sm:pb-8">
-          <dt className="text-sm text-muted">All portfolios</dt>
-          <dd className="text-2xl font-bold">{amounts.money(combined)}</dd>
-        </div>
-      </dl>
+        </dl>
+        <button
+          type="button"
+          onClick={onToggleAmounts}
+          aria-pressed={amounts.hidden}
+          aria-label="Hide dollar amounts"
+          title={amounts.hidden ? "Show dollar amounts" : "Hide dollar amounts"}
+          className="btn btn-bare btn-icon -mr-2 -mt-2 shrink-0"
+        >
+          <Icon name={amounts.hidden ? "eyeOff" : "eye"} />
+        </button>
+      </div>
 
       <div className="mt-4">
         {view ? (
