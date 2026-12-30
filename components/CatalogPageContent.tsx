@@ -65,7 +65,7 @@ export default function CatalogPageContent() {
 
   const { ownedByVersion, wishlisted } = useOwnedCopies();
   const addOwned = useCallback(
-    (card: CatalogCard, copies: number) => void actions.addVersion(card, copies, excludeAlts && card.isAltArt),
+    (card: CatalogCard, copies: number) => void actions.addToOwned("completed", card, copies, excludeAlts && card.isAltArt),
     [actions, excludeAlts]
   );
 
@@ -131,7 +131,6 @@ export default function CatalogPageContent() {
                   wishlisted={wishlisted.has(catalogCardId(card))}
                   change={changeOf(card.productId)}
                   onAddOwned={addOwned}
-                  onAddWanted={actions.addMoreToWishlist}
                   onWish={actions.addToWishlist}
                   onUnwish={actions.removeFromWishlist}
                   onOpen={setDetailCard}

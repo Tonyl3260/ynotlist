@@ -547,7 +547,7 @@ function AddCopies({
       buttons={[
         from && from.status !== "completed"
           ? { place: "Collection", verb: "Move", onAdd: (copies) => actions.moveOwned(from, copies, "completed") }
-          : { place: "Collection", verb: "Add", onAdd: (copies) => actions.addVersion(version, copies, excludeIfNew) },
+          : { place: "Collection", verb: "Add", onAdd: (copies) => actions.addToOwned("completed", version, copies, excludeIfNew) },
         {
           place: "Incoming",
           verb: "Add",

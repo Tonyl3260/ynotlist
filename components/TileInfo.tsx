@@ -187,6 +187,15 @@ export function TileAmount({
   );
 }
 
+/** The round teal + beside the price, for a card with one place to add it. */
+export function TileAddButton({ label, title, onClick }: { label: string; title: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} title={title} onClick={onClick} className={BUTTON}>
+      <Icon name="plus" className="h-4 w-4" />
+    </button>
+  );
+}
+
 /** The round teal + beside the price, with a choice of where to add the card. */
 export function TileAddMenu({ label, items }: { label: string; items: MenuItem[] }) {
   return (

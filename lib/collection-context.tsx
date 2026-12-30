@@ -22,6 +22,7 @@ import {
   setExcludedFromPlayset,
   type CardEditInput,
   type CompletedTarget,
+  type PendingWrite,
 } from "./cards";
 import {
   computeOwnedByCardNumber,
@@ -73,9 +74,9 @@ export interface CardActions {
   /** Moves copies recorded on Wishlist cards by an older version of the app to Collection. */
   moveGotCopies: (cards: Card[]) => Promise<void>;
   /**
-   * Adds owned copies of any version to Collection. `excludeIfNew` applies if
-   * none are there yet. `lot` and `from` are for the Portfolio: the copies'
-   * details, and the holding they came out of.
+   * Adds owned copies of any version to Collection for the Portfolio, without
+   * a toast. `lot` is the copies' details, and `from` the holding they came out
+   * of. Everywhere else uses addToOwned.
    */
   addVersion: (
     version: CatalogCard,
@@ -84,8 +85,8 @@ export interface CardActions {
     lot?: Lot,
     from?: { id: string; left: NewHolding | null }
   ) => Promise<void>;
-  /** Adds copies of any version to Sell or Incoming, with Undo on the toast. `excludeIfNew` matters if they move to Collection. */
-  addToOwned: (to: "selling" | "incoming", version: CatalogCard, copies: number, excludeIfNew: boolean) => Promise<void>;
+  /** Adds copies of any version to Collection, Sell or Incoming, with Undo on the toast. `excludeIfNew` applies if none are there yet. */
+  addToOwned: (to: OwnedStatus, version: CatalogCard, copies: number, excludeIfNew: boolean) => Promise<void>;
   /** Saves a Collection card's copies with their Portfolio details. `moveTo` puts copies in another portfolio. */
   saveOwned: (card: Card, copies: number, lots: Lot[], moveTo?: NewHolding) => Promise<void>;
   /** Changes only how many are wanted, never what's owned. 0 takes a card off its list. */
@@ -174,6 +175,27 @@ const CollectionContext = createContext<CollectionContextValue | undefined>(unde
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * Runs one write after another, each once the last one's change shows in the
+ * cards. Without it, quick presses of + would all add to the same old count,
+ * and copies would be lost. Doesn't wait for the save itself, which never
+ * finishes while offline.
+ */
+function writeQueue(readCards: () => Card[]) {
+  let lastTurn: Promise<void> = Promise.resolve();
+  return <T extends PendingWrite>(write: () => T): Promise<T> => {
+    const turn = lastTurn.then(write);
+    lastTurn = turn.then(
+      async ({ isShown }) => {
+        // A second at most, in case something else changed the card too.
+        for (let i = 0; i < 100 && !isShown(readCards()); i++) await new Promise((r) => setTimeout(r, 10));
+      },
+      () => {}
+    );
+    return turn;
+  };
+}
+
 export function CollectionProvider({ uid, children }: { uid: string; children: ReactNode }) {
   const { cards, loading, error } = useCards(uid);
   const { showToast } = useToast();
@@ -197,6 +219,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
 
   const actions = useMemo<CardActions>(() => {
     const addingToWishlist = new Set<CatalogCard>();
+    const inTurn = writeQueue(() => latest.current.cards);
     const wishlistEntries = (version: CatalogCard) =>
       latest.current.cards.filter(
         (c) => c.section === "aa_wishlist" && c.status === "active" && resolveCatalogCard(c) === version
@@ -284,7 +307,7 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         amount,
         excludeIfNew
       );
-      await addVersionToCompleted(uid, version, amount, target, lot, from, wishlistEntries(version)[0] ?? null);
+      await addVersionToCompleted(uid, version, amount, target, lot, from, wishlistEntries(version)[0] ?? null).saved;
     };
 
     const addToWishlist: CardActions["addToWishlist"] = async (card, copies) => {
@@ -400,9 +423,22 @@ export function CollectionProvider({ uid, children }: { uid: string; children: R
         }
       },
       async addToOwned(to, version, copies, excludeIfNew) {
-        const existing = latest.current.cards.filter((c) => c.status === to && resolveCatalogCard(c) === version);
-        const wishlist = to === "incoming" ? (wishlistEntries(version)[0] ?? null) : null;
-        const { saved, undo } = addVersionTo(uid, to, version, copies, existing, excludeIfNew, wishlist);
+        const isVersion = (c: Card) => resolveCatalogCard(c) === version;
+        const wishlistEntry = () => wishlistEntries(version)[0] ?? null;
+        let saved: Promise<void>;
+        let undo: () => Promise<void>;
+        if (to === "completed") {
+          const added = await inTurn(() => {
+            const target = completedTarget(version.cardNumber, isVersion, copies, excludeIfNew);
+            return addVersionToCompleted(uid, version, copies, target, undefined, undefined, wishlistEntry());
+          });
+          saved = added.saved;
+          undo = async () => (await inTurn(() => added.undo(latest.current.cards))).saved;
+        } else {
+          const existing = latest.current.cards.filter((c) => c.status === to && isVersion(c));
+          const wishlist = to === "incoming" ? wishlistEntry() : null;
+          ({ saved, undo } = addVersionTo(uid, to, version, copies, existing, excludeIfNew, wishlist));
+        }
         const place = OWNED_PLACES[to];
         const failed = (message: string) => () => showToast({ message: `${message} Check your connection and try again.` });
         // Before it's saved, which doesn't finish while offline.

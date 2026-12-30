@@ -8,9 +8,8 @@ import type { CatalogCard } from "@/lib/types";
 import type { PriceChange } from "@/lib/use-price-changes";
 import { CardArt } from "./CardArt";
 import { versionLabel } from "./PlaysetMeter";
-import { TileAddMenu, TileAmount, TileInfo, TileMeter, TilePrice } from "./TileInfo";
+import { TileAddButton, TileAmount, TileInfo, TileMeter, TilePrice } from "./TileInfo";
 import { Icon } from "./ui/icons";
-import type { MenuItem } from "./ui/Menu";
 
 interface CatalogCardTileProps {
   card: CatalogCard;
@@ -21,21 +20,18 @@ interface CatalogCardTileProps {
   change: PriceChange | null;
   /** Adds owned copies to Collection. */
   onAddOwned: (card: CatalogCard, copies: number) => void;
-  /** Wants more copies on the Wishlist. */
-  onAddWanted: (card: CatalogCard, copies: number) => void;
   onWish: (card: CatalogCard, copies: number) => void;
   onUnwish: (card: CatalogCard) => void;
   onOpen: (card: CatalogCard) => void;
 }
 
-/** A card on Discover. The heart puts it on the Wishlist or takes it off, and + adds copies to Collection or the Wishlist. */
+/** A card on Discover. The heart puts it on the Wishlist or takes it off, and + adds copies to Collection. */
 export const CatalogCardTile = memo(function CatalogCardTile({
   card,
   owned,
   wishlisted,
   change,
   onAddOwned,
-  onAddWanted,
   onWish,
   onUnwish,
   onOpen,
@@ -49,10 +45,6 @@ export const CatalogCardTile = memo(function CatalogCardTile({
     to(card, amount);
     setAmount(1);
   };
-  const addChoices: MenuItem[] = [
-    { label: `Add ${amount} to Collection`, icon: "completed", onSelect: add(onAddOwned) },
-    { label: `Add ${amount} to Buylist`, icon: "wishlist", onSelect: add(onAddWanted) },
-  ];
 
   return (
     <article className="tile" data-number={card.cardNumber}>
@@ -75,7 +67,11 @@ export const CatalogCardTile = memo(function CatalogCardTile({
       <TileInfo name={card.name} number={card.cardNumber} printing={card} onOpen={() => onOpen(card)} />
       <TilePrice price={card.marketPrice} change={change} link={getTcgplayerLink(card, card)} ebay={getEbayLink(card)} name={card.name}>
         <TileAmount value={amount} onChange={setAmount}>
-          <TileAddMenu label={`Add ${card.name}`} items={addChoices} />
+          <TileAddButton
+            label={`Add ${amount} to Collection: ${card.name}`}
+            title={`Add ${amount} to Collection`}
+            onClick={add(onAddOwned)}
+          />
         </TileAmount>
       </TilePrice>
     </article>

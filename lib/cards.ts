@@ -559,12 +559,21 @@ export function moveWantedToIncoming(
   };
 }
 
+/** A write that's on its way. */
+export interface PendingWrite {
+  saved: Promise<void>;
+  /** Whether these cards have the change already. They get it before it's saved. */
+  isShown: (current: Card[]) => boolean;
+}
+
 /**
  * Adds owned copies of a catalog version straight to Collection, with their
  * Portfolio details if there are any. `from` is the holding they came out
- * of, changed in the same write.
+ * of, changed in the same write. `undo` takes only these copies back out, so it
+ * works after more were added. It needs the cards as they are by then, and
+ * leaves `from` alone.
  */
-export async function addVersionToCompleted(
+export function addVersionToCompleted(
   uid: string,
   version: CatalogCard,
   amount: number,
@@ -572,22 +581,61 @@ export async function addVersionToCompleted(
   lot?: Lot,
   from?: { id: string; left: NewHolding | null },
   wishlist: Card | null = null
-): Promise<void> {
+): PendingWrite & { undo: (current: Card[]) => PendingWrite } {
   const batch = writeBatch(db);
+  const entry = existing.length > 0 ? cardDoc(uid, existing[0].id) : doc(cardsCollection(uid));
   if (existing.length > 0) {
     addToExisting(batch, uid, existing, amount, { lot });
   } else {
-    batch.set(doc(cardsCollection(uid)), {
+    batch.set(entry, {
       ...completedCopyOf(ownedVersion(version), amount, excludeFromPlayset),
       ...(lot ? { lots: [lot] } : {}),
     });
   }
   if (from?.left) batch.set(holdingDoc(uid, from.id), holdingData(from.left));
   else if (from) batch.delete(holdingDoc(uid, from.id));
-  if (missing && playsetChange !== 0) needFewer(batch, uid, missing, playsetChange);
+  const hasCopies = (copies: number) => (current: Card[]) =>
+    (current.find((c) => c.id === entry.id)?.copiesAcquired ?? 0) === copies;
+  /** The list entries that need fewer now, and by how many. */
+  const lowered: { card: Card; by: number }[] = [];
+  const lower = (card: Card, by: number) => {
+    needFewer(batch, uid, card, by);
+    lowered.push({ card, by: Math.min(by, remainingCopies(card)) });
+  };
+  if (missing && playsetChange !== 0) lower(missing, playsetChange);
   // Bought copies come off the Wishlist.
-  if (wishlist) needFewer(batch, uid, wishlist, amount);
-  await batch.commit();
+  if (wishlist) lower(wishlist, amount);
+
+  return {
+    saved: batch.commit(),
+    isShown: hasCopies(existing.reduce((sum, c) => sum + c.copiesAcquired, amount)),
+    undo(current) {
+      const card = current.find((c) => c.id === entry.id && c.status === "completed");
+      // Already removed or moved somewhere else.
+      if (!card) return { saved: Promise.resolve(), isShown: () => true };
+      const back = writeBatch(db);
+      const left = Math.max(0, card.copiesAcquired - amount);
+      if (left === 0) back.delete(entry);
+      else back.update(entry, ownedCount(card, left));
+      for (const { card: listed, by } of lowered) {
+        const now = current.find((c) => c.id === listed.id && c.status === "active");
+        if (now) back.update(cardDoc(uid, now.id), { copiesWanted: now.copiesWanted + by, updatedAt: serverTimestamp() });
+        else back.set(cardDoc(uid, listed.id), savedData({ ...listed, copiesWanted: listed.copiesAcquired + by }));
+      }
+      return { saved: back.commit(), isShown: hasCopies(left) };
+    },
+  };
+}
+
+/** What changes on a Collection card when it has this many copies. */
+function ownedCount(card: Card, copies: number) {
+  return {
+    copiesWanted: copies,
+    copiesAcquired: copies,
+    // Saved shorter too, so details don't come back if the count goes up again.
+    ...(card.lots ? { lots: lotsWithin(card.lots, copies) } : {}),
+    updatedAt: serverTimestamp(),
+  };
 }
 
 /** Switches a Playset card to another version of the same number. Counts stay the same. */
@@ -624,13 +672,7 @@ export async function setCompletedCount(uid: string, card: Card, newCount: numbe
     await deleteCard(uid, card.id);
     return;
   }
-  await updateDoc(cardDoc(uid, card.id), {
-    copiesWanted: newCount,
-    copiesAcquired: newCount,
-    // Saved shorter too, so details don't come back if the count goes up again.
-    ...(card.lots ? { lots: lotsWithin(card.lots, newCount) } : {}),
-    updatedAt: serverTimestamp(),
-  });
+  await updateDoc(cardDoc(uid, card.id), ownedCount(card, newCount));
 }
 
 /** Saves a Collection card's copies and their details. `moveTo` adds copies to another portfolio in the same write. */
