@@ -83,6 +83,8 @@ export interface CatalogFilters {
   hideAlts?: boolean;
   /** Shows only alt arts. */
   hideBase?: boolean;
+  /** Shows only alt arts and SRs, in any version. */
+  altsAndSr?: boolean;
   query: string;
   /** Any of these rarities match. */
   rarity: string[];
@@ -122,6 +124,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
     }
     if (filters.hideAlts && c.isAltArt) return false;
     if (filters.hideBase && !c.isAltArt) return false;
+    if (filters.altsAndSr && !c.isAltArt && c.rarity !== "SR") return false;
     if (filters.chaseOnly && !isChaseCard(c)) return false;
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;

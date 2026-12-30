@@ -52,6 +52,8 @@ export interface ListFilters {
   color: string[];
   /** Shows only alt arts (AA, SP, Manga, TR and more). */
   hideBase: boolean;
+  /** Shows only alt arts and SRs, in any version. */
+  altsAndSr?: boolean;
   /** Leaves out alt arts (AA, SP, Manga, TR and more). Saved filters from before it existed don't have it. */
   hideAlts?: boolean;
   /** Collection and Buylist: only SECs, promos and alt arts (AA, SP, Manga, TR and more). */

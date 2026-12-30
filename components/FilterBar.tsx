@@ -30,11 +30,12 @@ const CUSTOM_SORT_OPTION: { value: SortOption; label: string } = { value: "custo
 export const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
 const BLOCK_OPTIONS = HIDEABLE_BLOCKS.map((b) => ({ value: b, label: `Block ${b}` }));
 
-type Version = "all" | "alts" | "base";
+type Version = "all" | "alts" | "altsAndSr" | "base";
 const VERSION_OPTIONS: PillTab<Version>[] = [
   { value: "all", label: "All" },
-  { value: "alts", label: "Alt arts only", title: "Shows only alt arts (AA, SP, Manga, TR and more)" },
-  { value: "base", label: "Base only", title: "Leaves out alt arts (AA, SP, Manga, TR and more)" },
+  { value: "alts", label: "Alt arts", title: "Shows only alt arts (AA, SP, Manga, TR and more)" },
+  { value: "altsAndSr", label: "Alts + SR", title: "Shows alt arts (AA, SP, Manga, TR and more) and every SR" },
+  { value: "base", label: "Base", title: "Leaves out alt arts (AA, SP, Manga, TR and more)" },
 ];
 
 const selectedNote = (count: number) => count > 0 && `${count} selected`;
@@ -89,7 +90,7 @@ export function FilterBar({
     // The Chase cards pill is beside Filters, not in it, so it stays.
     onChange({ ...NO_FILTERS, search: filters.search, chaseOnly: filters.chaseOnly });
   };
-  const version: Version = filters.hideBase ? "alts" : filters.hideAlts ? "base" : "all";
+  const version: Version = filters.hideBase ? "alts" : filters.altsAndSr ? "altsAndSr" : filters.hideAlts ? "base" : "all";
   const shownBlocks = HIDEABLE_BLOCKS.filter((b) => !filters.hideBlocks.includes(b));
   const chips: FilterChip[] = [];
   for (const r of filters.rarity) {
@@ -103,6 +104,9 @@ export function FilterBar({
   }
   if (filters.hideAlts) {
     chips.push({ label: "Base only", onRemove: () => set({ hideAlts: false }) });
+  }
+  if (filters.altsAndSr) {
+    chips.push({ label: "Alts + SR", onRemove: () => set({ altsAndSr: false }) });
   }
   if (filters.hideBase) {
     chips.push({ label: "Alt arts only", onRemove: () => set({ hideBase: false }) });
@@ -156,7 +160,7 @@ export function FilterBar({
               label="Version"
               value={version}
               options={VERSION_OPTIONS}
-              onChange={(v) => set({ hideBase: v === "alts", hideAlts: v === "base" })}
+              onChange={(v) => set({ hideBase: v === "alts", altsAndSr: v === "altsAndSr", hideAlts: v === "base" })}
               className="bg-raised [&_[data-picked]]:text-text"
             />
           </FilterSection>

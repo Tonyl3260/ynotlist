@@ -152,6 +152,7 @@ export default function CollectionPage({
       const match = resolveCatalogCard(c);
       if (!matches(match ?? { name: c.name }, c.name, c.cardNumber, match?.set, match?.subTypes)) return false;
       if (filters.hideBase && !isAltVersion(c)) return false;
+      if (filters.altsAndSr && match?.rarity !== "SR" && !isAltVersion(c)) return false;
       if (filters.hideAlts && isAltVersion(c)) return false;
       if (filters.chaseOnly && !isChaseVersion(c)) return false;
       if (filters.hideBlocks.length > 0) {
@@ -190,6 +191,7 @@ export default function CollectionPage({
     filters.color.length > 0 ||
     filters.set.length > 0 ||
     filters.hideBase ||
+    !!filters.altsAndSr ||
     !!filters.hideAlts ||
     !!filters.chaseOnly ||
     filters.hideBlocks.length > 0;

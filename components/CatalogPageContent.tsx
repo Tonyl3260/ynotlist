@@ -56,6 +56,7 @@ export default function CatalogPageContent() {
         hideBlocks: deferredFilters.hideBlocks,
         hideAlts: deferredFilters.hideAlts,
         hideBase: deferredFilters.hideBase,
+        altsAndSr: deferredFilters.altsAndSr,
         chaseOnly,
       }),
     [deferredFilters, chaseOnly]
