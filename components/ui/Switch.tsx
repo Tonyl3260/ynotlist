@@ -5,13 +5,15 @@ interface SwitchProps {
   /** Screen reader name, when the visible label isn't enough by itself. */
   ariaLabel?: string;
   title?: string;
-  /** The word beside the switch that says which state it's in. */
-  stateText: string;
+  /** The word beside the switch that says which state it's in. Left out where the switch alone says it. */
+  stateText?: string;
   /** Fills the row: the label on the left, the switch on the right. */
   spread?: boolean;
+  /** A plain label, for a switch beside a bigger action. */
+  quiet?: boolean;
 }
 
-export function Switch({ checked, onToggle, label, ariaLabel = label, title, stateText, spread }: SwitchProps) {
+export function Switch({ checked, onToggle, label, ariaLabel = label, title, stateText, spread, quiet }: SwitchProps) {
   return (
     <button
       type="button"
@@ -34,8 +36,10 @@ export function Switch({ checked, onToggle, label, ariaLabel = label, title, sta
           }`}
         />
       </span>
-      <span className={`font-semibold ${spread ? "order-last mr-auto" : ""}`}>{label}</span>
-      <span className={`${spread ? "" : "min-w-12 text-left"} ${checked ? "" : "text-muted"}`}>{stateText}</span>
+      <span className={`${quiet ? "text-muted" : "font-semibold"} ${spread ? "order-last mr-auto" : ""}`}>{label}</span>
+      {stateText !== undefined && (
+        <span className={`${spread ? "" : "min-w-12 text-left"} ${checked ? "" : "text-muted"}`}>{stateText}</span>
+      )}
     </button>
   );
 }

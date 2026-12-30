@@ -91,7 +91,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
 
   if (showPrices && printing) {
     return (
-      <Modal title={name} description={subtitle || undefined} width="sm:max-w-4xl" onClose={onClose}>
+      <Modal title={name} description={subtitle || undefined} width="sm:max-w-5xl" onClose={onClose}>
         <button type="button" autoFocus onClick={() => setShowPrices(false)} className="btn btn-quiet mb-4">
           <Icon name="chevron" className="h-4 w-4 rotate-90 text-muted" />
           Back to card
@@ -102,7 +102,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
   }
 
   return (
-    <Modal title={name} description={subtitle || undefined} width="sm:max-w-4xl" onClose={onClose}>
+    <Modal title={name} description={subtitle || undefined} width="sm:max-w-5xl" onClose={onClose}>
       {/* Two columns on desktop. On phones their parts are laid out as one grid, with the price beside the picture. */}
       <div className="grid grid-cols-[42%_1fr] gap-4 sm:grid-cols-[15.25rem_1fr] sm:gap-7">
         <div className="space-y-5 max-sm:contents">
@@ -347,7 +347,7 @@ function SavedControls({
       label="Exclude from playset"
       checked={!!card.excludeFromPlayset}
       onToggle={() => void actions.setExcluded([card], !card.excludeFromPlayset)}
-      stateText={card.excludeFromPlayset ? "On" : "Off"}
+      quiet
     />
   );
 
@@ -396,7 +396,7 @@ function SavedControls({
                 onAdd: (copies) => actions.setNeeded(card, remainingCopies(card) + copies),
               },
             ]}
-            toggle={card.section === "playables" && <ExcludeAltsSwitch />}
+            toggle={card.section === "playables" && <ExcludeAltsSwitch quiet />}
           />
           {card.section === "playables" && <p className="-mt-2 text-xs text-muted">{EXCLUDE_ALTS_HINT}</p>}
         </>
@@ -481,9 +481,9 @@ function AddPanel({ buttons, toggle }: { buttons: (AddButton | false | null | un
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       {toggle && <div className="-ml-2 flex">{toggle}</div>}
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <div className="ml-auto flex items-center gap-2">
         <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
         <div className="inline-flex">
           <button
@@ -491,9 +491,8 @@ function AddPanel({ buttons, toggle }: { buttons: (AddButton | false | null | un
             onClick={() => void add()}
             disabled={pending}
             aria-busy={pending}
-            className="btn btn-add rounded-r-none! pr-3!"
+            className="btn btn-add rounded-r-none! pr-4!"
           >
-            <Icon name={PLACE_ICONS[current.place]} className="h-4 w-4" />
             Add to {current.place}
           </button>
           <Menu
@@ -554,7 +553,7 @@ function AddCopies({
             onToggle={() =>
               entries.length > 0 ? void actions.setExcluded(entries, !excluded) : setExcludeIfNew(!excluded)
             }
-            stateText={excluded ? "On" : "Off"}
+            quiet
           />
         )
       }
