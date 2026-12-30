@@ -1,8 +1,8 @@
 // Checks when sets leave the Leaks page, which cards pair up, and how
 // robots.txt files are read. No network or emulator. Run with: npm run test-leaks
 import assert from "node:assert/strict";
-import { catalogCards, releaseDateOf } from "../lib/catalog.ts";
-import { findPairs, sortPairs, typesOf } from "../lib/leak-pairs.ts";
+import { catalogCards, releaseDateOf, typesOf } from "../lib/catalog.ts";
+import { findPairs, sortPairs } from "../lib/leak-pairs.ts";
 import { isRetired, settleReleased } from "../lib/leak-rules.ts";
 import { isPlainAltArt } from "../lib/printings.ts";
 import { isAllowed } from "./polite-fetch.ts";

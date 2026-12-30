@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { rotationBlock } from "@/lib/blocks";
-import { catalogCardId, colorsOf } from "@/lib/catalog";
-import { findPairs, fitsType, sortPairs, typesOf, type PairSort } from "@/lib/leak-pairs";
+import { catalogCardId, colorsOf, typesOf } from "@/lib/catalog";
+import { findPairs, fitsType, sortPairs, type PairSort } from "@/lib/leak-pairs";
 import type { LeakedCard } from "@/lib/leaks";
 import type { CatalogCard } from "@/lib/types";
 import type { PriceChange } from "@/lib/use-price-changes";

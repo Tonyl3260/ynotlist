@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { HIDEABLE_BLOCKS } from "@/lib/blocks";
-import { catalogColors, catalogSets } from "@/lib/catalog";
+import { catalogColors, catalogSets, catalogTypes } from "@/lib/catalog";
 import { NO_FILTERS, type ListFilters } from "@/lib/collection-context";
 import { isDateAddedSort, type SortOption } from "@/lib/sort";
 import { ColorDot } from "./ColorDot";
@@ -28,6 +28,7 @@ const DATE_ADDED_SORT_OPTIONS: { value: SortOption; label: string }[] = [
 ];
 const CUSTOM_SORT_OPTION: { value: SortOption; label: string } = { value: "custom", label: "My order" };
 export const COLOR_OPTIONS = catalogColors.map((c) => ({ value: c, label: c, mark: <ColorDot color={c} /> }));
+const TYPE_OPTIONS = catalogTypes.map((t) => ({ value: t, label: t }));
 const BLOCK_OPTIONS = HIDEABLE_BLOCKS.map((b) => ({ value: b, label: `Block ${b}` }));
 
 type Version = "all" | "alts" | "altsAndSr" | "base";
@@ -101,6 +102,9 @@ export function FilterBar({
   }
   for (const s of filters.set) {
     chips.push({ label: s, onRemove: () => set({ set: filters.set.filter((v) => v !== s) }) });
+  }
+  for (const t of filters.subTypes) {
+    chips.push({ label: t, onRemove: () => set({ subTypes: filters.subTypes.filter((v) => v !== t) }) });
   }
   if (filters.hideAlts) {
     chips.push({ label: "Base only", onRemove: () => set({ hideAlts: false }) });
@@ -176,6 +180,17 @@ export function FilterBar({
                   .map((s) => ({ value: s, label: s }))
               }
               onChange={(value) => set({ set: value })}
+              className="bg-raised!"
+            />
+          </FilterSection>
+          <FilterSection title="Archetype" note={selectedNote(filters.subTypes.length)}>
+            <MultiSelect
+              label="Archetype"
+              allLabel="All archetypes"
+              value={filters.subTypes}
+              options={TYPE_OPTIONS}
+              onChange={(subTypes) => set({ subTypes })}
+              searchPlaceholder="Search archetypes"
               className="bg-raised!"
             />
           </FilterSection>

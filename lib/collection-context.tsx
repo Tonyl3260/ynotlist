@@ -50,6 +50,8 @@ export interface ListFilters {
   set: string[];
   /** Any of these colors match. */
   color: string[];
+  /** Any of these types (archetypes) match. */
+  subTypes: string[];
   /** Shows only alt arts (AA, SP, Manga, TR and more). */
   hideBase: boolean;
   /** Shows only alt arts and SRs, in any version. */
@@ -62,7 +64,7 @@ export interface ListFilters {
   hideBlocks: HideableBlock[];
 }
 
-export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], hideBase: false, hideBlocks: [] };
+export const NO_FILTERS: ListFilters = { search: "", rarity: [], set: [], color: [], subTypes: [], hideBase: false, hideBlocks: [] };
 
 /** Each page has its own search and filters. */
 /** What each owned status is called on the page. */

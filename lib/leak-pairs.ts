@@ -1,5 +1,5 @@
 import { PROMO_RARITY, PROMO_SET } from "./blocks";
-import { catalogCards, catalogSubTypes, findBasePrinting, getCanonicalCards, releaseDateOf, splitSubTypes } from "./catalog";
+import { catalogCards, findBasePrinting, getCanonicalCards, releaseDateOf, typesOf } from "./catalog";
 import type { LeakedCard } from "./leaks";
 import { hasAltArtTag, isPlainAltArt } from "./printings";
 import type { CatalogCard } from "./types";
@@ -18,32 +18,6 @@ export interface LeakPairs {
   /** Alt arts and SPs. No mangas, and no promos, which are mostly prize cards. */
   alts: Pair[];
 }
-
-/** Text made up of two or more of these names in a row, or null. Tries the names in order. */
-function splitRunTogether(text: string, names: string[], isWhole = true): string[] | null {
-  for (const name of names) {
-    if (name === text) {
-      if (isWhole) continue;
-      return [name];
-    }
-    if (!text.startsWith(`${name} `)) continue;
-    const rest = splitRunTogether(text.slice(name.length + 1), names, false);
-    if (rest) return [name, ...rest];
-  }
-  return null;
-}
-
-// Longest first, so "New Giant Pirates" is tried before "Giant".
-const LISTED = [...catalogSubTypes].sort((a, b) => b.length - a.length);
-const TYPE_NAMES = LISTED.filter((name) => !splitRunTogether(name, LISTED));
-
-/** Some cards' types come with nothing between them (splitSubTypes in lib/catalog.ts). These are the real ones, by that text. */
-const RUN_TOGETHER = new Map(LISTED.map((text) => [text, splitRunTogether(text, TYPE_NAMES)]));
-
-/** Each of a card's types by its exact name. */
-export const typesOf = (subTypes: string | null): string[] => [
-  ...new Set(splitSubTypes(subTypes).flatMap((t) => RUN_TOGETHER.get(t) ?? [t])),
-];
 
 /** Whether a card with `own` types fits a type. "Former Roger Pirates" takes in "Roger Pirates" too, but not the other way around. */
 export const fitsType = (own: string[], type: string): boolean =>

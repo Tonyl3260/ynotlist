@@ -76,6 +76,48 @@ export function splitSubTypes(subTypes: string | null): string[] {
 
 export const catalogSubTypes = uniqueSorted(catalogCards.flatMap((c) => splitSubTypes(c.subTypes)));
 
+/** Text made up of two or more of these names in a row, or null. Tries the names in order. */
+function splitRunTogether(text: string, names: string[], isWhole = true): string[] | null {
+  for (const name of names) {
+    if (name === text) {
+      if (isWhole) continue;
+      return [name];
+    }
+    if (!text.startsWith(`${name} `)) continue;
+    const rest = splitRunTogether(text.slice(name.length + 1), names, false);
+    if (rest) return [name, ...rest];
+  }
+  return null;
+}
+
+// Longest first, so "New Giant Pirates" is tried before "Giant".
+const LISTED = [...catalogSubTypes].sort((a, b) => b.length - a.length);
+const TYPE_NAMES = LISTED.filter((name) => !splitRunTogether(name, LISTED));
+
+/** Some cards' types come with nothing between them (splitSubTypes). These are the real ones, by that text. */
+const RUN_TOGETHER = new Map(LISTED.map((text) => [text, splitRunTogether(text, TYPE_NAMES)]));
+
+/** Each of a card's types by its exact name. */
+export const typesOf = (subTypes: string | null): string[] => [
+  ...new Set(splitSubTypes(subTypes).flatMap((t) => RUN_TOGETHER.get(t) ?? [t])),
+];
+
+/** Spelled "FILM" on some cards and "Film" on others. */
+const typeKey = (type: string) => type.toLowerCase();
+
+/** Every type to filter by, once each. Leaves out typos in the data, like "?" and "2000". */
+export const catalogTypes: string[] = [
+  ...new Map(
+    TYPE_NAMES.filter((name) => /[a-z]/i.test(name) && !name.includes("\\")).map((name) => [typeKey(name), name])
+  ).values(),
+].sort((a, b) => a.localeCompare(b));
+
+/** Whether a card has any of these types. */
+export function hasAnyType(card: Pick<CatalogCard, "subTypes">, types: string[]): boolean {
+  const wanted = types.map(typeKey);
+  return typesOf(card.subTypes).some((t) => wanted.includes(typeKey(t)));
+}
+
 export interface CatalogFilters {
   /** Leaves out the cards of these blocks (rotationBlock). */
   hideBlocks?: HideableBlock[];
@@ -92,6 +134,7 @@ export interface CatalogFilters {
   set: string[];
   /** Any of these colors match. */
   color: string[];
+  /** Any of these types match. */
   subTypes: string[];
   /** Only chase cards (isChaseCard). */
   chaseOnly?: boolean;
@@ -129,10 +172,7 @@ export function filterCatalog(cards: CatalogCard[], filters: CatalogFilters): Ca
     if (filters.rarity.length > 0 && !filters.rarity.includes(c.rarity)) return false;
     if (filters.set.length > 0 && !filters.set.includes(c.set)) return false;
     if (filters.color.length > 0 && !colorsOf(c).some((col) => filters.color.includes(col))) return false;
-    if (filters.subTypes.length > 0) {
-      const cardSubTypes = splitSubTypes(c.subTypes);
-      if (!filters.subTypes.some((st) => cardSubTypes.includes(st))) return false;
-    }
+    if (filters.subTypes.length > 0 && !hasAnyType(c, filters.subTypes)) return false;
     return matches(c, c.name, c.cardNumber, searchWords(c), c.subTypes);
   });
 }

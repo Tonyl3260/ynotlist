@@ -52,7 +52,7 @@ export default function CatalogPageContent() {
         rarity: deferredFilters.rarity,
         set: deferredFilters.set,
         color: deferredFilters.color,
-        subTypes: [],
+        subTypes: deferredFilters.subTypes,
         hideBlocks: deferredFilters.hideBlocks,
         hideAlts: deferredFilters.hideAlts,
         hideBase: deferredFilters.hideBase,

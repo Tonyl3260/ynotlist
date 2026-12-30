@@ -10,6 +10,7 @@ import {
   catalogRarities,
   colorsOf,
   computeOwnedByCardNumber,
+  hasAnyType,
   planBaseMerges,
   planPrintingReview,
   resolveCatalogCard,
@@ -147,7 +148,8 @@ export default function CollectionPage({
 
   const visibleCards = useMemo(() => {
     const matches = catalogSearch(filters.search);
-    const hasCatalogFilter = filters.rarity.length > 0 || filters.set.length > 0 || filters.color.length > 0;
+    const hasCatalogFilter = 
+      filters.rarity.length > 0 || filters.set.length > 0 || filters.color.length > 0 || filters.subTypes.length > 0;
     const filtered = tabCards.filter((c) => {
       const match = resolveCatalogCard(c);
       if (!matches(match ?? { name: c.name }, c.name, c.cardNumber, match?.set, match?.subTypes)) return false;
@@ -160,13 +162,14 @@ export default function CollectionPage({
         if (block && filters.hideBlocks.includes(block)) return false;
       }
       if (!hasCatalogFilter) return true;
-      // Rarity, set and color come from the catalog, so a card with no
+      // Rarity, set, color and type come from the catalog, so a card with no
       // catalog match can't pass any of them.
       return (
         !!match &&
         (filters.rarity.length === 0 || filters.rarity.includes(match.rarity)) &&
         (filters.set.length === 0 || filters.set.includes(match.set)) &&
-        (filters.color.length === 0 || colorsOf(match).some((col) => filters.color.includes(col)))
+        (filters.color.length === 0 || colorsOf(match).some((col) => filters.color.includes(col))) &&
+        (filters.subTypes.length === 0 || hasAnyType(match, filters.subTypes))
       );
     });
     return sortCards(filtered, sort, (c) => resolveCatalogCard(c)?.marketPrice ?? null, {
@@ -190,6 +193,7 @@ export default function CollectionPage({
     filters.rarity.length > 0 ||
     filters.color.length > 0 ||
     filters.set.length > 0 ||
+    filters.subTypes.length > 0 ||
     filters.hideBase ||
     !!filters.altsAndSr ||
     !!filters.hideAlts ||
