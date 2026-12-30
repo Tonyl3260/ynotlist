@@ -7,6 +7,30 @@
     "subTypes": "East Blue / Mountain Bandits",
     "cardText": "[On Play] K.O. up to 1 of your opponent's Characters with 2000 base power or less."
   },
+  "EB06-005": {
+    "name": "Portgas.D.Ace",
+    "revealedOn": "2026-12-30",
+    "rarity": "R",
+    "type": "Character",
+    "color": "Red",
+    "cost": "6",
+    "power": "8000",
+    "attribute": "Special",
+    "subTypes": "Alabasta / Whitebeard Pirates",
+    "cardText": "[On Play] If your Leader is [Portgas.D.Ace], play up to 1 [Monkey.D.Luffy] with 6000 power or less or up to 1 Character card with a type including \"Whitebeard Pirates\" and 6000 power or less, from your hand. Then, you cannot play Character cards during this turn."
+  },
+  "EB06-012": {
+    "name": "Adio & Divine Breath",
+    "revealedOn": "2026-12-17",
+    "rarity": "R",
+    "type": "Character",
+    "color": "Green",
+    "cost": "9",
+    "power": "10000",
+    "attribute": "Special",
+    "subTypes": "ODYSSEY",
+    "cardText": "[On Play] If your Leader has the {ODYSSEY} type, rest up to 1 of your opponent's Characters and K.O. up to 1 of your opponent's rested Characters with a cost of 5 or less. Then, up to 1 of your opponent's rested Characters will not become active in your opponent's next Refresh Phase."
+  },
   "EB06-026": {
     "cost": "2",
     "power": "3000",
@@ -28,5 +52,13 @@
     "attribute": "Special",
     "subTypes": "The Seven Warlords of the Sea / Thriller Bark Pirates",
     "cardText": "All of your Characters gain +4 cost. [On Play] If your Leader has the {Thriller Bark Pirates} type, play up to 3 {Thriller Bark Pirates} type Character cards with a cost of 4 or less and different card names from your trash rested."
+  },
+  "EB06-057": {
+    "cost": "2",
+    "power": "2000",
+    "counter": 2000,
+    "attribute": "Special",
+    "subTypes": "Thriller Bark Pirates",
+    "cardText": "[On K.O.] Draw 1 card. [Activate:Main] [Once Per Turn] Rest up to 1 of your opponent's Characters with a cost equal to or less than the number of your opponent's Life cards. Then, rest this Character."
   }
 }

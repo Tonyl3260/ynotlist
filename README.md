@@ -160,6 +160,9 @@ A brand-new card can have a picture a day or two before its text is typed out an
 the text sooner, put it in `data/leak-text.json` on `main` (GitHub's website works too). It shows
 up a few minutes later, and TCGplayer's text replaces it once it's there.
 
+If every source missed a card, add it there too, with its `name` and `revealedOn` date, like EB06-012.
+It has no picture until one of the sources does.
+
 ## Email notifications
 
 The **Send notifications** workflow (`.github/workflows/notify.yml`) runs after

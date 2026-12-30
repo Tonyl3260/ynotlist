@@ -13,7 +13,8 @@
  * - Bandai's page for the set has pictures, closer to release. It can also show
  *   cards the others don't have yet.
  * - data/leak-text.json has text typed from the picture, for cards none of
- *   them have text for yet. Theirs is used once they do.
+ *   them have text for yet. Theirs is used once they do. One with a `name` and
+ *   `revealedOn` is a whole card, for a reveal all of them missed.
  *
  * Sites are read by scripts/polite-fetch.ts, one request per page. If any of
  * them fails or refuses, nothing is written: the last list stays up, and the
@@ -97,6 +98,13 @@ type Facts = Pick<
   LeakedCard,
   "rarity" | "type" | "color" | "cost" | "life" | "power" | "counter" | "attribute" | "subTypes" | "cardText"
 >;
+
+/** An entry in data/leak-text.json. */
+type TypedCard = Partial<Facts> & {
+  name?: string;
+  /** YYYY-MM-DD */
+  revealedOn?: string;
+};
 
 interface Spoiler {
   name: string;
@@ -250,7 +258,7 @@ async function checkSet(set: UpcomingSet, revealsUrl: string, group: TcgGroup | 
   const listedProducts = group ? await loadProducts(group.groupId) : [];
   const known = set.cards;
   const products = new Map(listedProducts.map((p) => [p.productId, p]));
-  const typed: Record<string, Partial<Facts> | undefined> = leakText;
+  const typed: Record<string, TypedCard | undefined> = leakText;
 
   /** The regular version's picture. A full-size one if there is one, or else the small copy. */
   async function pictureOf(cardNumber: string, tcgplayer: string | null, old: LeakedCard | undefined) {
@@ -296,7 +304,8 @@ async function checkSet(set: UpcomingSet, revealsUrl: string, group: TcgGroup | 
   // Shown, but not on TCGplayer yet.
   const listed = new Set([...found.values()].map((c) => c.cardNumber));
   const inSet = (cardNumber: string) => codes.includes(cardNumber.split("-")[0]);
-  const shown = new Set([...official.keys(), ...spoilers.keys()].filter(inSet));
+  const typedCards = Object.keys(typed).filter((n) => typed[n]?.name);
+  const shown = new Set([...official.keys(), ...spoilers.keys(), ...typedCards].filter(inSet));
   // Reveals pages can drop a set once it's out. Its cards stay until it retires.
   if (set.releasedOn < today) for (const c of known) if (c.productId === null) shown.add(c.cardNumber);
   for (const cardNumber of shown) {
@@ -305,12 +314,12 @@ async function checkSet(set: UpcomingSet, revealsUrl: string, group: TcgGroup | 
     const spoiler = spoilers.get(cardNumber);
     add({
       cardNumber,
-      name: spoiler?.name ?? official.get(cardNumber)?.name ?? old?.name ?? cardNumber,
+      name: spoiler?.name ?? official.get(cardNumber)?.name ?? typed[cardNumber]?.name ?? old?.name ?? cardNumber,
       productId: null,
       ...fillFacts(spoiler?.facts, typed[cardNumber], old),
       ...(await pictureOf(cardNumber, null, old)),
-      revealedOn: spoiler?.revealedOn ?? old?.revealedOn ?? today,
-      ...((spoiler || old?.isRevealDate) && { isRevealDate: true }),
+      revealedOn: spoiler?.revealedOn ?? typed[cardNumber]?.revealedOn ?? old?.revealedOn ?? today,
+      ...((spoiler || typed[cardNumber]?.revealedOn || old?.isRevealDate) && { isRevealDate: true }),
     }, old);
   }
 
