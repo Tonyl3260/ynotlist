@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { cardTextOf, useCardTexts } from "@/lib/card-text";
 import { catalogCardId, getCardVersions, isAltVersion, targetCopies } from "@/lib/catalog";
 import { useCollection, type CardActions } from "@/lib/collection-context";
+import { useOwnedCopies } from "@/lib/use-owned-copies";
 import { getEbayLink } from "@/lib/ebay";
 import { useReveal } from "@/lib/leaks";
 import { hasVersionTag, versionTags } from "@/lib/printings";
@@ -14,11 +15,12 @@ import { meterFor } from "./CardTile";
 import { MarketWatch } from "./MarketWatch";
 import { MoveCopies } from "./MoveCopies";
 import { EXCLUDE_ALTS_HINT, ExcludeAltsSwitch } from "./ExcludeAltsSwitch";
-import { PlaysetMeter, playsetLabel, versionLabel } from "./PlaysetMeter";
+import { PlaysetMeter, playsetLabel } from "./PlaysetMeter";
 import { PriceHistory } from "./PriceHistory";
 import { PriceLink } from "./PriceLink";
 import { Stepper } from "./Stepper";
 import { Icon, type IconName } from "./ui/icons";
+import { Menu } from "./ui/Menu";
 import { Modal } from "./ui/Modal";
 import { Switch } from "./ui/Switch";
 
@@ -81,6 +83,8 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
   const hasOtherVersions = versions.some((v) => v !== openedPrinting);
   const link = getTcgplayerLink(printing, { name: shownCard?.name ?? printing?.name, cardNumber });
   const ebay = getEbayLink({ name, cardNumber });
+  const { wishlisted } = useOwnedCopies();
+  const actions = saved?.actions ?? catalog?.actions;
   const subtitle = [cardNumber, printing?.set, printing?.rarity, printing?.isAltArt && "Alt art"]
     .filter(Boolean)
     .join(" · ");
@@ -102,8 +106,17 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
       {/* Two columns on desktop. On phones their parts are laid out as one grid, with the price beside the picture. */}
       <div className="grid grid-cols-[42%_1fr] gap-4 sm:grid-cols-[15.25rem_1fr] sm:gap-7">
         <div className="space-y-5 max-sm:contents">
-          <div className="max-sm:order-1">
+          <div className="relative max-sm:order-1">
             <TiltArt src={imageSrc} alt={name} />
+            {printing && actions && (
+              <WishlistHeart
+                name={printing.name}
+                on={wishlisted.has(catalogCardId(printing))}
+                onToggle={(on) =>
+                  void (on ? actions.addToWishlist(printing, 1) : actions.removeFromWishlist(printing))
+                }
+              />
+            )}
           </div>
           {printing && (
             <div className="max-sm:order-4 max-sm:col-span-full">
@@ -113,9 +126,10 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
         </div>
 
         <div className="min-w-0 space-y-5 max-sm:contents">
-          <div className="space-y-3 max-sm:order-2">
+          {/* Price on the left, links on the right; the links wrap under it where they don't fit. */}
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 max-sm:order-2">
             {printing && (
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <p className="text-3xl font-black leading-none max-sm:text-2xl max-sm:leading-none max-[22rem]:text-lg max-[22rem]:leading-none">{formatPrice(printing)}</p>
                   {printing.productId && (
@@ -173,12 +187,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
                   version={otherVersion}
                   entries={saved.completedOf(otherVersion)}
                   actions={saved.actions}
-                  onWant={
-                    saved.card.section === "aa_wishlist" || saved.card.status !== "active"
-                      ? (copies) => void saved.actions.addMoreToWishlist(otherVersion, copies)
-                      : undefined
-                  }
-                  wantedIn={saved.card.status === "active" ? "Buylist" : "Wishlist"}
+                  playsetOwned={saved.playsetOwned}
                   onUse={
                     saved.card.section === "playables" && saved.card.status === "active"
                       ? () => {
@@ -192,18 +201,7 @@ export function CardDetailPopout({ printing: openedPrinting, saved, catalog, not
               )}
               {catalog && printing && (
                 <>
-                  <div>
-                    <VersionOwned count={catalog.versionOwned(printing)} />
-                    <PlaysetMeter
-                      owned={catalog.versionOwned(printing)}
-                      total={targetCopies(printing.cardNumber)}
-                      label={versionLabel(catalog.versionOwned(printing), targetCopies(printing.cardNumber))}
-                      className="h-2!"
-                    />
-                    <p className="mt-1.5 text-sm text-muted">
-                      {playsetLabel(catalog.owned, targetCopies(printing.cardNumber))}
-                    </p>
-                  </div>
+                  <YourCopies version={printing} versionOwned={catalog.versionOwned(printing)} playsetOwned={catalog.owned} />
                   <CatalogCardControls key={catalogCardId(printing)} version={printing} catalog={catalog} />
                 </>
               )}
@@ -244,8 +242,6 @@ function ControlRow({ label, hint, children }: { label: string; hint?: string; c
   );
 }
 
-/** Buttons side by side at the same width, or stacked where they don't fit. */
-const ACTIONS = "flex flex-wrap gap-2 *:flex-auto *:px-3";
 
 /** Leans toward a mouse pointer like a card held to the light. Still on touch and with reduced motion. */
 export function TiltArt({ src, alt }: { src: string | undefined; alt: string }) {
@@ -361,12 +357,8 @@ function SavedControls({
             )}
           </div>
           {printing && (
-            <AddCopies
-              version={printing}
-              entries={completedOf(printing)}
-              actions={actions}
-              want={{ label: "Wishlist", onAdd: (copies) => void actions.addMoreToWishlist(printing, copies) }}
-            />
+            // Its own "Exclude from playset" is above.
+            <AddCopies version={printing} entries={completedOf(printing)} actions={actions} showExclude={false} />
           )}
           <MoveCopies card={card} actions={actions} />
         </>
@@ -421,14 +413,13 @@ function SavedControls({
   );
 }
 
-type Place = "Collection" | "Incoming" | "Wishlist" | "Buylist" | "Sell";
+type Place = "Collection" | "Incoming" | "Sell" | "Buylist";
 
 const PLACE_ICONS: Record<Place, IconName> = {
   Collection: "completed",
   Incoming: "incoming",
-  Wishlist: "heart",
-  Buylist: "missing",
   Sell: "portfolio",
+  Buylist: "missing",
 };
 
 interface AddButton {
@@ -436,64 +427,97 @@ interface AddButton {
   onAdd: (copies: number) => void | Promise<void>;
 }
 
-/**
- * The one "Add copies" block on every card, so its buttons are always in the
- * same order: Collection first (the main one), then Incoming, then the rest.
- */
-function AddPanel({ buttons, children }: { buttons: (AddButton | false | null | undefined)[]; children?: ReactNode }) {
-  const [copies, setCopies] = useState(1);
-  const [pending, setPending] = useState<Place | null>(null);
-  const shown = buttons.filter((b): b is AddButton => !!b);
+/** The last place picked in the Add menu, kept for the next card. */
+const PLACE_KEY = "ynotlist:add-to";
 
-  async function add({ place, onAdd }: AddButton) {
-    if (pending) return;
-    setPending(place);
+function rememberedPlace(): Place | null {
+  try {
+    return localStorage.getItem(PLACE_KEY) as Place | null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The one Add row on every card: an optional toggle on the left, then the
+ * count and a split button. Its menu picks where copies go, and the main
+ * button keeps that choice.
+ */
+function AddPanel({ buttons, toggle }: { buttons: (AddButton | false | null | undefined)[]; toggle?: ReactNode }) {
+  const [copies, setCopies] = useState(1);
+  const [pending, setPending] = useState(false);
+  const [picked, setPicked] = useState(rememberedPlace);
+  const shown = buttons.filter((b): b is AddButton => !!b);
+  const current = shown.find((b) => b.place === picked) ?? shown[0];
+  if (!current) return null;
+
+  function pick(place: Place) {
+    setPicked(place);
     try {
-      await onAdd(copies);
+      localStorage.setItem(PLACE_KEY, place);
+    } catch {
+      // Private mode: it's kept until the popout closes.
+    }
+  }
+
+  async function add() {
+    if (pending) return;
+    setPending(true);
+    try {
+      await current.onAdd(copies);
       setCopies(1);
     } finally {
-      setPending(null);
+      setPending(false);
     }
   }
 
   return (
-    <div className="space-y-3 border-t border-line pt-4">
-      <ControlRow label="Add copies">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
+      {toggle && <div className="-ml-2 flex">{toggle}</div>}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         <Stepper label="Copies to add" value={copies} min={1} onStep={setCopies} />
-      </ControlRow>
-      <div className={ACTIONS}>
-        {shown.map((b, i) => (
+        <div className="inline-flex">
           <button
-            key={b.place}
             type="button"
-            onClick={() => void add(b)}
-            disabled={pending !== null}
-            aria-busy={pending === b.place}
-            className={`btn ${i === 0 ? "btn-add" : "btn-quiet"} whitespace-nowrap`}
+            onClick={() => void add()}
+            disabled={pending}
+            aria-busy={pending}
+            className="btn btn-add rounded-r-none! pr-3!"
           >
-            <Icon name={PLACE_ICONS[b.place]} className={`h-4 w-4 ${i === 0 ? "" : "text-muted"}`} />
-            Add {copies} to {b.place}
+            <Icon name={PLACE_ICONS[current.place]} className="h-4 w-4" />
+            Add to {current.place}
           </button>
-        ))}
+          <Menu
+            label="Choose where to add"
+            items={shown.map((b) => ({
+              label: b.place,
+              icon: PLACE_ICONS[b.place],
+              checked: b.place === current.place,
+              onSelect: () => pick(b.place),
+            }))}
+            className="btn btn-add rounded-l-none! border-l-black/25! px-2.5!"
+          >
+            <Icon name="chevron" className="h-4 w-4" />
+          </Menu>
+        </div>
       </div>
-      {children}
     </div>
   );
 }
 
-/** Adds copies of one version to Collection, Incoming, a list, or Sell. */
+/** Adds copies of one version to Collection, Incoming or Sell. */
 function AddCopies({
   version,
   entries,
   actions,
-  want,
+  showExclude = true,
 }: {
   version: CatalogCard;
   /** This version's entries in Collection. */
   entries: Card[];
   actions: CardActions;
-  /** The list it can also go on, if any. */
-  want?: { label: "Wishlist" | "Buylist"; onAdd: (copies: number) => void };
+  /** Off where the card shows its own switch. */
+  showExclude?: boolean;
 }) {
   const { excludeAlts } = useCollection();
   // Used for the first copies added; after that the Collection entry has its own setting.
@@ -505,16 +529,15 @@ function AddCopies({
       buttons={[
         { place: "Collection", onAdd: (copies) => actions.addVersion(version, copies, excludeIfNew) },
         { place: "Incoming", onAdd: (copies) => actions.addToOwned("incoming", version, copies, excludeIfNew) },
-        want && { place: want.label, onAdd: want.onAdd },
         // Copies you already own are moved to Sell instead: see MoveCopies.
         entries.length === 0 && {
           place: "Sell",
           onAdd: (copies) => actions.addToOwned("selling", version, copies, excludeIfNew),
         },
       ]}
-    >
-      {version.isAltArt && (
-        <div className="-ml-2 flex">
+      toggle={
+        showExclude &&
+        version.isAltArt && (
           <Switch
             label="Exclude from playset"
             checked={excluded}
@@ -523,9 +546,62 @@ function AddCopies({
             }
             stateText={excluded ? "On" : "Off"}
           />
-        </div>
-      )}
-    </AddPanel>
+        )
+      }
+    />
+  );
+}
+
+/** "Your copies", how many of the playset and of this version, and the playset bar. */
+function YourCopies({
+  version,
+  versionOwned,
+  playsetOwned,
+}: {
+  version: CatalogCard;
+  versionOwned: number;
+  playsetOwned: number;
+}) {
+  const total = targetCopies(version.cardNumber);
+  return (
+    <div>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+        <p className="font-semibold">Your copies</p>
+        <p className="text-muted">
+          {playsetOwned}/{total} playset · {versionName(version)} ×{versionOwned}
+        </p>
+      </div>
+      <PlaysetMeter owned={playsetOwned} total={total} label={playsetLabel(playsetOwned, total)} className="h-2!" />
+    </div>
+  );
+}
+
+/** What a version is called next to the others, e.g. "Parallel", or "Regular". */
+function versionName(v: CatalogCard): string {
+  return (
+    versionTags(v.name)
+      .filter((tag) => hasVersionTag(`(${tag})`))
+      .join(", ") || "Regular"
+  );
+}
+
+/** Round heart on the card picture: filled when this version is on the Wishlist. */
+function WishlistHeart({ name, on, onToggle }: { name: string; on: boolean; onToggle: (on: boolean) => void }) {
+  const label = on ? "Remove from Wishlist" : "Add to Wishlist";
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(!on)}
+      aria-pressed={on}
+      aria-label={`${label}: ${name}`}
+      title={label}
+      // The ::after makes the tap area 44px.
+      className={`press absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm hover:bg-black/70 touch:after:absolute touch:after:-inset-1 ${
+        on ? "text-link" : "text-white"
+      }`}
+    >
+      <Icon name="heart" className="h-4 w-4" filled={on} />
+    </button>
   );
 }
 
@@ -534,8 +610,7 @@ function OtherVersionControls({
   version,
   entries,
   actions,
-  onWant,
-  wantedIn,
+  playsetOwned,
   onUse,
   onBack,
 }: {
@@ -543,23 +618,19 @@ function OtherVersionControls({
   /** This version's entries in Collection. */
   entries: Card[];
   actions: CardActions;
-  /** Adds this version to the Wishlist too. */
-  onWant?: (copies: number) => void;
-  /** What the button for that calls the list. */
-  wantedIn: "Wishlist" | "Buylist";
+  playsetOwned: number;
   /** Tracks this version in Playset instead. */
   onUse?: () => void;
   onBack: () => void;
 }) {
   return (
     <div className="space-y-4">
-      <VersionOwned count={entries.reduce((sum, c) => sum + c.copiesAcquired, 0)} />
-      <AddCopies
+      <YourCopies
         version={version}
-        entries={entries}
-        actions={actions}
-        want={onWant && { label: wantedIn, onAdd: onWant }}
+        versionOwned={entries.reduce((sum, c) => sum + c.copiesAcquired, 0)}
+        playsetOwned={playsetOwned}
       />
+      <AddCopies version={version} entries={entries} actions={actions} />
       {entries[0] && <MoveCopies card={entries[0]} actions={actions} />}
       <div className="flex flex-wrap gap-2 border-t border-line pt-4">
         {onUse && (
@@ -575,7 +646,7 @@ function OtherVersionControls({
   );
 }
 
-/** Adds the version being looked at to the Wishlist or Collection. */
+/** Adds the version being looked at to Collection, Incoming or Sell. */
 function CatalogCardControls({ version, catalog }: { version: CatalogCard; catalog: CatalogControls }) {
   const wishlisted = catalog.wishlisted.has(catalogCardId(version));
   const entries = catalog.completedOf(version);
@@ -592,12 +663,7 @@ function CatalogCardControls({ version, catalog }: { version: CatalogCard; catal
           </button>
         </div>
       )}
-      <AddCopies
-        version={version}
-        entries={entries}
-        actions={catalog.actions}
-        want={wishlisted ? undefined : { label: "Wishlist", onAdd: (copies) => catalog.onAdd(version, copies) }}
-      />
+      <AddCopies version={version} entries={entries} actions={catalog.actions} />
       {entries[0] && <MoveCopies card={entries[0]} actions={catalog.actions} />}
     </div>
   );
@@ -620,9 +686,7 @@ function VersionTile({ version: v, isShown, onPick }: { version: CatalogCard; is
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={v.imageUrl} alt="" loading="lazy" className="aspect-[5/7] w-full rounded object-cover" />
         <span className="mt-1.5 block font-semibold">
-          {versionTags(v.name)
-            .filter((tag) => hasVersionTag(`(${tag})`))
-            .join(", ") || "Regular"}
+          {versionName(v)}
         </span>
         <span className="block text-muted">{v.set}</span>
       </button>

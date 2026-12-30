@@ -8,6 +8,8 @@ export interface MenuItem {
   label: string;
   icon: IconName;
   danger?: boolean;
+  /** Set on a list of choices: true marks the one picked. */
+  checked?: boolean;
   onSelect: () => void;
 }
 
@@ -84,14 +86,16 @@ function MenuList({
         <button
           key={item.label}
           type="button"
-          role="menuitem"
+          role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+          aria-checked={item.checked}
           onClick={() => onDone(item)}
           className={`flex min-h-9 w-full items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left text-sm outline-none hover:bg-hover focus:bg-hover touch:min-h-11 ${
             item.danger ? "text-loss" : ""
           }`}
         >
           <Icon name={item.icon} className="h-4 w-4" />
-          {item.label}
+          <span className={item.checked ? "font-semibold" : ""}>{item.label}</span>
+          {item.checked && <Icon name="check" className="ml-auto h-4 w-4 text-link" />}
         </button>
       ))}
     </div>
