@@ -443,16 +443,13 @@ function rememberedPlace(): Place | null {
 function AddPanel({
   buttons,
   toggle,
-  initial,
 }: {
   buttons: (AddButton | false | null | undefined)[];
   toggle?: ReactNode;
-  /** Starts on this instead of the remembered choice. */
-  initial?: Place;
 }) {
   const [copies, setCopies] = useState(1);
   const [pending, setPending] = useState(false);
-  const [picked, setPicked] = useState(() => initial ?? rememberedPlace());
+  const [picked, setPicked] = useState(rememberedPlace);
   const shown = buttons.filter((b): b is AddButton => !!b);
   const current = shown.find((b) => b.place === picked) ?? shown[0];
   if (!current) return null;
@@ -542,8 +539,6 @@ function AddCopies({
 
   return (
     <AddPanel
-      // An Incoming or Sell card's usual next step is Collection.
-      initial={from && from.status !== "completed" ? "Collection" : undefined}
       buttons={[
         from && from.status !== "completed"
           ? { place: "Collection", verb: "Move", onAdd: (copies) => actions.moveOwned(from, copies, "completed") }
