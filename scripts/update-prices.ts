@@ -74,6 +74,24 @@ for (const name of readdirSync(folder)) {
   }
 }
 
+/** The newest day's lowest listings, for latest.json. */
+const latestPath = join(folder, "latest.json");
+let low: SetPrices["low"] = existsSync(latestPath) ? JSON.parse(readFileSync(latestPath, "utf8")).low : undefined;
+
+/** Each product's lowest listing in cents, from the same price row as its market price. */
+function lowestListings(sets: TcgSet[]): Record<string, number> {
+  const lowest: Record<string, number> = {};
+  for (const set of sets) {
+    const rows = new Map<number, Price[]>();
+    for (const row of set.prices) rows.set(row.productId, [...(rows.get(row.productId) ?? []), row]);
+    for (const [productId, own] of rows) {
+      const price = lowestMarketPrice(own);
+      if (typeof price?.lowPrice === "number") lowest[productId] = Math.round(price.lowPrice * 100);
+    }
+  }
+  return lowest;
+}
+
 /** Date -> why its archive can't be used. Archives never change, so there's no point in trying again. */
 const skippedPath = join(folder, SKIPPED_FILE);
 const skipped: Record<string, string> = existsSync(skippedPath) ? JSON.parse(readFileSync(skippedPath, "utf8")) : {};
@@ -178,7 +196,8 @@ function save() {
     Object.assign(combined.prices, onlyDates(thinned, recent).prices);
     writeFileSync(join(folder, `${code}.json`), JSON.stringify(thinned));
   }
-  writeFileSync(join(folder, "latest.json"), JSON.stringify(combined));
+  if (low?.date === latest) combined.low = low;
+  writeFileSync(latestPath, JSON.stringify(combined));
   reportChange();
 }
 
@@ -322,6 +341,7 @@ async function main() {
   if (!before.includes(latest)) {
     const day = collect(sets, (set) => set.prices);
     checkComplete(latest, day);
+    low = { date: latest, prices: lowestListings(sets) };
     store(latest, day);
   }
   // Today's are safe by now, so a bad archive can't hold them up.

@@ -5,7 +5,7 @@ import { todayUtc } from "@/lib/price-history";
 import { SEALED_SET, sealedDetails, sealedEbayLink, type SealedProduct } from "@/lib/sealed";
 import { formatMoney } from "@/lib/tcgplayer";
 import { formatDate } from "@/lib/use-amounts";
-import { useLatestPrices } from "@/lib/use-prices";
+import { useLatestFile, useLatestPrices } from "@/lib/use-prices";
 import { MarketWatch } from "./MarketWatch";
 import { PriceHistory } from "./PriceHistory";
 import { SealedPicture } from "./SealedPicture";
@@ -18,7 +18,10 @@ export function SealedPopout({ product, onClose }: { product: SealedProduct; onC
   const [showPrices, setShowPrices] = useState(false);
   const latest = useLatestPrices()?.(product.productId) ?? null;
   const price = latest ?? product.marketPrice;
-  const { productId, name, releasedOn, lowPrice } = product;
+  const { productId, name, releasedOn } = product;
+  const low = useLatestFile()?.low;
+  const lowCents = low?.prices[productId];
+  const lowPrice = low ? (lowCents === undefined ? null : lowCents / 100) : product.lowPrice;
 
   if (showPrices) {
     return (
@@ -59,7 +62,7 @@ export function SealedPopout({ product, onClose }: { product: SealedProduct; onC
             </div>
             {lowPrice !== null && (
               <p className="mt-1 text-xs text-muted">
-                Low {formatMoney(lowPrice)} <span className="whitespace-nowrap">on {formatDate(product.priceDate)}</span>
+                Low {formatMoney(lowPrice)} <span className="whitespace-nowrap">on {formatDate(low?.date ?? product.priceDate)}</span>
               </p>
             )}
           </div>

@@ -10,6 +10,8 @@ export interface SetPrices {
   dates: string[];
   /** Product ID -> its market price in cents on each date. Null where there was none. */
   prices: Record<string, (number | null)[]>;
+  /** Only in latest.json: the lowest listing of each product, in cents, on its newest date. */
+  low?: { date: string; prices: Record<string, number> };
 }
 
 /** How long a price stands in for missing ones after it. */
@@ -44,6 +46,30 @@ export function priceAt(file: SetPrices, productId: number, date: string): numbe
     if (cents !== null && cents !== undefined) return cents / 100;
   }
   return null;
+}
+
+/** The prices a card or sealed product comes with. */
+interface ListedPrice {
+  productId: number | null;
+  marketPrice: number | null;
+  lowPrice: number | null;
+  priceDate: string;
+}
+
+/** Puts each card's newest price from latest.json on it. One that isn't in there, or is newer already, stays as it is. */
+export function updatePrices(cards: ListedPrice[], { dates, prices, low }: SetPrices): void {
+  for (const card of cards) {
+    const row = card.productId ? prices[card.productId] : undefined;
+    if (!row) continue;
+    let i = dates.length - 1;
+    while (i >= 0 && (row[i] ?? null) === null) i--;
+    if (i < 0 || dates[i] <= card.priceDate) continue;
+    // The lowest listing has to be from the same day as the price beside it.
+    const lowest = low?.date === dates[i] ? low.prices[card.productId!] : undefined;
+    card.marketPrice = row[i]! / 100;
+    card.lowPrice = lowest === undefined ? null : lowest / 100;
+    card.priceDate = dates[i];
+  }
 }
 
 /** The dates to keep: every day for 90 days, then the first one of each week. */

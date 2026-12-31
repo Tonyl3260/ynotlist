@@ -4,7 +4,7 @@ import { getEbayLink } from "../lib/ebay.ts";
 import { splitLots } from "../lib/lots.ts";
 import { filterSealed, sealedEbayLink, sealedKind, sortSealed } from "../lib/sealed.ts";
 import assert from "node:assert/strict";
-import { addDays, keptDates, onlyDates, priceAt, withDate } from "../lib/price-history.ts";
+import { addDays, keptDates, onlyDates, priceAt, updatePrices, withDate } from "../lib/price-history.ts";
 
 const empty = { dates: [], prices: {} };
 let file = withDate(empty, "2026-01-01", new Map([[1, 250], [2, 100]]));
@@ -22,6 +22,19 @@ const older = withDate(file, "2025-12-30", new Map([[1, 200]]));
 assert.deepEqual(older.dates, ["2025-12-30", "2026-01-01", "2026-01-05"], "past dates slot in");
 assert.deepEqual(older.prices[1], [200, 250, null]);
 assert.deepEqual(onlyDates(older, ["2025-12-30"]), { dates: ["2025-12-30"], prices: { 1: [200] } });
+
+const listed = (productId, priceDate = "2026-01-01") => ({ productId, marketPrice: 9, lowPrice: 8, priceDate });
+const cards = [listed(1), listed(2), listed(3), listed(2, "2026-01-06"), listed(null)];
+updatePrices(cards, {
+  dates: ["2026-01-04", "2026-01-05"],
+  prices: { 1: [250, null], 2: [100, 120] },
+  low: { date: "2026-01-05", prices: { 1: 200, 2: 110 } },
+});
+assert.deepEqual(cards[0], { productId: 1, marketPrice: 2.5, lowPrice: null, priceDate: "2026-01-04" }, "its last price, without another day's low");
+assert.deepEqual(cards[1], { productId: 2, marketPrice: 1.2, lowPrice: 1.1, priceDate: "2026-01-05" });
+assert.deepEqual(cards[2], listed(3), "not in the file: unchanged");
+assert.deepEqual(cards[3], listed(2, "2026-01-06"), "newer already: unchanged");
+assert.deepEqual(cards[4], listed(null));
 
 const latest = "2026-06-30";
 const days = Array.from({ length: 365 }, (_, i) => addDays(latest, -i)).reverse();

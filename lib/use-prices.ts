@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { catalogCards } from "./catalog";
-import { priceAt, todayUtc, type SetPrices } from "./price-history";
+import { priceAt, todayUtc, updatePrices, type SetPrices } from "./price-history";
 import { SEALED_SET } from "./sealed";
 
 /** Public, and only holds card prices. Written daily by .github/workflows/update-prices.yml. */
@@ -24,6 +24,18 @@ function loadFile(name: string): Promise<SetPrices | null> {
     requests.set(name, request);
   }
   return request;
+}
+
+/**
+ * Replaces the prices that come with the catalog, which are as old as the last
+ * fetch-cards run, with the daily job's. Runs once, before anything shows (see
+ * components/AppRoot.tsx), so every page has the same prices. If they don't
+ * load within `wait` ms, this visit keeps the catalog's.
+ */
+export async function updateCatalogPrices(wait: number): Promise<void> {
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), wait));
+  const latest = await Promise.race([loadFile("latest").catch(() => null), late]);
+  if (latest) updatePrices(catalogCards, latest);
 }
 
 /** The single day of prices that comes with the catalog, for when a price file isn't there. */
